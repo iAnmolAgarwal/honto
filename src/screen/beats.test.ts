@@ -1,0 +1,37 @@
+import { expect, it } from 'vitest'
+import type { Outcome, Run, ScreenView, Side, Speaker } from '../game/contract'
+import { beatOf, type Beat } from './beats'
+
+const badge = { name: 'Copper Fox', colour: '#4cc9f0' }
+const run: Run = { runner: { name: 'Night Wolf', colour: '#ff7a1a' }, marks: ['safe', 'fell'], round: 3, goal: { kind: 'win' } }
+const person: Speaker = { kind: 'person', badge }
+const outcome = (says: Side, choice: Side, safe: Side): Outcome => ({ speaker: person, says, choice, safe, truthful: says === safe, mark: choice === safe ? 'safe' : 'fell' })
+const reveal = (says: Side, choice: Side, safe: Side, part: 'leap' | 'fall'): Beat => beatOf({ kind: 'reveal', run, outcome: outcome(says, choice, safe) }, { alone: false, part })
+
+it('the leap looks the same whichever tower falls', () => {
+  for (const choice of ['left', 'right'] as const) expect(reveal('left', choice, 'left', 'leap')).toEqual(reveal('left', choice, 'right', 'leap'))
+})
+
+it('a lie shows the fury face and the truth the calm one, on the side the runner took', () => {
+  expect(reveal('left', 'right', 'right', 'fall')).toMatchObject({ scene: 'lie-caught', flip: false })
+  expect(reveal('left', 'left', 'left', 'fall')).toMatchObject({ scene: 'truth-believed', flip: true })
+  expect(reveal('left', 'left', 'right', 'fall')).toMatchObject({ scene: 'lie-believed', flip: false })
+  expect(reveal('left', 'right', 'left', 'fall')).toMatchObject({ scene: 'truth-doubted', flip: true })
+})
+
+it('the score takes the new mark only when the tower has fallen', () => {
+  expect(reveal('left', 'left', 'right', 'leap').strip?.marks).toEqual(['safe', 'fell'])
+  expect(reveal('left', 'left', 'right', 'fall').strip).toMatchObject({ marks: ['safe', 'fell', 'fell'], note: '1 safe, 2 falls' })
+})
+
+it('a spirit points where it says and looks where its eyes go', () => {
+  const beat = (says: Side, eyes: Side) => beatOf({ kind: 'faceoff', run, says, speaker: { kind: 'spirit', badge, eyes } }, { alone: true, part: 'leap' })
+  expect(beat('right', 'left')).toMatchObject({ scene: 'spirit-looks-away', flip: false })
+  expect(beat('left', 'right')).toMatchObject({ scene: 'spirit-looks-away', flip: true })
+  expect(beat('left', 'left')).toMatchObject({ scene: 'spirit-looks-along', flip: true })
+})
+
+it('the board on the solo page stays on the fall, because there is no crowd to show', () => {
+  const view: ScreenView = { kind: 'board', run: { ...run, marks: [...run.marks, 'safe'] }, outcome: outcome('left', 'right', 'right'), correct: 0, wrong: 0, leaders: [], joinUrl: '' }
+  expect(beatOf(view, { alone: true, part: 'leap' })).toEqual(reveal('left', 'right', 'right', 'fall'))
+})

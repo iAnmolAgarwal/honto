@@ -1,0 +1,139 @@
+/* One 16:9 picture that scales as a whole: 1cqw is a hundredth of its width. Held upright, the words move below the picture. */
+body { display: grid; place-items: center }
+.stage { container-type: size; position: relative; overflow: hidden; background: var(--ink); width: min(100vw, 100dvh * 16 / 9); aspect-ratio: 16 / 9 }
+.views, .view, .over, .back, .front, .scene, .film .shot { position: absolute; inset: 0; overflow: hidden }
+.view { background: var(--ink) }
+.front { z-index: 1 }
+
+.scene img { width: 100%; height: 100%; object-fit: cover; display: block }
+.scene.flip { transform: scaleX(-1) }
+.scene.at-face img { object-position: 70% 0 }
+.scene.dim img { opacity: .55 }
+.scene.breathe img { animation: breathe 9s ease-in-out infinite alternate }
+@keyframes breathe { to { transform: scale(1.035) } }
+/* Turns only what already has a colour, so the light in the drawing becomes this person's and the ink stays black and white. */
+.scene { --glow: transparent }
+.scene.glow::after { content: ''; position: absolute; inset: 0; background: var(--glow); mix-blend-mode: hue }
+/* The giant's own eye stays orange. */
+.scene.keep-eye::after { top: 26% }
+
+.film .shot { opacity: 0 }
+.film.rolling .shot { animation: shot 10s linear both }
+.shot-hood img { object-position: 50% 30% }
+.shot-left img { transform: scale(2.5); transform-origin: 1% 84% }
+.shot-right img { transform: scale(2.5); transform-origin: 99% 84% }
+.shot-giant img { transform: scale(2); transform-origin: 50% 0 }
+.film.rolling .shot-platform { animation-delay: 2s }
+.film.rolling .shot-left { animation-delay: 4s }
+.film.rolling .shot-right { animation-delay: 6s }
+.film.rolling .shot-giant { animation-delay: 8s }
+@keyframes shot { 0% { opacity: 1; transform: scale(1.02) } 19.9% { opacity: 1; transform: scale(1.12) } 20%, 100% { opacity: 0; transform: scale(1.12) } }
+
+.word { --size: 5; --width: 90; --in: 0; --fit: 1; position: absolute; width: calc(var(--width) * 1cqw); font-size: calc(var(--size) * var(--fit) * 1cqw); line-height: 1.12; color: var(--colour); text-shadow: 0 0 .5cqw var(--ink), 0 0 1.6cqw var(--ink) }
+/* The score lies over the bottom edge, so words that hang from there move up by a little. */
+.front:has(.strip) .word { margin-bottom: 1.6cqw }
+.word span { display: block; width: max-content }
+.word.left { left: calc(var(--in) * 1cqw) }
+.word.right { right: calc(var(--in) * 1cqw) }
+.word.right span { margin-left: auto }
+.word.middle { left: 50%; translate: -50% }
+.word.middle span { margin-inline: auto }
+.word.ink, .word.paper { text-shadow: none }
+.word.ink span { background: var(--ink); padding: .16em .34em }
+.word.ink span + span { padding-top: 0; margin-top: -.04em }
+.word.paper span { background: var(--paper); color: var(--ink); padding: .2em .4em }
+
+.title { position: absolute; left: 4%; bottom: 7%; font-weight: 400 }
+.title::before { content: ''; position: absolute; inset: -60cqw -40cqw -20cqw -10cqw; background: linear-gradient(90deg, #0d0d0ee6 10%, #0d0d0eb0 45%, #0d0d0e00 78%) }
+.title img { position: relative; display: block; height: 25cqw; margin-left: -1cqw; }
+.title span { position: relative; display: block; font-size: 5.6cqw; text-transform: none; margin-top: 1cqw }
+
+.qr { position: absolute; right: 3%; bottom: 9.5%; width: 15cqw; padding: 1cqw 1cqw .7cqw; background: var(--paper); color: var(--ink); text-align: center }
+.qr.left { right: auto; left: 3% }
+.qr.large { width: 20cqw; right: 4%; bottom: 7% }
+.qr svg { display: block; width: 100% }
+.qr b { display: block; font-size: 2.1cqw; font-weight: 800; margin-top: .5cqw }
+.qr.large b { font-size: 2.8cqw }
+
+.people i { position: absolute; width: 1cqw; aspect-ratio: .7; border-radius: .15cqw; background: #fff; box-shadow: 0 0 .5cqw .25cqw var(--colour), 0 0 2cqw .8cqw var(--colour) }
+.people i.new { animation: join .9s cubic-bezier(.1, .8, .3, 1) }
+@keyframes join { from { transform: scale(9); opacity: 0 } }
+
+/* The strip above the giant's left hand is the only free place on the platform: 40 wide, 11 high. The spirit leaves more room. */
+.speech { position: absolute; top: 1cqw; width: 38cqw; height: 9.4cqw; display: flex; align-items: center; justify-content: center; font-size: 5.8cqw }
+.speech.left { left: 1.5cqw }
+.speech.right { right: 1.5cqw; flex-direction: row-reverse }
+.speech.with-card { font-size: 5.1cqw; justify-content: space-between }
+.speech .card-name { font-size: 2.3cqw }
+[data-scene^='spirit'] .speech { top: 3cqw; height: 13cqw; font-size: 8cqw }
+
+.towers { position: absolute; inset: 0 }
+.tower { position: absolute; bottom: 10.5%; width: 19cqw; padding: 1.1cqw 0; display: grid; place-items: center; font-size: 4.5cqw; line-height: 1; background: var(--paper); color: var(--ink) }
+.tower:first-child { left: 6% }
+.tower:last-child { right: 6% }
+.open .tower { width: 24cqw; padding: 2cqw 0; font-size: 5.4cqw; box-shadow: 0 0 0 .3cqw var(--ink) }
+.open .tower:hover:enabled { box-shadow: 0 0 0 .3cqw var(--ink), 0 0 0 .9cqw var(--paper) }
+.tower.chosen { box-shadow: 0 0 0 .3cqw var(--ink), 0 0 0 1.1cqw var(--burn) !important }
+
+.eyes { position: absolute; top: 23cqw; width: 25cqw; aspect-ratio: 3.4; overflow: hidden; border: .4cqw solid var(--paper); background: var(--ink) }
+.eyes.left { left: 4% }
+.eyes.right { right: 4% }
+.eyes.flip { transform: scaleX(-1) }
+/* The drawing is 1672 by 941. The eyes are 204 by 60 of that, starting 790 from the left and 103 from the top. */
+.eyes img { position: absolute; width: calc(100% * 1672 / 204); left: calc(100% * -790 / 204); top: calc(100% * -103 / 60) }
+
+.crowd { position: absolute; top: 4%; width: 36cqw; background: var(--ink); padding: 1.8cqw 2.2cqw }
+.crowd.left { left: 3% }
+.crowd.right { right: 3% }
+.crowd p { font-size: 3.7cqw; line-height: 1.15 }
+.crowd ol { list-style: none; padding: 0; counter-reset: place }
+.crowd ol:not(:empty) { margin-top: 1.1cqw }
+.crowd li { counter-increment: place; display: flex; gap: .8cqw; font-size: 2.6cqw; line-height: 1.4; font-weight: 800 }
+.crowd li::before { content: counter(place) '.' }
+.crowd li b { margin-left: auto }
+
+.table { position: absolute; right: 5%; top: 29cqw; list-style: none; padding: 0; text-align: right; font-size: 3cqw; line-height: 1.35; text-shadow: 0 0 .5cqw var(--ink), 0 0 1.6cqw var(--ink) }
+.table .yours { font-weight: 800; color: var(--warn) }
+
+.strip { position: absolute; inset: auto 0 0; height: 4.3cqw; padding: 0 2cqw; display: flex; align-items: center; gap: 1.4cqw; background: var(--ink); font-size: 2.1cqw; font-weight: 800 }
+.strip b { text-transform: uppercase }
+.strip span { margin-left: auto }
+.marks { display: flex; gap: .7cqw }
+.marks i { width: 2.4cqw; height: 2.4cqw; border: .25cqw solid var(--paper); display: grid; place-items: center }
+.marks .safe { background: var(--paper) }
+.marks .fell { background: var(--burn); border-color: var(--burn) }
+.marks .fell::before { content: ''; width: 90%; height: 90%; background: linear-gradient(45deg, transparent 43%, var(--ink) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--ink) 43% 57%, transparent 57%) }
+
+.notice { position: absolute; z-index: 3; left: 50%; top: 2%; translate: -50%; background: var(--paper); color: var(--ink); padding: .5em 1em; font-size: max(2cqw, 15px); font-weight: 800; white-space: nowrap }
+
+@media (max-aspect-ratio: 1/1) {
+  .stage { width: 100vw; height: 100dvh; aspect-ratio: auto }
+  .back { inset: 0 0 auto; height: 88cqw }
+  .front { inset: 88cqw 0 0; overflow: visible; padding: 3cqw 5cqw calc(19cqw + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: safe center; align-items: center; gap: 3cqw }
+  .words { display: contents }
+  .front .word { position: static; margin: 0 !important; translate: none; width: 90cqw; font-size: calc(min(var(--size) * 2.1, 15) * var(--fit) * 1cqw) }
+  .word:not(.big) { font-size: calc(6cqw * var(--fit, 1)) }
+  .word span, .word.right span { margin-inline: auto }
+  .title { position: static; text-align: center }
+  .title::before { display: none }
+  .title img { height: 38cqw; margin: -22cqw auto 0 }
+  .title span { font-size: 10cqw }
+  .speech, .speech.with-card, [data-scene^='spirit'] .speech { position: static; width: auto; height: auto; font-size: 13cqw; gap: 6cqw }
+  .speech .card-name { font-size: 5.5cqw }
+  .eyes, .eyes.left, .eyes.right { position: relative; inset: auto; width: 76cqw; border-width: .8cqw }
+  .towers { position: static; width: 100% }
+  .towers:not(.open) { display: none }
+  .towers.open { display: flex; gap: 4cqw }
+  .tower, .open .tower { position: static; flex: 1; width: auto; padding: 8cqw 0; font-size: 9.5cqw }
+  .table { position: static; font-size: 6cqw; text-align: center }
+  .strip { height: calc(16cqw + env(safe-area-inset-bottom)); inset: auto 0 0; padding: 0 5cqw env(safe-area-inset-bottom); flex-wrap: wrap; align-content: center; gap: 1.5cqw 3cqw; font-size: 4.4cqw; position: absolute }
+  .marks { order: 3; width: 100%; gap: 1.6cqw }
+  .marks i { flex: 1; height: 4.4cqw; border-width: .5cqw }
+  .qr { position: static; width: 44cqw }
+  .qr b { font-size: 5cqw }
+  .crowd { position: static; width: 90cqw }
+  .crowd p { font-size: 8cqw }
+  .crowd li { font-size: 5.6cqw }
+}
+
+@media (prefers-reduced-motion: reduce) { .film .shot { display: none } }
