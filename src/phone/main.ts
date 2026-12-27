@@ -1,10 +1,135 @@
-// Placeholder: shows the raw view, to prove the connection. The real page replaces this file.
-import { connect } from '../shared/connect'
+import '../shared/theme.css'
+import './phone.css'
+import type { PhoneView } from '../game/contract'
+import { keepAwake } from '../shared/awake'
+import { Bubble } from '../shared/bubble'
+import { connect, type Status } from '../shared/connect'
+import { booth, button, el, twoLines } from '../shared/dom'
+import { awakeCard, cardOf, statusCard, type Card, type Choice } from './cards'
 
-const out = document.querySelector('#view')!
-connect({
+/** The server ignores taps this soon after a change, because they were aimed at what was there before. So do the buttons. */
+const SETTLE_MS = 550
+const LONG_AWAY_MS = 15_000
+const LAST_SECONDS = 20
+
+let view: PhoneView | null = null
+let clock = 0
+let status: Status | 'connecting' = 'connecting'
+let longAway = false
+let away: ReturnType<typeof setTimeout> | undefined = setTimeout(stillAway, LONG_AWAY_MS)
+let shown = ''
+let bubble: Bubble | null = null
+const time = el('p', 'time')
+const page = el('main', 'card')
+page.ariaLive = 'polite'
+document.body.append(page)
+
+const awake = keepAwake(show)
+const line = connect({
   role: 'phone',
-  booth: new URLSearchParams(location.search).get('booth') ?? 'main',
-  onView: (view) => { out.textContent = JSON.stringify(view, null, 2) },
-  onStatus: (status) => { document.title = status },
+  booth: booth(),
+  onView: (next, offset) => { view = next; clock = offset; show() },
+  onStatus: (next) => {
+    // Nothing has arrived yet, so this is still the first connection.
+    status = next === 'reconnecting' && !view ? 'connecting' : next
+    clearTimeout(away)
+    longAway = false
+    if (next === 'reconnecting') away = setTimeout(stillAway, LONG_AWAY_MS)
+    show()
+  },
 })
+
+function stillAway(): void { longAway = true; show() }
+
+function press({ send }: Choice): void {
+  if (send === 'use-this-one') location.reload()
+  // The tap itself starts the video: see shared/awake.ts.
+  else if (send !== 'stay-awake') line.send(send)
+}
+
+function show(): void {
+  const problem = statusCard(status, view?.you.colour ?? null, longAway)
+  const card = problem ?? (view && ((awake.needsTap() && awakeCard(view)) || cardOf(view)))
+  if (!card) return
+  const key = JSON.stringify(card)
+  if (key === shown) return
+  // The same card with another answer marked: nothing moves and nothing waits.
+  const same = shown !== '' && page.dataset['title'] === (card.title ?? card.speech?.name ?? '') && page.dataset['asks'] === String(card.buttons?.kind)
+  shown = key
+  draw(card, same)
+  if (card.buzz && !same) navigator.vibrate?.([200, 100, 200, 100, 400])
+}
+
+function draw(card: Card, same: boolean): void {
+  page.dataset['title'] = card.title ?? card.speech?.name ?? ''
+  page.dataset['asks'] = String(card.buttons?.kind)
+  page.className = `card ${card.tone} ${card.glow ? 'glow' : ''} ${card.buttons ? `has-${card.buttons.kind}` : ''}`
+  document.documentElement.style.setProperty('--own', card.colour)
+  document.documentElement.dataset['tone'] = card.tone
+  const parts: Node[] = []
+  bubble = null
+  if (card.speech) {
+    bubble = new Bubble(card.speech.says)
+    const name = el('div', 'card-name big', ...twoLines(card.speech.name).map((word) => el('span', '', word)))
+    name.style.setProperty('--colour', card.speech.colour)
+    parts.push(el('div', 'speech', bubble.element, name))
+  }
+  if (card.hint) parts.push(el('p', 'hint', card.hint))
+  if (card.title) parts.push(el('h1', 'big', card.title))
+  if (card.text) parts.push(el('p', 'text', card.text))
+  if (card.buttons) parts.push(buttons(card.buttons, same))
+  if (card.habit) parts.push(el('p', 'habit', card.habit))
+  if (card.deadline) parts.push(time)
+  page.replaceChildren(...parts)
+  tellTime()
+  fit()
+}
+
+function buttons(group: NonNullable<Card['buttons']>, same: boolean): HTMLElement {
+  const make = (choice: Choice, look: string) => {
+    const node = button(`btn big ${look} ${choice.picked ? 'picked' : ''}`, () => press(choice), el('span', '', choice.label))
+    if (choice.picked !== undefined) node.ariaPressed = String(choice.picked)
+    return node
+  }
+  const nodes = group.kind === 'pair' ? group.choices.map((choice) => make(choice, 'equal'))
+    : group.kind === 'offer' ? [make(group.yes, 'equal'), make(group.no, 'quiet')]
+    : [make(group.choice, 'equal')]
+  if (!same) {
+    for (const node of nodes) node.disabled = true
+    setTimeout(() => { for (const node of nodes) node.disabled = false }, SETTLE_MS)
+  }
+  return el('div', `buttons ${group.kind}`, ...nodes)
+}
+
+function tellTime(): void {
+  const deadline = view && 'deadline' in view && status === 'live' ? view.deadline : null
+  const left = deadline === null ? Infinity : Math.max(0, Math.ceil((deadline - Date.now() - clock) / 1000))
+  const words = left <= LAST_SECONDS ? `${left} seconds left` : ''
+  if (time.textContent !== words) time.textContent = words
+}
+setInterval(tellTime, 250)
+
+/** Every size on the card hangs on --all. The title and the buttons also shrink on their own until their longest word fits. */
+function fit(): void {
+  const { style } = page
+  for (const name of ['--all', '--title', '--label']) style.setProperty(name, '1')
+  const inner = getComputedStyle(page)
+  const room = page.clientWidth - parseFloat(inner.paddingLeft) - parseFloat(inner.paddingRight)
+  const title = page.querySelector<HTMLElement>('h1')
+  if (title) {
+    title.style.width = 'min-content'
+    style.setProperty('--title', String(Math.min(1, room / title.offsetWidth)))
+    title.style.width = ''
+  }
+  // Both labels get the same size: the one the longer label needs.
+  const labels = [...page.querySelectorAll<HTMLElement>('.btn span')]
+  const widest = Math.max(0, ...labels.map((label) => label.scrollWidth / (label.parentElement!.clientWidth * 0.9)))
+  style.setProperty('--label', String(Math.min(1, 1 / widest)))
+  for (let all = 1; page.scrollHeight > page.clientHeight + 1 && all > 0.45; all -= 0.03) style.setProperty('--all', String(all))
+  const name = page.querySelector('.card-name')?.getBoundingClientRect()
+  const beside = page.classList.contains('has-pair')
+  if (bubble && name) bubble.pointAt(beside ? { x: name.right, y: name.y + name.height / 2 } : { x: name.x + name.width / 2, y: name.y })
+}
+
+new ResizeObserver(fit).observe(page)
+void document.fonts.ready.then(fit)

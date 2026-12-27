@@ -1,0 +1,167 @@
+/** What each phone shows, as data: one short card for every view the server can send. No drawing happens here. */
+import type { Guess, PhoneMessage, PhoneView, Side, Speaker } from '../game/contract'
+import { ordinal, plural } from '../shared/dom'
+import type { Status } from '../shared/connect'
+
+/** The background. `own` is the person's own colour, so their phone is the one that glows. */
+export type Tone = 'own' | 'ink' | 'paper' | 'burn'
+
+export interface Choice {
+  readonly label: string
+  /** What the server is told. The two others never leave the phone. */
+  readonly send: PhoneMessage | 'stay-awake' | 'use-this-one'
+  readonly picked?: boolean
+}
+
+export type Buttons =
+  /** Two answers. They always look exactly the same, because a brighter one would be tapped more often. */
+  | { readonly kind: 'pair'; readonly choices: readonly [Choice, Choice] }
+  /** Yes and a quieter no. */
+  | { readonly kind: 'offer'; readonly yes: Choice; readonly no: Choice }
+  | { readonly kind: 'one'; readonly choice: Choice }
+
+export interface Card {
+  readonly tone: Tone
+  readonly colour: string
+  readonly title?: string
+  readonly text?: string
+  /** One line above the title or the buttons. */
+  readonly hint?: string
+  /** One line at the bottom, for the picked person. */
+  readonly habit?: string
+  /** Somebody's words, in a bubble that points at their name. */
+  readonly speech?: { readonly says: Side; readonly name: string; readonly colour: string }
+  readonly buttons?: Buttons
+  /** The whole phone pulses, to be held up and seen from far away. */
+  readonly glow?: boolean
+  /** Server time when the turn is over. Shown only near the end. */
+  readonly deadline?: number
+  /** Buzz, on phones that can. */
+  readonly buzz?: boolean
+}
+
+const PAPER = '#f7f1e9'
+const nameOf = (speaker: Speaker): string => (speaker.kind === 'giant' ? 'The giant' : speaker.badge.name)
+const inside = (speaker: Speaker): string => (speaker.kind === 'giant' ? 'the giant' : speaker.badge.name)
+const speechOf = (speaker: Speaker, says: Side) => ({ says, name: nameOf(speaker), colour: speaker.kind === 'giant' ? PAPER : speaker.badge.colour })
+
+export function cardOf(view: PhoneView): Card {
+  const own = { tone: 'own', colour: view.you.colour } as const
+  const ink = { tone: 'ink', colour: view.you.colour } as const
+  const paper = { tone: 'paper', colour: view.you.colour } as const
+  const burn = { tone: 'burn', colour: view.you.colour } as const
+  const { name } = view.you
+
+  switch (view.kind) {
+    case 'lobby': {
+      if (view.runner === 'you') return { ...own, title: 'You run next', text: 'Go to the big screen. The host starts the game.', glow: true }
+      if (view.runner === 'someone-else') return { ...own, title: `You are ${name}`, text: 'The next runner is ready. The game starts soon.' }
+      return view.volunteered
+        ? { ...own, title: `You are ${name}`, text: 'You asked to run first. The host picks one person.', buttons: { kind: 'one', choice: { label: 'Never mind', send: { kind: 'volunteer', want: false } } } }
+        : { ...own, title: `You are ${name}`, text: 'You’re part of the giant now.', buttons: { kind: 'one', choice: { label: 'I want to run first', send: { kind: 'volunteer', want: true } } } }
+    }
+    case 'rule':
+      return view.role === 'runner'
+        ? { ...paper, title: 'Go left or right', text: 'Survive 9 of 10 rounds to win.' }
+        : { ...ink, title: 'Spot the lie', text: 'Is the stranger lying? Guess every round. The best guesser plays next.' }
+    case 'wait-for-round': return { ...own, title: 'Nearly in', text: `You are ${name}. You join when this round ends.` }
+    case 'watch':
+      return view.role === 'runner'
+        ? { ...paper, title: `Watch ${view.picked.name}`, text: 'They know which tower is safe. They want you to fall.' }
+        : { ...ink, title: `Watch ${view.picked.name}`, text: 'You’ll guess if they lie.' }
+    case 'picked':
+      return {
+        ...own, title: 'It’s you', text: 'The giant picked you.', glow: true, buzz: true, deadline: view.deadline,
+        buttons: { kind: 'offer', yes: { label: 'I’m here', send: { kind: 'accept-pick' } }, no: { label: 'Pass', send: { kind: 'pass-pick' } } },
+      }
+    case 'secret':
+      return {
+        ...paper, hint: 'The safe tower is', title: view.safe, text: 'Make the runner fall. Lie, or tell the truth.', deadline: view.deadline,
+        buttons: { kind: 'pair', choices: [{ label: 'Say left', send: { kind: 'say', side: 'left' } }, { label: 'Say right', send: { kind: 'say', side: 'right' } }] },
+        ...(view.habit && { habit: `The runner ignored ${view.habit.ignored} of the last ${view.habit.of} tips.` }),
+      }
+    case 'said': return { ...own, speech: { says: view.says, name, colour: view.you.colour }, text: 'Go to the runner. Hold this phone high. Make them believe you.', glow: true }
+    case 'time-up': return { ...own, title: 'Time’s up', text: 'The giant answered for you. No point this time.' }
+    case 'replaced': return { ...ink, title: 'Someone else was picked', text: 'You’re back in the crowd.' }
+    case 'guess': {
+      const guess = (label: Guess): Choice => ({ label, send: { kind: 'guess', guess: label }, picked: view.yours === label })
+      return { ...ink, speech: speechOf(view.speaker, view.says), hint: view.yours ? 'You can still change it.' : `Is ${inside(view.speaker)} lying?`, buttons: { kind: 'pair', choices: [guess('truth'), guess('lie')] } }
+    }
+    case 'guesses-closed': return { ...ink, title: 'Guesses closed', text: view.yours ? 'Yours stays hidden until a tower falls.' : 'You didn’t guess this time.' }
+    case 'choose':
+      // The runner's choice is a secret until REVEAL, and other people can see this phone.
+      if (view.yours) return { ...paper, title: 'Locked in', text: 'Tell nobody. Look at the big screen.' }
+      return {
+        ...paper, speech: speechOf(view.speaker, view.says), hint: 'Which tower do you choose?',
+        buttons: { kind: 'pair', choices: [{ label: 'left', send: { kind: 'choose', side: 'left' } }, { label: 'right', send: { kind: 'choose', side: 'right' } }] },
+      }
+    case 'round-result': return resultCard(view)
+    case 'rank': {
+      if (view.place < 1) return { ...ink, title: 'You’re in', text: 'Guess every round. The best guesser plays next.' }
+      const points = `${plural(view.points, 'point')} after ${plural(view.outOf, 'round')}.`
+      return { ...ink, title: `${ordinal(view.place)} in the crowd`, text: view.place === 1 ? `${points} Stay first and you play next.` : `${points} The best guesser plays next.` }
+    }
+    case 'next-round':
+      return view.role === 'runner'
+        ? { ...paper, title: `Round ${view.round}`, text: 'Two new towers. One will fall.' }
+        : { ...ink, title: 'Here we go again', text: 'It could be you this time.' }
+    case 'run-over': return runOverCard(view)
+    case 'offer':
+      return {
+        ...own, title: 'You’re next', text: 'Best guesser in the crowd.', glow: true, buzz: true,
+        buttons: { kind: 'offer', yes: { label: 'Play', send: { kind: 'accept-run' } }, no: { label: 'Pass', send: { kind: 'pass-run' } } },
+      }
+    case 'paused': return { ...ink, title: 'Paused', text: 'Keep this page open.' }
+  }
+
+  function resultCard({ role, outcome }: Extract<PhoneView, { kind: 'round-result' }>): Card {
+    const { mark, truthful } = outcome
+    const fell = mark === 'fell'
+    const who = nameOf(outcome.speaker)
+    if (role.kind === 'runner') {
+      if (fell) return { ...burn, title: 'You fell', text: truthful ? `${who} told the truth. You didn’t believe it.` : `${who} lied. You believed it.` }
+      return { ...paper, title: 'Safe', text: truthful ? `${who} told the truth. You trusted it.` : `${who} lied. You saw it.` }
+    }
+    if (role.kind === 'picked') {
+      if (fell) return { ...burn, title: truthful ? 'The truth fooled them' : 'You made them fall', text: '+1 point' }
+      return truthful ? { ...paper, title: 'They trusted you', text: 'The truth didn’t trick them. No point.' } : { ...paper, title: 'Caught lying', text: 'They saw through you. No point.' }
+    }
+    if (role.correct) return { ...ink, title: 'You knew', text: '+1 point' }
+    const no = 'No point this time.'
+    if (role.guess === null) return { ...ink, title: truthful ? 'It was the truth' : 'It was a lie', text: 'You didn’t guess. No point.' }
+    if (fell) return { ...ink, title: truthful ? 'You doubted it too' : 'You fell for it too', text: no }
+    return { ...ink, title: truthful ? 'It was the truth' : 'It was a lie', text: no }
+  }
+
+  function runOverCard({ role, ending, survived, points, outOf }: Extract<PhoneView, { kind: 'run-over' }>): Card {
+    if (role === 'runner') {
+      const text = { 'legend': 'Nobody fooled you. You’re a legend.', 'win': 'You beat the crowd.', 'came-back': 'You came back.', 'ended': survived >= 6 ? 'So close. Come and try again.' : 'The crowd got you. Come and try again.' }[ending]
+      return { ...paper, title: `${survived} of ${outOf}`, text: outOf < 10 ? 'This run ended early.' : text }
+    }
+    const got = `You got ${points} of ${outOf}`
+    if (outOf < 10) return { ...ink, title: 'Run over', text: 'It ended early. The best guesser plays next.' }
+    if (ending === 'legend') return { ...paper, title: 'Nobody fooled them', text: 'You were beaten by a legend.' }
+    if (ending === 'win') return { ...paper, title: 'They read you all', text: `${got}.` }
+    return { ...ink, title: got, text: points > survived ? 'Better than the runner.' : points === survived ? 'As good as the runner.' : `The runner got ${survived}.` }
+  }
+}
+
+/** Shown over the view while the line to the server isn't working. `null` when it is. */
+export function statusCard(status: Status | 'connecting', colour: string | null, longAway: boolean): Card | null {
+  const tone = colour ? { tone: 'own', colour } as const : { tone: 'ink', colour: PAPER } as const
+  switch (status) {
+    case 'live': return null
+    case 'connecting': return longAway ? { ...tone, title: 'Hold on', text: 'Still connecting. Are you on the booth’s Wi-Fi?' } : { ...tone, title: 'Hold on', text: 'Connecting.' }
+    case 'reconnecting': return { ...tone, title: 'Hold on', text: longAway ? 'Still reconnecting. Are you on the booth’s Wi-Fi?' : 'Reconnecting. Keep this page open.' }
+    case 'opened-elsewhere':
+      return { ...tone, title: 'Open in another tab', text: 'Your game goes on there.', buttons: { kind: 'one', choice: { label: 'Play here instead', send: 'use-this-one' } } }
+  }
+}
+
+/** Views where nothing is being asked, so there is time to ask for the one tap that keeps the phone awake. */
+const CALM: readonly PhoneView['kind'][] = ['lobby', 'rule', 'wait-for-round', 'watch', 'rank', 'next-round', 'paused', 'run-over']
+
+export function awakeCard(view: PhoneView): Card | null {
+  if (!CALM.includes(view.kind)) return null
+  return { tone: 'own', colour: view.you.colour, title: `You are ${view.you.name}`, text: 'One tap keeps your phone awake.', buttons: { kind: 'one', choice: { label: 'I’m in', send: 'stay-awake' } } }
+}

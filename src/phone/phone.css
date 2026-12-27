@@ -1,0 +1,54 @@
+/* The browser's own bars take their colour from the page, so the glow reaches every edge of the phone. */
+html[data-tone='own'], html[data-tone='own'] body { background: var(--own) }
+html[data-tone='paper'], html[data-tone='paper'] body { background: var(--paper) }
+html[data-tone='burn'], html[data-tone='burn'] body { background: var(--burn) }
+
+/* --u is a hundredth of the width, less on a short phone. Every size below counts in it. */
+.card {
+  --u: min(1vw, .6dvh, 5px); --all: 1; --title: 1; --label: 1;
+  position: fixed; inset: 0; height: 100dvh; overflow: hidden; color: var(--ink); text-align: center;
+  padding: max(6 * var(--u), env(safe-area-inset-top)) max(6 * var(--u), env(safe-area-inset-right)) max(6 * var(--u), env(safe-area-inset-bottom)) max(6 * var(--u), env(safe-area-inset-left));
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(5 * var(--u) * var(--all));
+}
+.card.ink { background: var(--ink); color: var(--paper) }
+.card.paper { background: var(--paper) }
+.card.burn { background: var(--burn) }
+.card.own { background: var(--own) }
+
+.card.glow::before { content: ''; position: absolute; inset: -20%; z-index: -1; background: radial-gradient(closest-side, #fff, transparent); opacity: .35; animation: pulse 1.1s ease-in-out infinite alternate }
+.card.glow { isolation: isolate }
+@keyframes pulse { from { opacity: .1; transform: scale(.7) } to { opacity: .75; transform: scale(1.15) } }
+
+h1 { font-size: calc(19 * var(--u) * var(--title) * var(--all)); font-weight: 400; max-width: 100% }
+.text, .hint { font-size: calc(8.4 * var(--u) * var(--all)); line-height: 1.2; text-wrap: balance; max-width: 26ch }
+.habit { font-size: calc(6.6 * var(--u) * var(--all)); border-top: calc(.8 * var(--u)) solid; padding-top: calc(3 * var(--u) * var(--all)); width: 100% }
+.time { font-size: calc(7 * var(--u) * var(--all)); font-weight: 800; font-variant-numeric: tabular-nums }
+.time:empty { display: none }
+
+.buttons { width: 100%; display: flex; flex-direction: column; gap: calc(4 * var(--u)) }
+.buttons.pair, .buttons.offer { flex: 1; min-height: calc(60 * var(--u) * var(--all)); max-height: 150vw }
+.has-pair, .has-offer { gap: calc(4 * var(--u) * var(--all)) }
+.btn { flex: 1 1 0; min-height: calc(20 * var(--u) * var(--all)); display: grid; place-items: center; font-size: calc(15 * var(--u) * var(--label) * var(--all)); background: var(--paper); color: var(--ink); transition: transform .08s }
+.btn span { width: max-content; white-space: nowrap }
+.btn:active { transform: scale(.97) }
+.one .btn { flex: none; width: 100%; min-height: calc(26 * var(--u) * var(--all)); font-size: calc(11 * var(--u) * var(--label) * var(--all)) }
+.paper .btn.equal { background: var(--ink); color: var(--paper) }
+.btn.quiet { background: #3b3b40; color: var(--paper) }
+/* Drawn inside the button, so a chosen answer is no larger or brighter than the other. */
+.btn.picked { box-shadow: inset 0 0 0 calc(2.4 * var(--u)) var(--own), inset 0 0 0 calc(3.2 * var(--u)) var(--ink) }
+
+.speech { display: flex; flex-direction: column; align-items: center; gap: calc(9 * var(--u) * var(--all)) }
+.speech .bubble { font-size: calc(24 * var(--u) * var(--all)) }
+.speech .card-name { font-size: calc(9 * var(--u) * var(--all)); text-align: center }
+.own .speech .card-name { background: var(--ink); color: var(--colour) }
+/* With two big buttons below there is less height, so the name stands beside the bubble. */
+.has-pair .speech { flex-direction: row-reverse; gap: calc(9 * var(--u) * var(--all)) }
+.has-pair .speech .bubble { font-size: calc(13 * var(--u) * var(--all)) }
+.has-pair .speech .card-name { font-size: calc(6 * var(--u) * var(--all)) }
+
+/* On its side a phone still works: the words on the left, the buttons on the right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .card { --u: min(.55vw, 1.1dvh, 5px) }
+  .buttons { max-width: 60vw }
+  .buttons.pair, .buttons.offer { flex-direction: row; max-height: none }
+}
