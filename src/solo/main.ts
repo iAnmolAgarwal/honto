@@ -24,7 +24,7 @@ const stage = new Stage({ alone: true, pace: SOLO_PACE, onChoose: choose })
 const play = button('go big', begin, 'Play')
 const again = button('go again big', begin, 'Play again')
 const skip = button('skip', next, 'Skip')
-const keys = el('p', 'keys', matchMedia('(pointer: coarse)').matches ? 'Tap LEFT or RIGHT' : 'Arrow keys, or click LEFT or RIGHT')
+const keys = el('p', 'keys', matchMedia('(pointer: coarse)').matches ? 'Tap LEFT or RIGHT' : 'Arrow keys or mouse')
 stage.controls.append(play, again, skip, keys)
 document.body.append(stage.element, muteButton())
 loadSounds()
@@ -37,7 +37,8 @@ document.addEventListener('keydown', (event) => {
   else if (event.key === 'ArrowRight') choose('right')
   else if ((event.key === 'Enter' || event.key === ' ') && !(event.target instanceof HTMLButtonElement)) next()
 })
-stage.element.addEventListener('click', (event) => { if (!(event.target instanceof Element && event.target.closest('button'))) next() })
+// A stray click must not wipe the final score, so playing again takes the button or a key.
+stage.element.addEventListener('click', (event) => { if (kind !== 'ending' && !(event.target instanceof Element && event.target.closest('button'))) next() })
 
 /** Whatever the page is waiting for: start, go past the opening or the rule, or play again. Never a choice of tower. */
 function next(): void {
