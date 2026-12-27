@@ -13,11 +13,13 @@ const HELP: Readonly<Record<HelpAction, { readonly title: string; readonly text:
   'reset-booth': { title: 'Clear the whole day', text: 'Ends the game and empties today’s leaderboard.', holdMs: 3000 },
 }
 
+const SETTLE_MS = 550
+
 const key = new URLSearchParams(location.hash.slice(1)).get('key') ?? ''
 const now = el('p', 'now')
 const note = el('p', 'note')
 const warning = el('p', 'warning')
-const next = button('next big', () => { if (view?.button.command) line.send({ kind: view.button.command }) })
+const next = button('next big', () => { if (view?.button.command) { line.send({ kind: view.button.command }); rest() } })
 const pause = button('', () => line.send({ kind: 'pause' }), 'PAUSE')
 const help = button('', () => { sheet.showModal() }, 'HELP')
 const actions = el('div', 'panel')
@@ -28,6 +30,7 @@ warning.role = 'status'
 let view: HostView | null = null
 let live = false
 let offered = ''
+let resting: ReturnType<typeof setTimeout> | null = null
 keepAwake()
 
 const line = key
@@ -38,12 +41,15 @@ show()
 function show(): void {
   const problem = !key ? { now: 'This link has no host key', note: 'Open the host link from the booth computer.' }
     : !view ? { now: 'Connecting', note: 'No luck after a few seconds? Check the Wi-Fi and the host link.' }
-    : !live ? { now: 'Reconnecting', note: 'Nothing is lost. The game waits for you.' }
+    : !live ? { now: 'Reconnecting', note: 'Nothing is lost. Check the Wi-Fi if this doesn’t go away.' }
     : null
   now.textContent = problem?.now ?? view!.now
   note.textContent = problem?.note ?? view!.note
-  next.textContent = problem ? 'WAIT' : view!.button.label
-  next.disabled = problem !== null || view!.button.command === null
+  const label = problem ? 'WAIT' : view!.button.label
+  if (label !== next.textContent) rest()
+  next.textContent = label
+  next.classList.toggle('waiting', problem !== null || view!.button.command === null)
+  next.disabled = next.classList.contains('waiting') || resting !== null
   warning.textContent = problem ? '' : view!.warning
   warning.hidden = !warning.textContent
   pause.disabled = problem !== null || !view!.canPause
@@ -55,6 +61,13 @@ function show(): void {
   if (list === offered) return
   offered = list
   actions.replaceChildren(el('p', '', 'Press and hold'), ...view!.help.map(holdButton), button('back', () => sheet.close(), 'BACK TO THE GAME'))
+}
+
+/** The server ignores a press this soon after a change, because it was meant for the button that was there before. So does the button. */
+function rest(): void {
+  if (resting) clearTimeout(resting)
+  next.disabled = true
+  resting = setTimeout(() => { resting = null; show() }, SETTLE_MS)
 }
 
 function holdButton(action: HelpAction): HTMLButtonElement {
