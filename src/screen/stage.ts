@@ -32,6 +32,8 @@ export class Stage {
   private readonly options: StageOptions
   private timer: ReturnType<typeof setTimeout> | undefined
   private last = ''
+  /** The view being told, since when, and when a pause stopped it. */
+  private story: { readonly key: string; readonly at: number; stoppedAt: number | null } = { key: '', at: 0, stoppedAt: null }
   private beat: Beat | null = null
   private bubble: Bubble | null = null
   private aimed = ''
@@ -53,10 +55,20 @@ export class Stage {
     this.last = key
     clearTimeout(this.timer)
     const { alone, pace } = this.options
+    const now = Date.now()
+    if (view.kind === 'paused') this.story.stoppedAt ??= now
+    else if (this.story.key !== key) this.story = { key, at: now, stoppedAt: null }
+    else if (this.story.stoppedAt !== null) this.story = { key, at: this.story.at + now - this.story.stoppedAt, stoppedAt: null }
+
+    // These two are told in parts. After a pause the story goes on where it stopped, and doesn't start over.
     const beat = beatOf(view, { alone, part: 'leap' })
-    if (view.kind === 'picking' && view.spin.length > 0) this.spin(beat, view.spin, Date.now() + pace.spinning - 700)
-    else this.draw(beat)
-    if (view.kind === 'reveal') this.timer = setTimeout(() => this.draw(beatOf(view, { alone, part: 'fall' })), pace.leap)
+    if (view.kind === 'picking' && view.spin.length > 0 && !calm()) this.spin(beat, view.spin, this.story.at + pace.spinning - 700)
+    else if (view.kind === 'reveal') {
+      const fall = () => this.draw(beatOf(view, { alone, part: 'fall' }))
+      const left = this.story.at + pace.leap - now
+      if (left <= 0) fall()
+      else { this.draw(beat); this.timer = setTimeout(fall, left) }
+    } else this.draw(beat)
   }
 
   /** Marks the tower the player took. The other one stays as bright as before. */
@@ -179,6 +191,7 @@ export class Stage {
   }
 }
 
+const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
 const flipped = (side: Side, flip: boolean): Side => (flip ? (side === 'left' ? 'right' : 'left') : side)
 
 function wordElement(word: Word, flip: boolean): HTMLElement {

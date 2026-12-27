@@ -33,5 +33,13 @@ it('a spirit points where it says and looks where its eyes go', () => {
 
 it('the board on the solo page stays on the fall, because there is no crowd to show', () => {
   const view: ScreenView = { kind: 'board', run: { ...run, marks: [...run.marks, 'safe'] }, outcome: outcome('left', 'right', 'right'), correct: 0, wrong: 0, leaders: [], joinUrl: '' }
-  expect(beatOf(view, { alone: true, part: 'leap' })).toEqual(reveal('left', 'right', 'right', 'fall'))
+  const fall = beatOf({ kind: 'reveal', run, outcome: outcome('left', 'right', 'right') }, { alone: true, part: 'fall' })
+  expect(beatOf(view, { alone: true, part: 'leap' })).toEqual(fall)
+})
+
+it('calls the player "You" on the solo page, in the score and in the table', () => {
+  const entry = (name: string, survived: number, rank: number) => ({ badge: { ...badge, name }, survived, rank })
+  const beat = beatOf({ kind: 'ending', run, ending: 'ended', survived: 6, rank: 2, today: [entry('Old Run', 8, 1), entry('Night Wolf', 6, 2)] }, { alone: true, part: 'leap' })
+  expect(beat.strip?.name).toBe('You')
+  expect(beat.table?.entries.map((one) => one.badge.name)).toEqual(['Old Run', 'You'])
 })

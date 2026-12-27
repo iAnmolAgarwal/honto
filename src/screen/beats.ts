@@ -67,7 +67,12 @@ const nameOf = (speaker: Speaker): string => (speaker.kind === 'giant' ? 'The gi
 
 const EMPTY = { flip: false, colour: null, words: [], speech: null, towers: false, eyes: null, qr: null, people: [], crowd: null, table: null, strip: null } as const
 
-export function beatOf(view: ScreenView, { alone, part }: Told): Beat {
+export function beatOf(view: ScreenView, told: Told): Beat {
+  // Alone, the player never got a name, so the score just says "You".
+  return told.alone && 'run' in view ? tell({ ...view, run: { ...view.run, runner: { ...view.run.runner, name: 'You' } } }, told) : tell(view, told)
+}
+
+function tell(view: ScreenView, { alone, part }: Told): Beat {
   switch (view.kind) {
     case 'title': return { ...EMPTY, scene: 'waiting', moment: 'waiting', qr: view.joinUrl || null }
     case 'lobby': {
@@ -75,11 +80,11 @@ export function beatOf(view: ScreenView, { alone, part }: Told): Beat {
       const lines = spirits > 0 ? [plural(people, 'person', 'people'), `and ${plural(spirits, 'spirit')}`] : [`${people} people are`, 'inside the giant']
       return { ...EMPTY, scene: 'lobby', moment: 'lobby', qr: view.joinUrl, people: view.colours, words: [big(lines, { side: 'left', in: 4, bottom: 4, size: 6.6, width: 68 })] }
     }
-    case 'opening': return { ...EMPTY, scene: 'opening', moment: 'opening' }
+    case 'opening': return { ...EMPTY, scene: 'opening', moment: 'opening', strip: alone ? null : strip(view.run, 'The runner') }
     case 'rule':
       return alone
-        ? { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, words: headline('One tower will fall', 'A spirit tells you where to go. Half the time, it lies.') }
-        : { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, words: headline('One tower will fall', 'One stranger knows which. They want you to fall.') }
+        ? { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, words: [...headline('One tower will fall', 'A spirit tells you where to go. Half the time, it lies.'), small('Survive 9 of 10 rounds to win.', { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] }
+        : { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, strip: strip(view.run, 'The runner'), words: headline('One tower will fall', 'One stranger knows which. They want you to fall.') }
     case 'searching': return { ...EMPTY, scene: 'searching', moment: 'giant-searches', words: headline('The giant looks again', 'Finding another stranger.'), strip: strip(view.run) }
     case 'picking':
       return { ...EMPTY, scene: 'picking', moment: 'giant-picks', colour: view.picked.colour, words: [pickedName(view.picked.name, view.picked.colour)], strip: strip(view.run) }
@@ -116,7 +121,7 @@ export function beatOf(view: ScreenView, { alone, part }: Told): Beat {
         ...EMPTY, scene: 'next-player', moment: 'next-player', colour: view.next.colour,
         words: [
           big(twoLines(view.next.name), { side: 'left', in: 4, top: 7, size: 10.5, width: 34, colour: view.next.colour }),
-          small(`Best guesser: ${plural(view.points, 'point')}.`, { side: 'left', in: 4, top: 36, size: 3, width: 30 }),
+          small(`${plural(view.points, 'point')}.`, { side: 'left', in: 4, top: 36, size: 3, width: 30 }),
           big('You play next', { side: 'left', in: 4, bottom: 5, size: 4.4, width: 38, look: 'paper' }),
         ],
       }
@@ -190,7 +195,8 @@ function ending(view: Extract<ScreenView, { kind: 'ending' }>, alone: boolean): 
       }
     }
     case 'ended': {
-      const entries = [...today.slice(0, rank <= 3 ? 3 : 2), ...(rank > 3 ? [{ badge: run.runner, survived, rank }] : [])]
+      const best = today.map((entry) => (alone && entry.rank === rank ? { ...entry, badge: run.runner } : entry))
+      const entries = [...best.slice(0, rank <= 3 ? 3 : 2), ...(rank > 3 ? [{ badge: run.runner, survived, rank }] : [])]
       return {
         ...base, scene: 'ended', moment: 'run-ended', table: { entries, yours: rank },
         words: [big(score, { side: 'right', in: 5, top: 3.4, size: 11, width: 38 }), big(survived >= 6 ? 'So close' : alone ? 'They fooled you' : 'The crowd got you', { side: 'right', in: 5, top: 19, size: 4.4, width: 32, look: 'paper' })],
