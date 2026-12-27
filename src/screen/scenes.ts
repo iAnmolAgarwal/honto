@@ -102,6 +102,8 @@ function film(): Scene {
   }
 }
 
+const REWIND_AFTER_MS = 300
+
 /** Everything from the crouch to the verdict. It has to be one scene, because a film stops when it is taken off the page. */
 function leap(side: Side): () => Scene {
   return () => {
@@ -136,7 +138,7 @@ function leap(side: Side): () => Scene {
           begun = true
           const wanted = films[now.how]
           // A film that hasn't arrived yet would stand still, so this leap is told with the drawings.
-          film = !calm && wanted && wanted.readyState >= wanted.HAVE_FUTURE_DATA ? wanted : null
+          film = !calm && wanted && wanted.readyState >= wanted.HAVE_CURRENT_DATA ? wanted : null
           if (film) roll(film, at - FILM_AT, () => { film = null; drawing(now.how, true) })
         }
         if (film) showing(`film-${now.how}`)
@@ -145,9 +147,9 @@ function leap(side: Side): () => Scene {
       stop() {
         begun = false
         film = null
-        for (const each of Object.values(films)) if (each) { each.pause(); each.currentTime = 0 }
-        showing('ready')
         element.classList.remove('dusty')
+        // A film jumps back before the page has drawn the next scene, and its first picture would flash up in between. So it goes back a little later.
+        for (const each of Object.values(films)) if (each) { each.pause(); setTimeout(() => { if (!begun) each.currentTime = 0 }, REWIND_AFTER_MS) }
       },
     }
   }
@@ -156,7 +158,7 @@ function leap(side: Side): () => Scene {
 /** Starts a film as far in as the story already is. A finished film stays on its last picture. */
 function roll(film: HTMLVideoElement, at: number, failed: () => void): void {
   const last = FILM.ends - 1000 / 24 / 2
-  if (at > 100) film.currentTime = Math.min(at, last) / 1000
+  if (at > 100 || film.currentTime > 0) film.currentTime = Math.max(0, Math.min(at, last)) / 1000
   // `stop` interrupts `play`, which isn't a failure.
   if (at < last) film.play().catch((error: unknown) => { if (!(error instanceof DOMException && error.name === 'AbortError')) failed() })
 }
