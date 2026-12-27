@@ -56,16 +56,23 @@ function show(): void {
   const key = JSON.stringify(card)
   if (key === shown) return
   // The same card with another answer marked: nothing moves and nothing waits.
-  const same = shown !== '' && page.dataset['title'] === (card.title ?? card.speech?.name ?? '') && page.dataset['asks'] === String(card.buttons?.kind)
+  const same = shown !== '' && page.dataset['title'] === (card.title ?? card.speech?.name ?? '') && page.dataset['asks'] === asks(card)
   shown = key
   draw(card, same)
   // Phones only buzz for a page that has been tapped, which almost everyone has done by now.
   if (card.buzz && !same && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([200, 100, 200, 100, 400])
 }
 
+/** The words on the buttons. Other words mean another question, and the second half of a double tap must not answer it. */
+function asks({ buttons }: Card): string {
+  if (!buttons) return ''
+  const choices = buttons.kind === 'pair' ? buttons.choices : buttons.kind === 'offer' ? [buttons.yes, buttons.no] : [buttons.choice]
+  return choices.map((choice) => choice.label).join()
+}
+
 function draw(card: Card, same: boolean): void {
   page.dataset['title'] = card.title ?? card.speech?.name ?? ''
-  page.dataset['asks'] = String(card.buttons?.kind)
+  page.dataset['asks'] = asks(card)
   page.className = `card ${card.tone} ${card.buttons ? `has-${card.buttons.kind}` : ''}`
   document.documentElement.style.setProperty('--own', card.colour)
   document.documentElement.dataset['tone'] = card.tone

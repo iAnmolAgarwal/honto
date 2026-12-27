@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Outcome, PhoneView, Side } from '../game/contract'
-import { cardOf, type Card } from './cards'
+import { awakeCard, cardOf, type Card } from './cards'
 
 const you = { name: 'Copper Fox', colour: '#4cc9f0' }
 const wolf = { name: 'Night Wolf', colour: '#ff7a1a' }
@@ -56,4 +56,10 @@ it('tells the picked person and the crowd which of the four endings happened', (
   expect(title('right', 'right', { kind: 'picked', point: false })).toBe('They trusted you')
   expect(title('left', 'left', { kind: 'picked', point: true })).toBe('You made them fall')
   expect(title('right', 'left', { kind: 'picked', point: true })).toBe('The truth fooled them')
+})
+
+it('never hides from the runner that they were chosen', () => {
+  expect(cardOf({ kind: 'rule', you, role: 'runner' }).title).toBe('You’re the runner')
+  expect(awakeCard({ kind: 'rule', you, role: 'runner' })).toBeNull()
+  expect(awakeCard({ kind: 'rule', you, role: 'crowd' })).not.toBeNull()
 })

@@ -62,7 +62,7 @@ export function cardOf(view: PhoneView): Card {
     }
     case 'rule':
       return view.role === 'runner'
-        ? { ...paper, title: 'Go left or right', text: 'Survive 9 of 10 rounds to win.' }
+        ? { ...paper, title: 'You’re the runner', text: 'Go left or right. Survive 9 of 10 rounds to win.', buzz: true }
         : { ...ink, title: 'Spot the lie', text: 'Is the stranger lying? Guess every round. The best guesser plays next.' }
     case 'wait-for-round': return { ...own, title: 'Nearly in', text: `You are ${name}. You join when this round ends.` }
     case 'watch':
@@ -99,7 +99,7 @@ export function cardOf(view: PhoneView): Card {
     case 'rank': {
       if (view.place < 1) return { ...ink, title: 'You’re in', text: 'Guess every round. The best guesser plays next.' }
       const points = `${plural(view.points, 'point')} after ${plural(view.outOf, 'round')}.`
-      return { ...ink, title: `${ordinal(view.place)} in the crowd`, text: view.place === 1 ? `${points} Stay first and you play next.` : `${points} The best guesser plays next.` }
+      return { ...ink, title: `${ordinal(view.place)} in the crowd`, text: `${points} The best guesser plays next.` }
     }
     case 'next-round':
       return view.role === 'runner'
@@ -108,7 +108,7 @@ export function cardOf(view: PhoneView): Card {
     case 'run-over': return runOverCard(view)
     case 'offer':
       return {
-        ...own, title: 'You’re next', text: 'Best guesser in the crowd.', glow: true, buzz: true,
+        ...own, title: 'You’re next', text: 'The next run is yours.', glow: true, buzz: true,
         buttons: { kind: 'offer', yes: { label: 'Play', send: { kind: 'accept-run' } }, no: { label: 'Pass', send: { kind: 'pass-run' } } },
       }
     case 'paused': return { ...ink, title: 'Paused', text: 'Keep this page open.' }
@@ -162,6 +162,7 @@ export function statusCard(status: Status | 'connecting', colour: string | null,
 const CALM: readonly PhoneView['kind'][] = ['lobby', 'rule', 'wait-for-round', 'watch', 'rank', 'next-round', 'paused', 'run-over']
 
 export function awakeCard(view: PhoneView): Card | null {
-  if (!CALM.includes(view.kind)) return null
+  // The runner has just been chosen, and nothing may hide that. Their first choice of tower is a tap as well.
+  if (!CALM.includes(view.kind) || (view.kind === 'rule' && view.role === 'runner')) return null
   return { tone: 'own', colour: view.you.colour, title: `You are ${view.you.name}`, text: 'One tap keeps your phone awake.', buttons: { kind: 'one', choice: { label: 'I’m in', send: 'stay-awake' } } }
 }
