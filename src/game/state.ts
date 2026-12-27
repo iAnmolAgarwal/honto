@@ -1,0 +1,121 @@
+import type { Badge, Guess, HostMessage, PhoneMessage, Side, Tap } from './contract'
+
+export type PersonId = string
+export type Random = () => number
+
+export interface Person {
+  readonly badge: Badge
+  /** When they were let in. `null` while they wait for the round to finish. */
+  readonly admittedAt: number | null
+  /** `silent` means the phone just stopped answering. Otherwise its owner locked it or left the page. */
+  readonly away: { readonly since: number; readonly silent: boolean; readonly gone: boolean } | null
+  readonly volunteered: boolean
+  readonly points: number
+  /** Drawn at random every game, so ties are settled once and the board doesn't shuffle. */
+  readonly lot: number
+  readonly timesPicked: number
+}
+
+/** Who said it. The tower that is safe is tossed at the moment a speaker learns it, never earlier. */
+export type Voice =
+  | { readonly kind: 'person'; readonly id: PersonId; readonly badge: Badge }
+  | { readonly kind: 'spirit'; readonly index: number; readonly eyes: Side }
+  | { readonly kind: 'giant'; readonly timedOut: PersonId | null }
+
+export interface Speech {
+  readonly voice: Voice
+  readonly says: Side
+  readonly safe: Side
+}
+
+export interface Played {
+  readonly says: Side
+  readonly safe: Side
+  readonly choice: Side
+  readonly at: number
+}
+
+export interface Result extends Played {
+  readonly voice: Voice
+  readonly guesses: Readonly<Record<PersonId, Guess>>
+  readonly correct: number
+  readonly wrong: number
+}
+
+export interface RunState {
+  readonly runner: PersonId
+  readonly badge: Badge
+  readonly played: readonly Played[]
+  /** People who were picked this round and replaced. The value is when they were told, `null` until they come back. */
+  readonly replaced: Readonly<Record<PersonId, number | null>>
+  readonly spiritPicks: readonly number[]
+}
+
+export type Pick = { readonly kind: 'person'; readonly id: PersonId } | { readonly kind: 'spirit'; readonly index: number }
+
+export type StageBody =
+  | { readonly kind: 'lobby'; readonly next: PersonId | null }
+  | { readonly kind: 'opening' | 'rule'; readonly run: RunState }
+  | { readonly kind: 'comeback' | 'new-round' | 'searching'; readonly run: RunState; readonly until: number }
+  | { readonly kind: 'spinning'; readonly run: RunState; readonly pick: Pick; readonly spin: readonly string[]; readonly until: number }
+  | { readonly kind: 'called'; readonly run: RunState; readonly who: PersonId; readonly spin: readonly string[]; readonly deadline: number }
+  | { readonly kind: 'secret'; readonly run: RunState; readonly who: PersonId; readonly safe: Side; readonly deadline: number }
+  | { readonly kind: 'spirit'; readonly run: RunState; readonly index: number; readonly until: number }
+  | { readonly kind: 'faceoff'; readonly run: RunState; readonly speech: Speech; readonly guesses: Readonly<Record<PersonId, Guess>>; readonly choice: { readonly side: Side; readonly at: number } | null }
+  | { readonly kind: 'leap' | 'fall'; readonly run: RunState; readonly result: Result; readonly until: number }
+  | { readonly kind: 'board'; readonly run: RunState; readonly result: Result }
+  | { readonly kind: 'ending'; readonly run: RunState }
+  | { readonly kind: 'handover'; readonly run: RunState; readonly who: PersonId; readonly declined: readonly PersonId[] }
+
+/** `from` is the version at which this stage began. A tap made on an older version belongs to an older stage. */
+export type Stage = StageBody & { readonly at: number; readonly from: number }
+export type RunStage = Extract<Stage, { run: RunState }>
+
+export interface DayRun {
+  readonly badge: Badge
+  readonly survived: number
+  readonly at: number
+}
+
+/** How long the automatic stages last, in milliseconds, and how long a quiet stretch must be before today's board starts afresh. */
+export interface Pace {
+  readonly comeback: number
+  readonly newRound: number
+  readonly searching: number
+  readonly spinning: number
+  readonly spirit: number
+  readonly leap: number
+  readonly fall: number
+  readonly newDayAfter: number
+}
+
+export interface State {
+  readonly version: number
+  readonly pace: Pace
+  readonly people: Readonly<Record<PersonId, Person>>
+  /** The runners of the last two games, newest first. */
+  readonly recent: readonly PersonId[]
+  readonly today: readonly DayRun[]
+  readonly stage: Stage
+  readonly paused: { readonly why: 'host' | 'runner' | 'network'; readonly at: number; readonly from: number } | null
+  /** Nobody counts as missing for longer than since this moment. Moves forward on RESUME and when the server restarts. */
+  readonly grace: number
+}
+
+export type Command =
+  | { readonly kind: 'connect'; readonly id: PersonId }
+  | { readonly kind: 'lost'; readonly id: PersonId; readonly since: number }
+  | { readonly kind: 'seen'; readonly id: PersonId }
+  | { readonly kind: 'phone'; readonly id: PersonId; readonly tap: Tap<PhoneMessage> }
+  | { readonly kind: 'host'; readonly tap: Tap<HostMessage> }
+  | { readonly kind: 'restarted'; readonly connected: readonly PersonId[] }
+  | { readonly kind: 'tick' }
+
+export const BOOTH_PACE: Pace = { comeback: 4000, newRound: 3000, searching: 2500, spinning: 3000, spirit: 2500, leap: 2000, fall: 3500, newDayAfter: 8 * 3_600_000 }
+export const SOLO_PACE: Pace = { comeback: 2500, newRound: 1200, searching: 1000, spinning: 1200, spirit: 1000, leap: 1500, fall: 2200, newDayAfter: Number.MAX_SAFE_INTEGER }
+
+export const CROWD_SEATS = 9
+export const ANSWER_MS = 60_000
+export const REPLACE_AFTER_MS = 8000
+/** Taps this soon after a change are the second half of a double tap, aimed at the button that was there before. */
+export const SETTLE_MS = 500

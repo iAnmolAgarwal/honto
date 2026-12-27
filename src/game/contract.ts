@@ -22,7 +22,7 @@ export type Goal =
   | { readonly kind: 'no-more-falls'; readonly left: number }
   | { readonly kind: 'play-on'; readonly left: number }
 
-/** The strip at the bottom of the big screen. */
+/** The strip at the bottom of the big screen. During `reveal` it still shows the score from before, so it can't spoil the fall. */
 export interface Run {
   readonly runner: Badge
   readonly marks: readonly Mark[]
@@ -79,19 +79,32 @@ export type ScreenView =
   | { readonly kind: 'handover'; readonly next: Badge; readonly points: number }
   | { readonly kind: 'paused' }
 
+// ---------------------------------------------------------------- the leaderboard on its own monitor
+
+export interface LeaderboardView {
+  readonly kind: 'leaderboard'
+  /** Today's best runners in order, at most 50. */
+  readonly today: readonly DayEntry[]
+  /** How many runs were finished today. */
+  readonly runs: number
+  readonly live: Run | null
+  readonly joinUrl: string
+}
+
 // ---------------------------------------------------------------- phones
 
 export type PhoneView =
-  | { readonly kind: 'lobby'; readonly you: Badge; readonly volunteered: boolean }
+  | { readonly kind: 'lobby'; readonly you: Badge; readonly runner: 'open' | 'you' | 'someone-else'; readonly volunteered: boolean }
   | { readonly kind: 'rule'; readonly you: Badge; readonly role: 'crowd' | 'runner' }
   | { readonly kind: 'wait-for-round'; readonly you: Badge }
-  | { readonly kind: 'watch'; readonly you: Badge; readonly picked: Badge }
+  | { readonly kind: 'watch'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly picked: Badge }
   | { readonly kind: 'picked'; readonly you: Badge; readonly deadline: number }
   | { readonly kind: 'secret'; readonly you: Badge; readonly safe: Side; readonly habit: Habit | null; readonly deadline: number }
   | { readonly kind: 'said'; readonly you: Badge; readonly says: Side }
   | { readonly kind: 'time-up'; readonly you: Badge }
   | { readonly kind: 'replaced'; readonly you: Badge }
   | { readonly kind: 'guess'; readonly you: Badge; readonly speaker: Speaker; readonly says: Side; readonly yours: Guess | null }
+  | { readonly kind: 'guesses-closed'; readonly you: Badge; readonly yours: Guess | null }
   | { readonly kind: 'choose'; readonly you: Badge; readonly speaker: Speaker; readonly says: Side; readonly yours: Side | null }
   | { readonly kind: 'round-result'; readonly you: Badge; readonly role: ResultRole; readonly outcome: Outcome }
   | { readonly kind: 'rank'; readonly you: Badge; readonly place: number; readonly points: number; readonly outOf: number }
@@ -127,6 +140,7 @@ export type HelpAction = 'pick-again' | 'hand-over' | 'ask-next-guesser' | 'rese
 
 // ---------------------------------------------------------------- what devices send
 
+/** `here` and `hidden` say whether the page is on screen. `accept-pick` is the I'M HERE button. */
 export type PhoneMessage =
   | { readonly kind: 'here' }
   | { readonly kind: 'hidden' }
@@ -146,7 +160,7 @@ export type HostMessage =
   | { readonly kind: 'help'; readonly action: HelpAction }
 
 export interface Envelope<View> {
-  /** Goes up with every change. A device ignores anything older than what it shows. */
+  /** Goes up with every change. On one connection a device ignores anything older than what it shows. Start again from zero on a new one. */
   readonly version: number
   /** The server's clock, so a phone with a wrong clock still counts down correctly. */
   readonly serverNow: number

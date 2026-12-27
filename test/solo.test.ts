@@ -1,0 +1,67 @@
+import { expect, it } from 'vitest'
+import type { DayRun, State } from '../src/game/state'
+import { newSolo, soloChoice, soloChoose, soloPlayAgain, soloTick, soloView, soloWake, type ScoreStore } from '../src/game/solo'
+import { seeded } from './booth'
+
+const memory = (): ScoreStore & { runs: readonly DayRun[] } => ({ runs: [], load() { return this.runs }, save(runs) { this.runs = runs } })
+
+/** Plays to the score screen, taking `thinking` milliseconds for each choice. */
+function play(game: State, scores: ScoreStore, now: number, random: () => number, choose: (view: Extract<ReturnType<typeof soloView>, { kind: 'faceoff' }>) => 'left' | 'right', thinking = 4000) {
+  const screens = new Set<string>()
+  for (let i = 0; i < 1000; i++) {
+    const view = soloView(game)
+    screens.add(view.kind)
+    if (view.kind === 'ending') return { game, now, view, screens }
+    if (view.kind === 'faceoff' && soloChoice(game) === null) {
+      now += thinking
+      game = soloChoose(game, choose(view), now, random)
+    } else {
+      now = Math.max(now, soloWake(game)!)
+      game = soloTick(game, scores, now, random)
+    }
+  }
+  throw new Error(`stuck at ${soloView(game).kind}`)
+}
+
+it('plays alone from start to score screen, keeps the score, and starts the next game cleanly', () => {
+  const scores = memory()
+  const random = seeded(5)
+  const first = play(newSolo(scores, 0, random), scores, 0, random, () => 'left')
+  expect([...first.screens]).toEqual(expect.arrayContaining(['opening', 'rule', 'new-round', 'picking', 'secret', 'faceoff', 'reveal', 'board', 'ending']))
+  expect(first.view.run.marks).toHaveLength(10)
+  expect(scores.runs).toHaveLength(1)
+  expect(first.now).toBeLessThan(180_000)
+
+  const again = soloPlayAgain(first.game, first.now, random)
+  expect(soloView(again)).toMatchObject({ kind: 'opening', run: { marks: [], round: 1, goal: { kind: 'win' } } })
+  const second = play(again, scores, first.now, random, () => 'right')
+  expect(scores.runs).toHaveLength(2)
+  expect(second.view.today).toHaveLength(2)
+
+  const reopened = newSolo(scores, second.now + 86_400_000, random)
+  expect(reopened.today).toHaveLength(2)
+})
+
+it('gives a player who only follows the eyes a 4.6% chance, and a careless one 1.07%', () => {
+  const games = 8000
+  const random = seeded(77)
+  const rate = (choose: Parameters<typeof play>[4]) => {
+    const scores: ScoreStore = { load: () => [], save: () => {} }
+    let game = newSolo(scores, 0, random)
+    let now = 0
+    let wins = 0
+    for (let i = 0; i < games; i++) {
+      const end = play(game, scores, now, random, choose)
+      if (end.view.survived >= 9) wins++
+      now = end.now
+      game = { ...soloPlayAgain(end.game, now, random), today: [] }
+    }
+    return wins / games
+  }
+  const within = (value: number, exact: number) => expect(Math.abs(value - exact)).toBeLessThan(4 * Math.sqrt((exact * (1 - exact)) / games))
+  const eyes = rate((view) => (view.speaker.kind === 'spirit' ? view.speaker.eyes : 'left'))
+  const careless = rate(() => (random() < 0.5 ? 'left' : 'right'))
+  console.log(`${games} solo games each: follows the eyes ${(eyes * 100).toFixed(2)}% (exact 4.64%), random ${(careless * 100).toFixed(2)}% (exact 1.07%)`)
+  within(eyes, 0.6 ** 10 + 10 * 0.6 ** 9 * 0.4)
+  within(careless, 11 / 1024)
+}, 60_000)

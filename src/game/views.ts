@@ -1,0 +1,271 @@
+/**
+ * The only place that turns the booth's state into what a device may see.
+ * `safe` leaves here in two cases only: to the person holding the secret, and to everyone once the host has pressed REVEAL.
+ */
+import { ROUNDS, type Badge, type DayEntry, type HostView, type LeaderboardView, type Outcome, type PhoneView, type ResultRole, type Run, type ScreenView, type Speaker } from './contract'
+import { byRank, canPause, helpActions, isAwake, mayGuess, spiritCount, startPool } from './machine'
+import { SPIRITS } from './names'
+import { endingOf, goalOf, habitOf, isSafe, standings, survivedIn } from './scoring'
+import { CROWD_SEATS, type DayRun, type PersonId, type Result, type RunStage, type RunState, type State, type Voice } from './state'
+
+const spiritBadge = (index: number): Badge => SPIRITS[index]!
+
+function speakerOf(voice: Voice): Speaker {
+  switch (voice.kind) {
+    case 'person': return { kind: 'person', badge: voice.badge }
+    case 'giant': return { kind: 'giant' }
+    case 'spirit': return { kind: 'spirit', badge: spiritBadge(voice.index), eyes: voice.eyes }
+  }
+}
+
+const outcomeOf = (result: Result): Outcome => ({
+  speaker: speakerOf(result.voice),
+  says: result.says,
+  choice: result.choice,
+  safe: result.safe,
+  truthful: result.says === result.safe,
+  mark: isSafe(result) ? 'safe' : 'fell',
+})
+
+const roundIsOver = (stage: RunStage): boolean => ['leap', 'fall', 'board', 'ending', 'handover'].includes(stage.kind)
+const roundOf = (stage: RunStage): number => Math.max(1, stage.run.played.length + (roundIsOver(stage) ? 0 : 1))
+
+function runView(stage: RunStage): Run {
+  const falling = stage.kind === 'leap' || stage.kind === 'fall'
+  const played = falling ? stage.run.played.slice(0, -1) : stage.run.played
+  return { runner: stage.run.badge, marks: played.map((round) => (isSafe(round) ? 'safe' : 'fell')), round: roundOf(stage), goal: goalOf(played) }
+}
+
+const joined = (state: State): number => Object.values(state.people).filter((person) => !person.away?.gone).length
+const awake = (state: State): number => Object.keys(state.people).filter((id) => isAwake(state, id)).length
+/** One of the ten places is the runner's. */
+const spirits = (state: State): number => (awake(state) === 0 ? CROWD_SEATS + 1 : spiritCount(awake(state) - 1))
+
+const dayEntries = (today: readonly DayRun[], most: number): readonly DayEntry[] =>
+  byRank(today).slice(0, most).map(({ badge, survived }, index) => ({ badge, survived, rank: index + 1 }))
+
+function rankOf(today: readonly DayRun[], run: RunState): number {
+  const survived = survivedIn(run.played)
+  const at = run.played.at(-1)?.at ?? 0
+  return 1 + today.filter((entry) => entry.survived > survived || (entry.survived === survived && entry.at < at)).length
+}
+
+// ---------------------------------------------------------------- big screen and leaderboard
+
+export function screenView(state: State, joinUrl: string): ScreenView {
+  const { stage } = state
+  if (state.paused) return { kind: 'paused' }
+  if (stage.kind === 'lobby') {
+    const people = joined(state)
+    if (people === 0) return { kind: 'title', joinUrl }
+    const colours = Object.values(state.people).filter((person) => !person.away?.gone).map((person) => person.badge.colour)
+    return { kind: 'lobby', people, spirits: spirits(state), colours, joinUrl }
+  }
+  const run = runView(stage)
+  switch (stage.kind) {
+    case 'opening':
+    case 'rule':
+    case 'comeback':
+    case 'new-round':
+    case 'searching': return { kind: stage.kind, run }
+    case 'spinning': return { kind: 'picking', run, picked: stage.pick.kind === 'spirit' ? spiritBadge(stage.pick.index) : badgeOf(state, stage.pick.id), spin: stage.spin }
+    case 'called': return { kind: 'picking', run, picked: badgeOf(state, stage.who), spin: stage.spin }
+    case 'secret': return { kind: 'secret', run, picked: badgeOf(state, stage.who) }
+    case 'spirit': return { kind: 'secret', run, picked: spiritBadge(stage.index) }
+    case 'faceoff': return { kind: 'faceoff', run, speaker: speakerOf(stage.speech.voice), says: stage.speech.says }
+    case 'leap':
+    case 'fall': return { kind: 'reveal', run, outcome: outcomeOf(stage.result) }
+    case 'board': {
+      const leaders = standings(state, stage.run.runner).slice(0, 3).map(([, { badge, points }]) => ({ badge, points }))
+      return { kind: 'board', run, outcome: outcomeOf(stage.result), correct: stage.result.correct, wrong: stage.result.wrong, leaders, joinUrl }
+    }
+    case 'ending': return { kind: 'ending', run, ending: endingOf(stage.run.played), survived: survivedIn(stage.run.played), rank: rankOf(state.today, stage.run), today: dayEntries(state.today, 10) }
+    case 'handover': return { kind: 'handover', next: badgeOf(state, stage.who), points: state.people[stage.who]?.points ?? 0 }
+  }
+}
+
+export function leaderboardView(state: State, joinUrl: string): LeaderboardView {
+  const { stage } = state
+  const over = stage.kind === 'ending' || stage.kind === 'handover' || (stage.kind === 'board' && stage.run.played.length === ROUNDS)
+  const live = 'run' in stage && !over ? runView(stage) : null
+  return { kind: 'leaderboard', today: dayEntries(state.today, 50), runs: state.today.length, live, joinUrl }
+}
+
+const badgeOf = (state: State, id: PersonId): Badge => state.people[id]!.badge
+
+// ---------------------------------------------------------------- phones
+
+export function phoneView(state: State, id: PersonId): PhoneView | null {
+  const person = state.people[id]
+  if (!person) return null
+  const you = person.badge
+  const { stage } = state
+  if (state.paused) return { kind: 'paused', you }
+  if (person.admittedAt === null) return { kind: 'wait-for-round', you }
+  if (stage.kind === 'lobby') return { kind: 'lobby', you, runner: stage.next === null ? 'open' : stage.next === id ? 'you' : 'someone-else', volunteered: person.volunteered }
+
+  const { run } = stage
+  const role = run.runner === id ? 'runner' : 'crowd'
+  const replaced = id in run.replaced
+  const round = roundOf(stage)
+  const { points } = person
+  const newcomer = roundIsOver(stage) && role === 'crowd' && person.admittedAt >= (run.played.at(-1)?.at ?? Infinity)
+
+  switch (stage.kind) {
+    case 'opening':
+    case 'rule': return { kind: 'rule', you, role }
+    case 'comeback':
+    case 'new-round':
+    case 'searching':
+    case 'spinning':
+      if (replaced) return { kind: 'replaced', you }
+      return round === 1 ? { kind: 'rule', you, role } : { kind: 'next-round', you, role, round }
+    case 'called':
+      if (stage.who === id) return { kind: 'picked', you, deadline: stage.deadline }
+      return replaced ? { kind: 'replaced', you } : { kind: 'watch', you, role, picked: badgeOf(state, stage.who) }
+    case 'secret':
+      if (stage.who === id) return { kind: 'secret', you, safe: stage.safe, habit: habitOf(run.played), deadline: stage.deadline }
+      return replaced ? { kind: 'replaced', you } : { kind: 'watch', you, role, picked: badgeOf(state, stage.who) }
+    case 'spirit': return replaced ? { kind: 'replaced', you } : { kind: 'watch', you, role, picked: spiritBadge(stage.index) }
+    case 'faceoff': {
+      const { voice, says } = stage.speech
+      if (role === 'runner') return { kind: 'choose', you, speaker: speakerOf(voice), says, yours: stage.choice?.side ?? null }
+      if (mayGuess(state, id)) return { kind: 'guess', you, speaker: speakerOf(voice), says, yours: stage.guesses[id] ?? null }
+      return spokenFor(voice, id, says, you) ?? { kind: 'replaced', you }
+    }
+    case 'leap': {
+      const { voice, says, choice, guesses } = stage.result
+      if (role === 'runner') return { kind: 'choose', you, speaker: speakerOf(voice), says, yours: choice }
+      return spokenFor(voice, id, says, you) ?? { kind: 'guesses-closed', you, yours: guesses[id] ?? null }
+    }
+    case 'fall': return { kind: 'round-result', you, role: resultRole(stage.result, id, role), outcome: outcomeOf(stage.result) }
+    case 'board': {
+      if (role === 'runner') return { kind: 'round-result', you, role: { kind: 'runner' }, outcome: outcomeOf(stage.result) }
+      if (newcomer) return { kind: 'rule', you, role }
+      const place = standings(state, run.runner).findIndex(([other]) => other === id) + 1
+      return { kind: 'rank', you, place, points, outOf: round }
+    }
+    case 'handover':
+      if (stage.who === id) return { kind: 'offer', you, points }
+      return newcomer ? { kind: 'rule', you, role } : runOver(run, you, role, points)
+    case 'ending': return newcomer ? { kind: 'rule', you, role } : runOver(run, you, role, points)
+  }
+}
+
+const runOver = (run: RunState, you: Badge, role: 'crowd' | 'runner', points: number): PhoneView =>
+  ({ kind: 'run-over', you, role, ending: endingOf(run.played), survived: survivedIn(run.played), points, outOf: run.played.length })
+
+/** What the picked person sees after answering, or after the giant answered for them. */
+function spokenFor(voice: Voice, id: PersonId, says: Outcome['says'], you: Badge): PhoneView | null {
+  if (voice.kind === 'person' && voice.id === id) return { kind: 'said', you, says }
+  if (voice.kind === 'giant' && voice.timedOut === id) return { kind: 'time-up', you }
+  return null
+}
+
+function resultRole(result: Result, id: PersonId, role: 'crowd' | 'runner'): ResultRole {
+  if (role === 'runner') return { kind: 'runner' }
+  if (result.voice.kind === 'person' && result.voice.id === id) return { kind: 'picked', point: !isSafe(result) }
+  const guess = result.guesses[id] ?? null
+  return { kind: 'crowd', guess, correct: guess === (result.says === result.safe ? 'truth' : 'lie') }
+}
+
+// ---------------------------------------------------------------- the host's tablet
+
+interface Warning { readonly at: number; readonly text: string }
+
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+
+/** What the host is told in private if a stage drags on. */
+function warnings(state: State): readonly Warning[] {
+  const { stage } = state
+  if (state.paused) return []
+  const after = (ms: number, text: string): Warning => ({ at: stage.at + ms, text })
+  switch (stage.kind) {
+    case 'lobby': return joined(state) > 0 ? [after(45_000, 'Enough people? Start, or wait for more.')] : []
+    case 'opening':
+    case 'rule': return [after(15_000, 'Everyone has seen it. Press NEXT.')]
+    case 'called': return [after(12_000, `Call out for ${badgeOf(state, stage.who).name}. Not here? HELP picks someone else.`)]
+    case 'secret': return [{ at: stage.deadline - 30_000, text: '30 seconds left. Do they need help?' }, { at: stage.deadline - 10_000, text: '10 seconds left' }]
+    case 'faceoff':
+      return stage.choice
+        ? [{ at: stage.choice.at + 8000, text: 'Everyone is waiting. Press REVEAL.' }]
+        : [after(25_000, `Ask ${stage.run.badge.name}: left or right?`)]
+    case 'board': return [after(12_000, stage.run.played.length === ROUNDS ? 'Show the final score. Press NEXT.' : 'Ready for the next round?')]
+    case 'ending': return [after(12_000, 'Ready for the next player? Press NEXT.')]
+    case 'handover': return [after(20_000, `Call out for ${badgeOf(state, stage.who).name}. No answer? HELP asks the next guesser.`)]
+    default: return []
+  }
+}
+
+/** When the host's tablet next changes by itself. */
+export function nextWarning(state: State, now: number): number | null {
+  const later = warnings(state).map((warning) => warning.at).filter((at) => at > now)
+  return later.length > 0 ? Math.min(...later) : null
+}
+
+export function hostView(state: State, now: number): HostView {
+  const warning = warnings(state).filter((item) => item.at <= now).at(-1)?.text ?? null
+  return { ...hostStage(state), warning, canPause: canPause(state), help: helpActions(state) }
+}
+
+function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
+  const { stage } = state
+  const press = (label: HostView['button']['label'], now: string, note: string) => ({ now, note, button: { label, command: label === 'RESUME' ? 'resume' : label === 'WAIT' ? null : 'next' } }) as const
+  const reconnecting = (id: PersonId): boolean => !!state.people[id]?.away
+
+  if (state.paused) {
+    const runner = 'run' in stage ? stage.run : null
+    if (runner && reconnecting(runner.runner)) return press('RESUME', `${runner.badge.name} dropped out`, 'Nothing is lost. Gone for good? Hold HELP to hand over.')
+    if (state.paused.why === 'runner') return press('RESUME', `${runner?.badge.name} is back`, 'Nothing is lost')
+    if (state.paused.why === 'network') return press('RESUME', 'Many phones dropped out together', `${awake(state)} awake now. Check the network, then go on.`)
+    return press('RESUME', 'Paused', 'Nothing is lost')
+  }
+
+  switch (stage.kind) {
+    case 'lobby': {
+      const pool = startPool(state)
+      const now = `${joined(state)} joined, ${awake(state)} awake`
+      const extra = spirits(state) > 0 ? ` ${count(spirits(state), 'spirit fills', 'spirits fill')} the empty places.` : ''
+      switch (pool.from) {
+        case 'nobody': return press('WAIT', now, 'Someone has to scan the QR code first')
+        case 'next': return press('START', now, `${badgeOf(state, pool.ids[0]!).name} plays next.${extra}`)
+        case 'volunteers': {
+          const volunteers = Object.keys(state.people).filter((id) => isAwake(state, id) && state.people[id]!.volunteered).length
+          return press('START', now, `${count(volunteers, 'person wants', 'people want')} to run first. START picks one.${extra}`)
+        }
+        case 'everyone': return press('START', now, `${stage.next === null ? 'Nobody asked to run first' : `${state.people[stage.next]?.badge.name ?? 'The next player'} dropped out`}. START picks anyone who is awake.${extra}`)
+      }
+    }
+    case 'opening': return press('NEXT', 'Opening', 'You can skip it at any time')
+    case 'rule': return press('NEXT', 'Everyone has read it?', 'The giant picks someone')
+    case 'comeback': return press('WAIT', 'Second fall: a new goal', 'The next round starts by itself')
+    case 'new-round': return press('WAIT', `Round ${roundOf(stage)}`, 'The giant picks someone by itself')
+    case 'searching': return press('WAIT', 'Finding another stranger', 'The giant is picking again by itself')
+    case 'spinning': return press('WAIT', 'The giant is picking', 'It stops by itself')
+    case 'called': {
+      const { name } = badgeOf(state, stage.who)
+      return reconnecting(stage.who)
+        ? press('WAIT', `${name} is reconnecting`, 'Someone else is picked if they stay away')
+        : press('WAIT', `Find ${name}`, 'They have to tap I’M HERE')
+    }
+    case 'secret': {
+      const { name } = badgeOf(state, stage.who)
+      return reconnecting(stage.who) ? press('WAIT', `${name} is reconnecting`, 'Someone else is picked if they stay away') : press('WAIT', `${name} is reading`, 'You can’t see the secret')
+    }
+    case 'spirit': return press('WAIT', `${spiritBadge(stage.index).name} is thinking`, 'A spirit answers by itself')
+    case 'faceoff': {
+      const able = Object.keys(state.people).filter((id) => mayGuess(state, id) && (isAwake(state, id) || id in stage.guesses)).length
+      const note = `${Object.keys(stage.guesses).length} of ${able} have guessed`
+      return stage.choice ? press('REVEAL', `${stage.run.badge.name} has chosen`, note) : press('WAIT', `${stage.run.badge.name} is choosing`, note)
+    }
+    case 'leap':
+    case 'fall': return press('WAIT', 'Watch the towers', 'The crowd’s result comes by itself')
+    case 'board': {
+      const fresh = Object.values(state.people).filter((person) => person.admittedAt !== null && person.admittedAt >= stage.at).length
+      const now = fresh > 0 ? `${count(fresh, 'new person', 'new people')} joined` : 'New people can join now'
+      return stage.run.played.length === ROUNDS ? press('NEXT', now, 'Shows the final score') : press('NEXT ROUND', now, 'Closes the QR code')
+    }
+    case 'ending': return press('NEXT', `${stage.run.badge.name} survived ${survivedIn(stage.run.played)} of ${ROUNDS}`, 'Offers the next game to the best guesser')
+    case 'handover': return press('WAIT', `Waiting for ${badgeOf(state, stage.who).name}`, 'They haven’t answered yet')
+  }
+}
