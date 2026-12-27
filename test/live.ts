@@ -90,6 +90,12 @@ class Device<View extends object> {
   }
 }
 
+/** Every device's line, with the time each took to come back after the server answered again. */
+const backAfter = (from: number) => {
+  const times = [screen, board, host, ...phones].map((device) => device.log.find((entry) => entry.at > from)?.at).filter((at) => at !== undefined).map((at) => at - from)
+  return `${times.length} devices back, the last after ${Math.round(Math.max(...times))} ms`
+}
+
 async function until<T>(what: string, find: () => T | undefined | null | false, ms = 30_000): Promise<T> {
   const end = performance.now() + ms
   while (performance.now() < end) {
@@ -160,10 +166,14 @@ async function main(): Promise<void> {
       const before = speaker.view
       killServer()
       await sleep(1000)
+      const killed = performance.now()
       const ms = await startServer()
       await until('the reader to be back', () => speaker.socket?.readyState === WebSocket.OPEN && speaker.version > 0)
+      await sleep(1500)
+      console.log(`Round ${round}: server up ${Math.round(ms)} ms after the kill. ${backAfter(killed)}, counted from the kill`)
       const after = speaker.view
-      assert.ok(before?.kind === 'secret' && after?.kind === 'secret')
+      assert.ok(before?.kind === 'secret')
+      assert.ok(after?.kind === 'secret', `the reader now sees ${JSON.stringify(after)}, the host ${JSON.stringify(host.view)}`)
       assert.equal(after.safe, before.safe)
       console.log(`Round ${round}: server killed while the secret was being read. Back in ${Math.round(ms)} ms with the same person and the same secret`)
     }

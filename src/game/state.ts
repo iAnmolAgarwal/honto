@@ -98,7 +98,7 @@ export interface State {
   readonly today: readonly DayRun[]
   readonly stage: Stage
   readonly paused: { readonly why: 'host' | 'runner' | 'network'; readonly at: number; readonly from: number } | null
-  /** Nobody counts as missing for longer than since this moment. Moves forward on RESUME and when the server restarts. */
+  /** Nobody counts as missing for longer than since this moment. Moves forward on RESUME, and a little into the future when the server restarts. */
   readonly grace: number
 }
 

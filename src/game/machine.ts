@@ -18,7 +18,9 @@ const REPLACED_NOTICE_MS = 4000
 const GONE_AFTER_MS = 180_000
 const DROP_WINDOW_MS = 10_000
 const PAUSE_AFTER_DROP_MS = 5000
-const RESTART_ANSWER_MS = 15_000
+/** After a restart every phone has to find the server again, so nobody counts as missing at first. */
+const RESTART_GRACE_MS = 10_000
+const RESTART_ANSWER_MS = 20_000
 /** Far more runs than a day holds. Past it the lowest result is dropped, so the saved list can't grow for ever. */
 const MOST_RUNS_KEPT = 500
 /** Below the number of names, so a newcomer always gets one of their own. Nobody is refused: the longest gone is forgotten. */
@@ -118,7 +120,7 @@ function restarted(state: State, connected: readonly PersonId[], now: number): S
   const here = new Set(connected)
   const missing = Object.keys(state.people).filter((id) => state.people[id]?.away === null && !here.has(id))
   if (missing.length === 0) return state
-  const marked = missing.reduce((next, id) => lost(next, id, now, true), { ...state, grace: now })
+  const marked = missing.reduce((next, id) => lost(next, id, now, true), { ...state, grace: now + RESTART_GRACE_MS })
   const { stage } = marked
   return 'deadline' in stage ? { ...marked, stage: { ...stage, deadline: Math.max(stage.deadline, now + RESTART_ANSWER_MS) } } : marked
 }

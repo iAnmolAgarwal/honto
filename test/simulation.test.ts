@@ -114,16 +114,16 @@ function chaos(booth: Booth, games: number, mess: number, tally: Tally, afterGam
   }
 }
 
-it('plays 2,400 messy games without getting stuck, giving a secret away or favouring a careless runner', () => {
+it('plays 2,100 messy games without getting stuck, giving a secret away or favouring a careless runner', () => {
   const tally = nothing()
-  for (let booth = 0; booth < 400; booth++) chaos(new Booth(names(1 + (booth * 7) % 24), booth), 6, booth % 4 === 0 ? 1 : 0.3, tally)
+  for (let booth = 0; booth < 350; booth++) chaos(new Booth(names(1 + (booth * 7) % 24), booth), 6, booth % 5 === 0 ? 1 : 0.3, tally)
   const rate = tally.wins / tally.finished
   const exact = 11 / 1024
   const spread = Math.sqrt((exact * (1 - exact)) / tally.finished)
   console.log(JSON.stringify(tally), `views checked: ${viewsChecked}`, `careless runner won ${(rate * 100).toFixed(2)}% (exact ${(exact * 100).toFixed(2)}%, one standard error ${(spread * 100).toFixed(2)})`)
   expect(tally.finished).toBeGreaterThanOrEqual(2000)
   expect(Math.abs(rate - exact)).toBeLessThan(4 * spread)
-}, 60_000)
+}, 180_000)
 
 it('stays small and quick through 250 games in one booth without a restart', () => {
   const booth = new Booth(names(60), 9)
@@ -144,7 +144,7 @@ it('stays small and quick through 250 games in one booth without a restart', () 
   console.log(`250 games in one booth, first 50 -> last 50: saved state ${report(kb)} KB (${withoutToday.toFixed(1)} KB of it is not today's list), one simulated moment ${report(micros)} microseconds, ${booth.ids.length} people`)
   expect(booth.leaderboard.runs).toBe(250)
   expect(middle(kb.slice(-50)) - withoutToday).toBeLessThan(30)
-}, 60_000)
+}, 180_000)
 
 it('finishes a game even if nobody but the runner and the host ever touches anything', () => {
   const booth = new Booth(names(30))

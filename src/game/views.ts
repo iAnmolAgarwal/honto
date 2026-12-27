@@ -6,7 +6,7 @@ import { ROUNDS, type Badge, type DayEntry, type HostView, type LeaderboardView,
 import { byRank, canPause, helpActions, isAwake, mayGuess, spiritCount, startPool } from './machine'
 import { SPIRITS } from './names'
 import { endingOf, goalOf, habitOf, isSafe, standings, survivedIn } from './scoring'
-import { CROWD_SEATS, type DayRun, type PersonId, type Result, type RunStage, type RunState, type State, type Voice } from './state'
+import { type DayRun, type PersonId, type Result, type RunStage, type RunState, type State, type Voice } from './state'
 
 const spiritBadge = (index: number): Badge => SPIRITS[index]!
 
@@ -39,7 +39,7 @@ function runView(stage: RunStage): Run {
 const joined = (state: State): number => Object.values(state.people).filter((person) => !person.away?.gone).length
 const awake = (state: State): number => Object.keys(state.people).filter((id) => isAwake(state, id)).length
 /** One of the ten places is the runner's. */
-const spirits = (state: State): number => (awake(state) === 0 ? CROWD_SEATS + 1 : spiritCount(awake(state) - 1))
+const spirits = (state: State): number => spiritCount(Math.max(1, awake(state)) - 1)
 
 const dayEntries = (today: readonly DayRun[], most: number): readonly DayEntry[] =>
   byRank(today).slice(0, most).map(({ badge, survived }, index) => ({ badge, survived, rank: index + 1 }))
@@ -227,7 +227,7 @@ function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
       const now = `${joined(state)} joined, ${awake(state)} awake`
       const extra = spirits(state) > 0 ? ` ${count(spirits(state), 'spirit fills', 'spirits fill')} the empty places.` : ''
       switch (pool.from) {
-        case 'nobody': return press('WAIT', now, 'Someone has to scan the QR code first')
+        case 'nobody': return press('WAIT', now, joined(state) > 0 ? 'Every phone is asleep. Ask someone to unlock theirs.' : 'Someone has to scan the QR code first')
         case 'next': return press('START', now, `${badgeOf(state, pool.ids[0]!).name} plays next.${extra}`)
         case 'volunteers': {
           const volunteers = Object.keys(state.people).filter((id) => isAwake(state, id) && state.people[id]!.volunteered).length

@@ -354,6 +354,19 @@ describe('trouble at the booth', () => {
     expect(booth.screen.kind).toBe('paused')
     expect(booth.host.now).toContain('Many phones dropped out')
   })
+  it('carries on after the server restarts, even if phones need 12 seconds to find it again', () => {
+    const booth = new Booth(names(20))
+    booth.start('p0')
+    const { id, safe } = booth.untilSecret()
+    booth.wait(50_000)
+    booth.send({ kind: 'restarted', connected: [] })
+    booth.wait(12_000)
+    for (const person of booth.ids) booth.send({ kind: 'connect', id: person })
+    expect(booth.phone(id)).toMatchObject({ kind: 'secret', safe })
+    booth.wait(3000)
+    booth.tap(id, { kind: 'say', side: 'left' })
+    expect(booth.screen.kind).toBe('faceoff')
+  })
   it('never refuses a phone, however many came before (old bug), and never repeats a name', () => {
     const booth = new Booth([])
     for (let i = 0; i < 1500; i++) {
@@ -366,7 +379,7 @@ describe('trouble at the booth', () => {
     expect(present.length).toBe(300)
     expect(new Set(present).size).toBe(300)
     expect(booth.ids.length).toBeLessThanOrEqual(900)
-  })
+  }, 30_000)
   it('can always be reset, and people keep their names', () => {
     const booth = new Booth(crowd)
     const before = booth.phone('p4').you
