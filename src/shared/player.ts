@@ -11,6 +11,8 @@ const AHEAD = 0.08
 export const TICK_MS = 50
 /** Just enough that nothing clicks. */
 const CUT = 0.04
+/** Timers are always a little late. A sound that should have started this recently still starts. */
+const LATE_MS = 120
 /** The last part of a voice file is only its echo, so the song may rise again. */
 const ECHO = 0.45
 const amp = (db: number): number => 10 ** (db / 20)
@@ -57,7 +59,7 @@ export class Player {
     if (!this.moment || !plan.after?.includes(this.moment)) this.cut(now)
     this.moment = moment
     const zero = now - at / 1000
-    for (const [after, clip] of plan.clips) if (after >= at) this.clip(clip, zero + after / 1000)
+    for (const [after, clip] of plan.clips) if (after > at - LATE_MS) this.clip(clip, Math.max(now, zero + after / 1000))
     if (plan.quietBy !== undefined) this.fadeOutBy(zero + plan.quietBy / 1000, now)
     this.steps = plan.music.filter(([after], i) => after > at || i === plan.music.findLastIndex(([each]) => each <= at)).map(([after, music]) => ({ at: Math.max(now, zero + after / 1000), music }))
     this.tick()

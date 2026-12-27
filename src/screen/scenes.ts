@@ -109,7 +109,7 @@ function leap(side: Side): () => Scene {
     const films = { safe: filmOf(FILMS.safe), fell: filmOf(FILMS.fell) }
     const dust = el('div', 'dust', ...Array.from({ length: 26 }, (_, i) => {
       const speck = el('i')
-      speck.style.cssText = `left:${(i * 61.8034) % 100}%;top:${20 + ((i * 75.4878) % 70)}%;--size:${0.18 + (i % 4) * 0.08}cqw;animation-delay:${-i * 0.7}s`
+      speck.style.cssText = `left:${(i * 61.8034) % 100}%;top:${20 + ((i * 75.4878) % 70)}%;--size:${0.25 + (i % 4) * 0.13}cqw;animation-delay:${-i * 0.7}s`
       return speck
     }))
     const element = el('div', 'scene leap',
