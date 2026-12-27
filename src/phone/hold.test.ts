@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { PhoneView } from '../game/contract'
-import { BOOTH_PACE } from '../game/state'
-import { toldAt, VERDICT_LANGUAGE } from '../shared/reveal'
 import { Hold } from './hold'
 
 const you = { name: 'Copper Fox', colour: '#4cc9f0' }
@@ -10,20 +8,21 @@ const result: PhoneView = { kind: 'round-result', you, role: { kind: 'crowd', gu
 const rank: PhoneView = { kind: 'rank', you, place: 1, points: 2, outOf: 3 }
 const next: PhoneView = { kind: 'next-round', you, role: 'crowd', round: 4 }
 const paused: PhoneView = { kind: 'paused', you }
+/** A server that sends the result this long before the giant has told it. */
+const EARLY = 6700
 let seen: string[]
 let hold: Hold
 
-beforeEach(() => { vi.useFakeTimers(); seen = []; hold = new Hold((view) => seen.push(view.kind)) })
+beforeEach(() => { vi.useFakeTimers(); seen = []; hold = new Hold((view) => seen.push(view.kind), EARLY) })
 afterEach(() => vi.useRealTimers())
 
-/** The server's own timing, seen from a phone. */
-function leap(): void { hold.take(closed); vi.advanceTimersByTime(BOOTH_PACE.leap); hold.take(result) }
+function leap(): void { hold.take(closed); vi.advanceTimersByTime(2000); hold.take(result) }
 
 it('a phone shows the result when the giant has given the verdict, not before', () => {
   leap()
-  vi.advanceTimersByTime(BOOTH_PACE.fall)
+  vi.advanceTimersByTime(3500)
   hold.take(rank)
-  vi.advanceTimersByTime(toldAt(VERDICT_LANGUAGE) - BOOTH_PACE.leap - BOOTH_PACE.fall - 1)
+  vi.advanceTimersByTime(EARLY - 3500 - 1)
   expect(seen).toEqual(['guesses-closed'])
   vi.advanceTimersByTime(1)
   expect(seen).toEqual(['guesses-closed', 'rank'])
@@ -42,7 +41,7 @@ it('waits as long as the big screen when the game is paused', () => {
   hold.take(paused)
   vi.advanceTimersByTime(60_000)
   hold.take(result)
-  vi.advanceTimersByTime(toldAt(VERDICT_LANGUAGE) - BOOTH_PACE.leap - 1001)
+  vi.advanceTimersByTime(EARLY - 1001)
   expect(seen).toEqual(['guesses-closed', 'paused'])
   vi.advanceTimersByTime(1)
   expect(seen).toEqual(['guesses-closed', 'paused', 'round-result'])

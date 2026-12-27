@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BOOTH_PACE } from '../src/game/state'
 import { Booth, names } from './booth'
 
 const crowd = names(12)
@@ -184,7 +185,7 @@ describe('guessing and points', () => {
     booth.press()
     booth.now += 600
     booth.guess(tooLate, 'truth')
-    booth.wait(2500)
+    booth.wait(BOOTH_PACE.leap + 500)
     expect(booth.phone(early)).toMatchObject({ role: { guess: 'truth' } })
     expect(booth.phone(late)).toMatchObject({ role: { guess: 'truth' } })
     expect(booth.phone(tooLate)).toMatchObject({ role: { guess: null, correct: false } })

@@ -47,13 +47,18 @@ it.each([
 
 it('a board that the server sends early waits until the giant has finished', () => {
   story.show(reveal(lie))
-  vi.advanceTimersByTime(BOOTH_PACE.leap + BOOTH_PACE.fall)
+  vi.advanceTimersByTime(5500)
   story.show(board(lie))
   vi.advanceTimersByTime(20_000)
   expect(moments().at(-2)).toEqual([toldAt('A'), 'lie-caught'])
   expect(moments().at(-1)).toEqual([LENGTH, 'crowd-result'])
   const seen = moments().map(([, moment]) => moment)
   expect(seen.filter((moment, i) => moment !== seen[i - 1])).toEqual(['leap', 'tower-holds', 'lands', 'quiet', 'verdict-lie', 'lie-caught', 'crowd-result'])
+})
+
+it('the host can go on only after the giant has given the verdict', () => {
+  expect(BOOTH_PACE.leap).toBeGreaterThanOrEqual(toldAt('A'))
+  expect(BOOTH_PACE.fall).toBeGreaterThanOrEqual(Math.max(AFTER_TOLD_MS.safe, AFTER_TOLD_MS.fell))
 })
 
 it('a page that opens on the board shows the board', () => {

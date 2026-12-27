@@ -111,7 +111,7 @@ export type Command =
   | { readonly kind: 'restarted'; readonly connected: readonly PersonId[] }
   | { readonly kind: 'tick' }
 
-export const BOOTH_PACE: Pace = { comeback: 4000, newRound: 3000, searching: 2500, spinning: 3000, spirit: 2500, leap: 2000, fall: 3500, newDayAfter: 8 * 3_600_000 }
+export const BOOTH_PACE: Pace = { comeback: 4000, newRound: 3000, searching: 2500, spinning: 3000, spirit: 2500, leap: 8700, fall: 3400, newDayAfter: 8 * 3_600_000 }
 export const SOLO_PACE: Pace = { comeback: 2500, newRound: 1200, searching: 1000, spinning: 1200, spirit: 1000, leap: 1500, fall: 2200, newDayAfter: Number.MAX_SAFE_INTEGER }
 
 export const CROWD_SEATS = 9
