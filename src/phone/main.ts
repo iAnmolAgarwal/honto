@@ -65,7 +65,7 @@ function show(): void {
   draw(card, same)
   // Phones only buzz for a page that has been tapped, which almost everyone has done by now.
   if (card.buzz && !same && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([200, 100, 200, 100, 400])
-  if (card.buzz && !same) chime()
+  if (view?.kind === 'picked' && !same) chime()
 }
 
 /** The words on the buttons. Other words mean another question, and the second half of a double tap must not answer it. */
