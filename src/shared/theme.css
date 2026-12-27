@@ -1,0 +1,33 @@
+/* The look every page shares. To change a font, change it here: the two files below and the two names in :root. */
+@font-face { font-family: 'Big'; src: url('/fonts/reggae-one.woff2') format('woff2'); font-weight: 400; font-display: block }
+@font-face { font-family: 'Small'; src: url('/fonts/encode-sans-condensed-600.woff2') format('woff2'); font-weight: 600; font-display: block }
+@font-face { font-family: 'Small'; src: url('/fonts/encode-sans-condensed-800.woff2') format('woff2'); font-weight: 800; font-display: block }
+
+:root {
+  --big: 'Big', 'Arial Black', sans-serif;
+  --small: 'Small', 'Arial Narrow', sans-serif;
+  --ink: #0d0d0e;
+  --paper: #f7f1e9;
+  --burn: #ff4b12;
+  --warn: #ffd21f;
+  /* Set by the pages: the colour of the person something is about, and of this phone's owner. */
+  --colour: var(--paper);
+  --own: var(--paper);
+}
+
+* { box-sizing: border-box; margin: 0 }
+html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(--paper) }
+body { font: 600 18px/1.25 var(--small); font-synthesis: none; -webkit-text-size-adjust: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none }
+.big { font-family: var(--big); font-weight: 400; line-height: 1.08; text-transform: uppercase }
+button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; cursor: pointer; touch-action: manipulation }
+:focus-visible { outline: .3rem solid var(--warn); outline-offset: .2rem }
+[hidden] { display: none !important }
+
+.mute { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); z-index: 9; width: 44px; height: 44px; display: grid; place-items: center; opacity: .55; background: #0d0d0e99 }
+.mute:hover, .mute:focus-visible { opacity: 1 }
+.mute svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4 }
+.mute[aria-pressed='true'] .waves, .mute[aria-pressed='false'] .cross { display: none }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important }
+}

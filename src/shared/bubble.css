@@ -1,0 +1,9 @@
+.bubble { position: relative; width: max-content; padding: .3em .66em .34em; line-height: 1.12; color: var(--ink); text-shadow: none }
+.bubble.loud { padding: .34em .7em .38em }
+.bubble svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
+.bubble span { position: relative; display: block; width: max-content }
+.bubble .line { fill: var(--ink) }
+.bubble .inside { fill: var(--paper) }
+/* The person's card: who is speaking when there is no face to point at. */
+.card-name { background: var(--colour); color: var(--ink); padding: .5em .6em .45em; line-height: 1.05; width: max-content; text-shadow: none }
+.card-name span { display: block }
