@@ -1,11 +1,77 @@
-// Placeholder: shows the raw view, to prove the connection. The real page replaces this file.
+import '../shared/theme.css'
+import './host.css'
+import type { HelpAction, HostView } from '../game/contract'
+import { keepAwake } from '../shared/awake'
 import { connect } from '../shared/connect'
+import { booth, button, el } from '../shared/dom'
 
-const out = document.querySelector('#view')!
-connect({
-  role: 'host',
-  booth: new URLSearchParams(location.search).get('booth') ?? 'main',
-  key: new URLSearchParams(location.hash.slice(1)).get('key') ?? '',
-  onView: (view) => { out.textContent = JSON.stringify(view, null, 2) },
-  onStatus: (status) => { document.title = status },
-})
+/** None of these can be undone, so each needs a finger held on it. Clearing the day needs the longest. */
+const HELP: Readonly<Record<HelpAction, { readonly title: string; readonly text: string; readonly holdMs: number }>> = {
+  'pick-again': { title: 'Pick someone else', text: 'They can’t come, or don’t want to.', holdMs: 1000 },
+  'ask-next-guesser': { title: 'Ask the next guesser', text: 'This one doesn’t answer.', holdMs: 1000 },
+  'hand-over': { title: 'End this run', text: 'The runner is gone. The best guesser plays next. This run isn’t counted.', holdMs: 1500 },
+  'reset-booth': { title: 'Clear the whole day', text: 'Ends the game and empties today’s leaderboard.', holdMs: 3000 },
+}
+
+const key = new URLSearchParams(location.hash.slice(1)).get('key') ?? ''
+const now = el('p', 'now')
+const note = el('p', 'note')
+const warning = el('p', 'warning')
+const next = button('next big', () => { if (view?.button.command) line.send({ kind: view.button.command }) })
+const pause = button('', () => line.send({ kind: 'pause' }), 'PAUSE')
+const help = button('', () => { sheet.showModal() }, 'HELP')
+const actions = el('div', 'panel')
+const sheet = el('dialog', 'sheet', actions)
+document.body.append(el('main', 'panel', now, next, note, warning, el('div', 'two', pause, help)), sheet)
+warning.role = 'status'
+
+let view: HostView | null = null
+let live = false
+let offered = ''
+keepAwake()
+
+const line = key
+  ? connect({ role: 'host', booth: booth(), key, onView: (sent) => { view = sent; show() }, onStatus: (status) => { live = status === 'live'; show() } })
+  : { send() {} }
+show()
+
+function show(): void {
+  const problem = !key ? { now: 'This link has no host key', note: 'Open the host link from the booth computer.' }
+    : !view ? { now: 'Connecting', note: 'No luck after a few seconds? Check the Wi-Fi and the host link.' }
+    : !live ? { now: 'Reconnecting', note: 'Nothing is lost. The game waits for you.' }
+    : null
+  now.textContent = problem?.now ?? view!.now
+  note.textContent = problem?.note ?? view!.note
+  next.textContent = problem ? 'WAIT' : view!.button.label
+  next.disabled = problem !== null || view!.button.command === null
+  warning.textContent = problem ? '' : view!.warning
+  warning.hidden = !warning.textContent
+  pause.disabled = problem !== null || !view!.canPause
+  help.disabled = problem !== null
+  if (problem) { sheet.close(); return }
+
+  // Drawn again only when the list changes, so a finger that is holding a button isn't interrupted.
+  const list = view!.help.join()
+  if (list === offered) return
+  offered = list
+  actions.replaceChildren(el('p', '', 'Press and hold'), ...view!.help.map(holdButton), button('back', () => sheet.close(), 'BACK TO THE GAME'))
+}
+
+function holdButton(action: HelpAction): HTMLButtonElement {
+  const { title, text, holdMs } = HELP[action]
+  const node = button(`hold ${action === 'reset-booth' ? 'grave' : ''}`, () => {}, el('b', '', title), el('span', '', text))
+  node.style.setProperty('--time', `${holdMs}ms`)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const start = () => {
+    clearTimeout(timer)
+    node.classList.add('held')
+    timer = setTimeout(() => { stop(); line.send({ kind: 'help', action }); sheet.close() }, holdMs)
+  }
+  const stop = () => { clearTimeout(timer); node.classList.remove('held') }
+  node.addEventListener('pointerdown', start)
+  for (const end of ['pointerup', 'pointerleave', 'pointercancel', 'blur'] as const) node.addEventListener(end, stop)
+  node.addEventListener('keydown', (event) => { if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) start() })
+  node.addEventListener('keyup', stop)
+  node.addEventListener('contextmenu', (event) => event.preventDefault())
+  return node
+}

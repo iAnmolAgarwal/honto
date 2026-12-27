@@ -1,0 +1,25 @@
+body { background: var(--paper); color: var(--ink) }
+/* --u is a hundredth of a square that fits the tablet either way round. */
+.panel { --u: min(1vw, 1.05dvh); position: fixed; inset: 0; height: 100dvh; padding: max(4 * var(--u), env(safe-area-inset-top)) max(4 * var(--u), env(safe-area-inset-right)) max(4 * var(--u), env(safe-area-inset-bottom)) max(4 * var(--u), env(safe-area-inset-left)); display: flex; flex-direction: column; justify-content: space-between; gap: calc(3 * var(--u)); text-align: center }
+.panel p { font-size: calc(5.2 * var(--u)); line-height: 1.15; font-weight: 800; text-wrap: balance }
+.panel .note { font-weight: 600; font-size: calc(4.4 * var(--u)) }
+.panel .warning { background: var(--warn); padding: calc(1.6 * var(--u)) calc(3 * var(--u)); font-size: calc(4.4 * var(--u)) }
+.next { flex: 1; min-height: calc(24 * var(--u)); background: var(--ink); color: var(--paper); font-size: calc(13 * var(--u)) }
+.next:active:enabled { transform: scale(.985) }
+/* Waiting for a person: there is nothing to press, so it doesn't look like a button. */
+.next:disabled { background: #e2dacd; color: #6b655c; cursor: default }
+.two { display: flex; gap: calc(3 * var(--u)) }
+.two button { flex: 1; min-height: calc(13 * var(--u)); border: calc(.7 * var(--u)) solid var(--ink); font-weight: 800; font-size: calc(5 * var(--u)) }
+.two button:disabled { opacity: .3; cursor: default }
+
+.sheet { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; background: var(--paper); color: var(--ink); padding: 0 }
+.sheet::backdrop { background: var(--ink) }
+.sheet .panel { justify-content: center; overflow: auto }
+.hold { position: relative; overflow: hidden; border: calc(.7 * var(--u)) solid var(--ink); padding: calc(2.4 * var(--u)) calc(3 * var(--u)); text-align: left; touch-action: none; -webkit-touch-callout: none }
+.hold b { display: block; font-size: calc(5.2 * var(--u)); font-weight: 800; line-height: 1.1 }
+.hold span { display: block; font-size: calc(3.5 * var(--u)) }
+.hold b, .hold span { position: relative }
+.hold::before { content: ''; position: absolute; inset: 0; background: var(--warn); transform: scaleX(0); transform-origin: left; transition: transform .15s }
+.hold.held::before { transform: scaleX(1); transition: transform var(--time) linear !important }
+.hold.grave.held::before { background: var(--burn) }
+.back { align-self: stretch; background: var(--ink); color: var(--paper); min-height: calc(13 * var(--u)); font-weight: 800; font-size: calc(5 * var(--u)) }
