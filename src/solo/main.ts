@@ -1,0 +1,99 @@
+/** The front page: one person against spirits, with no server. The whole game runs here. */
+import '../shared/theme.css'
+import '../screen/stage.css'
+import './solo.css'
+import type { Side } from '../game/contract'
+import { newSolo, soloChoice, soloChoose, soloPlayAgain, soloSkip, soloTick, soloView, soloWake } from '../game/solo'
+import { SOLO_PACE, type State } from '../game/state'
+import { Stage } from '../screen/stage'
+import { keepAwake } from '../shared/awake'
+import { button, el } from '../shared/dom'
+import { browserScores } from '../shared/scores'
+import { loadSounds, muteButton, sound } from '../shared/sound'
+
+/** A key held down, or the second half of a double click, must not run on into the next screen. */
+const SETTLE_MS = 350
+
+const scores = browserScores(storage())
+let game: State | null = null
+let timer: ReturnType<typeof setTimeout> | undefined
+let changedAt = 0
+let kind = ''
+
+const stage = new Stage({ alone: true, pace: SOLO_PACE, onChoose: choose })
+const play = button('go big', begin, 'Play')
+const again = button('go again big', begin, 'Play again')
+const skip = button('skip', next, 'Skip')
+const keys = el('p', 'keys', 'Arrow keys, or click a tower')
+stage.controls.append(play, again, skip, keys)
+document.body.append(stage.element, muteButton())
+loadSounds()
+stage.show({ kind: 'title', joinUrl: '' })
+showControls()
+play.focus({ preventScroll: true })
+
+document.addEventListener('keydown', (event) => {
+  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.key === 'ArrowLeft') choose('left')
+  else if (event.key === 'ArrowRight') choose('right')
+  else if ((event.key === 'Enter' || event.key === ' ') && !(event.target instanceof HTMLButtonElement)) next()
+})
+stage.element.addEventListener('click', (event) => { if (!(event.target instanceof Element && event.target.closest('button'))) next() })
+
+/** Whatever the page is waiting for: start, go past the opening or the rule, or play again. Never a choice of tower. */
+function next(): void {
+  if (!settled()) return
+  if (!game || kind === 'ending') begin()
+  else update(soloSkip(game, Date.now(), Math.random))
+}
+
+function begin(): void {
+  if (!settled()) return
+  if (!game) keepAwake()
+  update(game ? soloPlayAgain(game, Date.now(), Math.random) : newSolo(scores, Date.now(), Math.random))
+}
+
+function choose(side: Side): void {
+  if (!game || kind !== 'faceoff' || soloChoice(game) || !settled()) return
+  const now = Date.now()
+  let chosen = soloChoose(game, side, now, Math.random)
+  // The rules ignore a tap in the first half second. The player meant it, so it counts as soon as it can.
+  if (!soloChoice(chosen)) {
+    const wait = setInterval(() => {
+      chosen = game && kind === 'faceoff' && !soloChoice(game) ? soloChoose(game, side, Date.now(), Math.random) : chosen
+      if (chosen !== game && soloChoice(chosen)) { sound('choice-locked'); update(chosen) }
+      if (kind !== 'faceoff' || soloChoice(chosen)) clearInterval(wait)
+    }, 50)
+    stage.choose(side)
+    return
+  }
+  sound('choice-locked')
+  update(chosen)
+}
+
+const settled = (): boolean => Date.now() - changedAt >= SETTLE_MS
+
+function update(changed: State): void {
+  game = changed
+  const view = soloView(game)
+  if (view.kind !== kind) { kind = view.kind; changedAt = Date.now(); stage.show(view) } else stage.show(view)
+  stage.choose(soloChoice(game))
+  showControls()
+  clearTimeout(timer)
+  const wake = soloWake(game)
+  if (wake !== null) timer = setTimeout(() => { if (game) update(soloTick(game, scores, Date.now(), Math.random)) }, Math.max(0, wake - Date.now()))
+}
+
+function showControls(): void {
+  play.hidden = game !== null
+  again.hidden = kind !== 'ending'
+  skip.hidden = kind !== 'opening' && kind !== 'rule'
+  keys.hidden = game !== null && kind !== 'rule'
+}
+
+/** Some browsers throw when storage is blocked. The game then forgets its scores and works. */
+function storage(): Pick<Storage, 'getItem' | 'setItem'> {
+  try { return localStorage } catch { return { getItem: () => null, setItem: () => {} } }
+}
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/offline.js').catch(() => { /* it still plays while online */ })
