@@ -24,13 +24,12 @@ const stage = new Stage({ alone: true, pace: SOLO_PACE, onChoose: choose })
 const play = button('go big', begin, 'Play')
 const again = button('go again big', begin, 'Play again')
 const skip = button('skip', next, 'Skip')
-const keys = el('p', 'keys', 'Arrow keys, or click a tower')
+const keys = el('p', 'keys', matchMedia('(pointer: coarse)').matches ? 'Tap LEFT or RIGHT' : 'Arrow keys, or click LEFT or RIGHT')
 stage.controls.append(play, again, skip, keys)
 document.body.append(stage.element, muteButton())
 loadSounds()
 stage.show({ kind: 'title', joinUrl: '' })
 showControls()
-play.focus({ preventScroll: true })
 
 document.addEventListener('keydown', (event) => {
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return

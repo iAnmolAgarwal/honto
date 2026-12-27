@@ -17,11 +17,13 @@ export interface Tail {
   readonly reach?: number
 }
 
-const POINTS = 144
+const STEPS = 144
 const TAU = Math.PI * 2
 /** Half of the tail's width where it leaves the oval, as an angle. */
 const TAIL_HALF = 0.2
 const SPIKES = 17
+/** More letters than this go over several lines. */
+const ONE_LINE = 10
 
 export class Bubble {
   readonly element: HTMLElement
@@ -34,7 +36,7 @@ export class Bubble {
     this.shape = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     this.shape.ariaHidden = 'true'
     this.shape.innerHTML = '<path class="line"/><path class="inside"/>'
-    this.element = el('div', `bubble big ${loud ? 'loud' : ''}`, this.shape, el('span', '', words))
+    this.element = el('div', `bubble big ${loud ? 'loud' : ''} ${words.length > ONE_LINE ? 'long' : ''}`, this.shape, el('span', '', words))
   }
 
   /** Draws the bubble with its tail towards a place in the window (the same numbers as `getBoundingClientRect`). */
@@ -71,19 +73,19 @@ export class Bubble {
     // Both sides of the tail bend the same way, so it looks drawn and not built.
     const bend = (from: Point, pull: number): Point => ({ x: from.x + (point.x - from.x) * 0.5 - (point.y - from.y) * pull, y: from.y + (point.y - from.y) * 0.5 + (point.x - from.x) * pull })
     const rim: string[] = []
-    for (let i = 0; i <= POINTS; i++) {
-      const angle = towards + TAIL_HALF + ((TAU - 2 * TAIL_HALF) * i) / POINTS
-      rim.push(`L${text(at(angle))}`)
-    }
+    // The oval needs many steps to look round. The jagged one goes straight from each point to the next dip.
+    const step = TAU / (this.loud ? SPIKES * 2 : STEPS)
+    for (let i = Math.ceil((towards + TAIL_HALF) / step); i * step < towards + TAU - TAIL_HALF; i++) rim.push(`L${text(at(i * step))}`)
+    rim.push(`L${text(start)}`)
     return `M${text(end)}${rim.join('')}Q${text(bend(start, 0.1))} ${text(point)}Q${text(bend(end, 0.06))} ${text(end)}Z`
   }
 }
 
 const text = ({ x, y }: Point): string => `${x.toFixed(1)} ${y.toFixed(1)}`
 
-/** Between 1 and 1.35: straight sides up to uneven points. */
+/** Between 1 and 1.45: a dip, a point, a dip, and no two points alike. */
 function spike(angle: number): number {
   const turn = ((((angle % TAU) + TAU) % TAU) / TAU) * SPIKES
   const nearPoint = 1 - Math.abs((turn % 1) * 2 - 1)
-  return 1 + nearPoint * (0.2 + 0.15 * Math.abs(Math.sin(Math.floor(turn) * 2.4)))
+  return 1 + nearPoint * (0.22 + 0.23 * Math.abs(Math.sin(Math.floor(turn + 0.001) * 2.4)))
 }

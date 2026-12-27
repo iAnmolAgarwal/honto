@@ -64,7 +64,7 @@ body { display: grid; place-items: center }
 .speech.left { left: 1.5cqw }
 .speech.right { right: 1.5cqw; flex-direction: row-reverse }
 .speech.with-card { font-size: 5.1cqw; justify-content: space-between }
-.speech .card-name { font-size: 2.3cqw }
+.speech .card-name { --letters: 6; font-size: min(2.3cqw, 15cqw / var(--letters)); white-space: nowrap }
 [data-scene^='spirit'] .speech { top: 3cqw; height: 13cqw; font-size: 8cqw }
 
 .towers { position: absolute; inset: 0 }
@@ -72,7 +72,7 @@ body { display: grid; place-items: center }
 .tower:first-child { left: 6% }
 .tower:last-child { right: 6% }
 .open .tower { width: 24cqw; padding: 2cqw 0; font-size: 5.4cqw; box-shadow: 0 0 0 .3cqw var(--ink) }
-.open .tower:hover:enabled { box-shadow: 0 0 0 .3cqw var(--ink), 0 0 0 .9cqw var(--paper) }
+/* No change under the mouse: it often rests on one tower, and that one must not look chosen. */
 .tower.chosen { box-shadow: 0 0 0 .3cqw var(--ink), 0 0 0 1.1cqw var(--burn) !important }
 
 .eyes { position: absolute; top: 23cqw; width: 25cqw; aspect-ratio: 3.4; overflow: hidden; border: .4cqw solid var(--paper); background: var(--ink) }

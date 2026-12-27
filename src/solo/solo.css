@@ -6,7 +6,7 @@
 .go:focus-visible { outline-offset: .5cqw }
 .keys { position: absolute; right: 6%; bottom: 5.5%; width: 27cqw; text-align: center; font-size: 2cqw; text-shadow: 0 0 .5cqw var(--ink), 0 0 1.2cqw var(--ink) }
 [data-scene='rule'] .keys { right: 50%; translate: 50%; bottom: 4% }
-.skip { position: absolute; right: 3%; bottom: 4%; padding: .8cqw 2cqw; background: var(--ink); font-size: 2.2cqw; font-weight: 800 }
+.skip { position: absolute; right: 1cqw; bottom: 1cqw; padding: .7cqw 2cqw; background: var(--ink); font-size: 2.2cqw; font-weight: 800 }
 .skip:hover { background: #3b3b40 }
 
 @media (max-aspect-ratio: 1/1) {

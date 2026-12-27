@@ -201,7 +201,11 @@ function title(): HTMLElement {
 
 function speech(bubble: Bubble, card: Badge | null, flip: boolean): HTMLElement {
   const name = card && el('div', 'card-name big', ...twoLines(card.name).map((line) => el('span', '', line)))
-  if (card && name) name.style.setProperty('--colour', card.colour)
+  if (card && name) {
+    name.style.setProperty('--colour', card.colour)
+    // A long name gets smaller letters, so the bubble keeps its place.
+    name.style.setProperty('--letters', String(Math.max(...twoLines(card.name).map((line) => line.length))))
+  }
   return el('div', `speech ${flipped('left', flip)} ${card ? 'with-card' : ''}`, name, bubble.element)
 }
 
