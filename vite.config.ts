@@ -36,6 +36,6 @@ function offline(): Plugin {
 // While working on a page, run `npm run booth` and `npm run dev` side by side. The page then reloads by itself and talks to the real server.
 export default defineConfig({
   plugins: [offline()],
-  build: { rollupOptions: { input: pages.map((page) => `${page}.html`) } },
+  build: { rolldownOptions: { input: pages.map((page) => `${page}.html`) } },
   server: { proxy: { '/ws': { target: 'ws://127.0.0.1:8787', ws: true } } },
 })
