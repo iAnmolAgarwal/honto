@@ -22,6 +22,7 @@ document.body.append(el('div', 'wall', giant, board, side, notice))
 keepAwake()
 
 let last: LeaderboardView | null = null
+let drawn = ''
 let fresh: DayEntry | null = null
 let forget: ReturnType<typeof setTimeout> | undefined
 
@@ -36,13 +37,18 @@ connect({
       clearTimeout(forget)
       forget = setTimeout(() => { fresh = null; draw(view) }, FRESH_MS)
     }
-    draw(last)
+    draw(view, ended !== null)
   },
   onStatus: (status) => { notice.textContent = 'Reconnecting. Nothing is lost.'; notice.hidden = status === 'live' },
 })
 
-function draw({ today, runs, live, joinUrl }: LeaderboardView): void {
-  const rows = rowsOf(today, fresh).map((entry) => row(entry, entry.rank === fresh?.rank))
+function draw(view: LeaderboardView, justEnded = false): void {
+  // The server sends the same view again at every new stage. Only a real change may move anything.
+  const key = JSON.stringify([view, fresh])
+  if (key === drawn) return
+  drawn = key
+  const { today, runs, live, joinUrl } = view
+  const rows = rowsOf(today, fresh).map((entry) => row(entry, entry.rank === fresh?.rank ? (justEnded ? 'new stamp' : 'new') : ''))
   board.replaceChildren(
     el('h1', 'big', 'Today’s best'),
     rows.length > 0 ? el('ol', '', ...rows) : el('p', 'empty', 'Nobody has finished a run yet. Be the first.'),
@@ -50,10 +56,10 @@ function draw({ today, runs, live, joinUrl }: LeaderboardView): void {
   side.replaceChildren(painted, el('p', 'question big', 'Truth or lie?'), live ? running(live) : el('p', 'runs', runs === 0 ? '' : `${runs} ${runs === 1 ? 'run' : 'runs'} today`), qrCode(joinUrl))
 }
 
-function row({ rank, badge, survived }: DayEntry, isNew: boolean): HTMLElement {
+function row({ rank, badge, survived }: DayEntry, look: string): HTMLElement {
   const name = el('span', 'who', badge.name)
   name.style.color = badge.colour
-  return el('li', isNew ? 'new' : '', el('span', 'rank', String(rank)), name, el('b', 'big', `${survived}/${ROUNDS}`))
+  return el('li', look, el('span', 'rank', String(rank)), name, el('b', 'big', `${survived}/${ROUNDS}`))
 }
 
 function running({ runner, marks, round }: Run): HTMLElement {

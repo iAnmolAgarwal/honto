@@ -13,7 +13,8 @@ li .rank { font-variant-numeric: tabular-nums }
 li .who { white-space: nowrap }
 li b { font-size: 3.4cqw }
 li:first-child, li:first-child b { font-size: 3.9cqw }
-li.new { background: var(--paper); color: var(--ink); animation: stamp .35s cubic-bezier(.1, .8, .3, 1) }
+li.new { background: var(--paper); color: var(--ink) }
+li.stamp { animation: stamp .35s cubic-bezier(.1, .8, .3, 1) }
 li.new .who { color: inherit !important }
 @keyframes stamp { from { transform: scale(1.35) } }
 .empty { font-size: 3.6cqw; text-wrap: balance }
