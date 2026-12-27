@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "honto",
+  "main": "./src/server/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "run_worker_first": ["/ws/*"] },
+  "durable_objects": { "bindings": [{ "name": "BOOTH", "class_name": "Booth" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Booth"] }]
+  // HOST_KEY is a secret, so it isn't here. Locally it lives in .dev.vars, which `npm run booth` makes.
+  // JOIN_ORIGIN (optional) replaces the address in the QR code, for example when the screen is opened on localhost.
+}
