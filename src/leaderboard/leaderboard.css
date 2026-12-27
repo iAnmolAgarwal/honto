@@ -1,0 +1,34 @@
+body { display: grid; place-items: center }
+.wall { container-type: size; position: relative; overflow: hidden; width: min(100vw, 100dvh * 16 / 9); aspect-ratio: 16 / 9; background: var(--ink) }
+.giant { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 0; opacity: .8 }
+.wall::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, var(--ink) 52%, #0d0d0ed0 66%, #0d0d0e90) }
+.board, .side { position: absolute; z-index: 2; top: 4cqh; bottom: 4cqh; display: flex; flex-direction: column }
+.board { left: 3.5cqw; width: 58cqw }
+.side { right: 3.5cqw; width: 28cqw; align-items: center; justify-content: space-between; text-align: center }
+
+h1 { font-size: 5.4cqw; font-weight: 400; margin-bottom: 1.6cqw }
+ol { list-style: none; padding: 0; flex: 1; display: grid; grid-template-rows: repeat(8, 1fr) }
+li { display: grid; grid-template-columns: 6cqw 1fr auto; align-items: center; padding: 0 1.4cqw; font-size: 3.7cqw; font-weight: 800; line-height: 1; border-top: .15cqw solid #f7f1e940 }
+li .rank { font-variant-numeric: tabular-nums }
+li .who { white-space: nowrap }
+li b { font-size: 3.4cqw }
+li:first-child { font-size: 4.3cqw }
+li:first-child b { font-size: 4.3cqw }
+li.new { background: var(--paper); color: var(--ink); animation: stamp .35s cubic-bezier(.1, .8, .3, 1) }
+li.new .who { color: inherit !important }
+@keyframes stamp { from { transform: scale(1.35) } }
+.empty { font-size: 3.6cqw }
+
+.painted { width: 24cqw; }
+.question { font-size: 3cqw; text-transform: none; margin-top: -1.4cqw }
+.live { width: 100%; background: var(--ink); padding: 1.2cqw 1.4cqw; font-size: 1.9cqw }
+.live b { display: block; font-size: 3cqw; font-weight: 800; line-height: 1.15 }
+.marks { display: flex; gap: .4cqw; margin: .7cqw 0 }
+.marks i { flex: 1; aspect-ratio: 1; border: .22cqw solid var(--paper) }
+.marks .safe { background: var(--paper) }
+.marks .fell { background: linear-gradient(45deg, transparent 43%, var(--ink) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--ink) 43% 57%, transparent 57%), var(--burn); border-color: var(--burn) }
+.runs { font-size: 2.4cqw }
+.qr { width: 15cqw; padding: 1cqw 1cqw .7cqw; background: var(--paper); color: var(--ink) }
+.qr svg { display: block; width: 100% }
+.qr b { display: block; font-size: 2.1cqw; font-weight: 800; margin-top: .4cqw }
+.notice { position: absolute; z-index: 3; left: 50%; top: 2%; translate: -50%; background: var(--paper); color: var(--ink); padding: .4em 1em; font-size: 2cqw; font-weight: 800 }
