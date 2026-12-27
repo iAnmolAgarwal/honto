@@ -1,0 +1,160 @@
+/**
+ * What every device may see and say. The server owns the game and sends each device its own view.
+ * A view never carries something its owner may not know: who will fall, how others guessed, what the runner locked.
+ */
+
+export type Side = 'left' | 'right'
+export type Guess = 'truth' | 'lie'
+export type Mark = 'safe' | 'fell'
+
+export const ROUNDS = 10
+export const WIN_AT = 9
+
+/** How a person appears to others. Names are given by the game, so nobody can type a rude one. */
+export interface Badge {
+  readonly name: string
+  readonly colour: string
+}
+
+export type Goal =
+  | { readonly kind: 'win' }
+  | { readonly kind: 'comeback'; readonly needed: number; readonly left: number }
+  | { readonly kind: 'no-more-falls'; readonly left: number }
+  | { readonly kind: 'play-on'; readonly left: number }
+
+/** The strip at the bottom of the big screen. */
+export interface Run {
+  readonly runner: Badge
+  readonly marks: readonly Mark[]
+  /** 1 to 10. The round being played, or the last one played once the run is over. */
+  readonly round: number
+  readonly goal: Goal
+}
+
+/** Who is talking to the runner. Only a spirit has eyes that can give it away. */
+export type Speaker =
+  | { readonly kind: 'person'; readonly badge: Badge }
+  | { readonly kind: 'giant' }
+  | { readonly kind: 'spirit'; readonly badge: Badge; readonly eyes: Side }
+
+/** Public only from REVEAL onwards. */
+export interface Outcome {
+  readonly speaker: Speaker
+  readonly says: Side
+  readonly choice: Side
+  readonly safe: Side
+  readonly truthful: boolean
+  readonly mark: Mark
+}
+
+export interface Standing {
+  readonly badge: Badge
+  readonly points: number
+}
+
+export interface DayEntry {
+  readonly badge: Badge
+  readonly survived: number
+  readonly rank: number
+}
+
+export type Ending = 'legend' | 'win' | 'came-back' | 'ended'
+
+// ---------------------------------------------------------------- the big screen
+
+export type ScreenView =
+  | { readonly kind: 'title'; readonly joinUrl: string }
+  | { readonly kind: 'lobby'; readonly people: number; readonly spirits: number; readonly colours: readonly string[]; readonly joinUrl: string }
+  | { readonly kind: 'opening'; readonly run: Run }
+  | { readonly kind: 'rule'; readonly run: Run }
+  | { readonly kind: 'picking'; readonly run: Run; readonly picked: Badge; readonly spin: readonly string[] }
+  | { readonly kind: 'searching'; readonly run: Run }
+  | { readonly kind: 'secret'; readonly run: Run; readonly picked: Badge }
+  | { readonly kind: 'faceoff'; readonly run: Run; readonly speaker: Speaker; readonly says: Side }
+  | { readonly kind: 'reveal'; readonly run: Run; readonly outcome: Outcome }
+  | { readonly kind: 'board'; readonly run: Run; readonly outcome: Outcome; readonly correct: number; readonly wrong: number; readonly leaders: readonly Standing[]; readonly joinUrl: string }
+  | { readonly kind: 'comeback'; readonly run: Run }
+  | { readonly kind: 'new-round'; readonly run: Run }
+  | { readonly kind: 'ending'; readonly run: Run; readonly ending: Ending; readonly survived: number; readonly rank: number; readonly today: readonly DayEntry[] }
+  | { readonly kind: 'handover'; readonly next: Badge; readonly points: number }
+  | { readonly kind: 'paused' }
+
+// ---------------------------------------------------------------- phones
+
+export type PhoneView =
+  | { readonly kind: 'lobby'; readonly you: Badge; readonly volunteered: boolean }
+  | { readonly kind: 'rule'; readonly you: Badge; readonly role: 'crowd' | 'runner' }
+  | { readonly kind: 'wait-for-round'; readonly you: Badge }
+  | { readonly kind: 'watch'; readonly you: Badge; readonly picked: Badge }
+  | { readonly kind: 'picked'; readonly you: Badge; readonly deadline: number }
+  | { readonly kind: 'secret'; readonly you: Badge; readonly safe: Side; readonly habit: Habit | null; readonly deadline: number }
+  | { readonly kind: 'said'; readonly you: Badge; readonly says: Side }
+  | { readonly kind: 'time-up'; readonly you: Badge }
+  | { readonly kind: 'replaced'; readonly you: Badge }
+  | { readonly kind: 'guess'; readonly you: Badge; readonly speaker: Speaker; readonly says: Side; readonly yours: Guess | null }
+  | { readonly kind: 'choose'; readonly you: Badge; readonly speaker: Speaker; readonly says: Side; readonly yours: Side | null }
+  | { readonly kind: 'round-result'; readonly you: Badge; readonly role: ResultRole; readonly outcome: Outcome }
+  | { readonly kind: 'rank'; readonly you: Badge; readonly place: number; readonly points: number; readonly outOf: number }
+  | { readonly kind: 'next-round'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly round: number }
+  | { readonly kind: 'run-over'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly ending: Ending; readonly survived: number; readonly points: number; readonly outOf: number }
+  | { readonly kind: 'offer'; readonly you: Badge; readonly points: number }
+  | { readonly kind: 'paused'; readonly you: Badge }
+
+/** Shown to the picked person from round 3, so they can bluff against the runner's habit. */
+export interface Habit {
+  readonly ignored: number
+  readonly of: number
+}
+
+export type ResultRole =
+  | { readonly kind: 'runner' }
+  | { readonly kind: 'picked'; readonly point: boolean }
+  | { readonly kind: 'crowd'; readonly guess: Guess | null; readonly correct: boolean }
+
+// ---------------------------------------------------------------- the host's tablet
+
+/** One big button. A `null` command means the game is waiting for a person, not for the host. */
+export interface HostView {
+  readonly now: string
+  readonly button: { readonly label: 'START' | 'NEXT' | 'REVEAL' | 'NEXT ROUND' | 'RESUME' | 'WAIT'; readonly command: 'next' | 'resume' | null }
+  readonly note: string
+  readonly warning: string | null
+  readonly canPause: boolean
+  readonly help: readonly HelpAction[]
+}
+
+export type HelpAction = 'pick-again' | 'hand-over' | 'ask-next-guesser' | 'reset-booth'
+
+// ---------------------------------------------------------------- what devices send
+
+export type PhoneMessage =
+  | { readonly kind: 'here' }
+  | { readonly kind: 'hidden' }
+  | { readonly kind: 'volunteer'; readonly want: boolean }
+  | { readonly kind: 'accept-pick' }
+  | { readonly kind: 'pass-pick' }
+  | { readonly kind: 'say'; readonly side: Side }
+  | { readonly kind: 'guess'; readonly guess: Guess }
+  | { readonly kind: 'choose'; readonly side: Side }
+  | { readonly kind: 'accept-run' }
+  | { readonly kind: 'pass-run' }
+
+export type HostMessage =
+  | { readonly kind: 'next' }
+  | { readonly kind: 'pause' }
+  | { readonly kind: 'resume' }
+  | { readonly kind: 'help'; readonly action: HelpAction }
+
+export interface Envelope<View> {
+  /** Goes up with every change. A device ignores anything older than what it shows. */
+  readonly version: number
+  /** The server's clock, so a phone with a wrong clock still counts down correctly. */
+  readonly serverNow: number
+  readonly view: View
+}
+
+/** Sent back with every tap, so a double tap or a late one can't act on the wrong round. */
+export interface Tap<Message> {
+  readonly version: number
+  readonly message: Message
+}
