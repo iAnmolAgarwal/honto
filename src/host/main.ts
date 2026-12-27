@@ -26,10 +26,13 @@ const actions = el('div', 'panel')
 const sheet = el('dialog', 'sheet', actions)
 document.body.append(el('main', 'panel', now, next, note, warning, el('div', 'two', pause, help)), sheet)
 warning.role = 'status'
+// Listened for on the whole window, because the held button may be gone by the time the finger lifts.
+for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end, () => letGo())
 
 let view: HostView | null = null
 let live = false
 let offered = ''
+let letGo = (): void => {}
 let resting: ReturnType<typeof setTimeout> | null = null
 keepAwake()
 
@@ -54,12 +57,13 @@ function show(): void {
   warning.hidden = !warning.textContent
   pause.disabled = problem !== null || !view!.canPause
   help.disabled = problem !== null
-  if (problem) { sheet.close(); return }
+  if (problem) { letGo(); sheet.close(); return }
 
   // Drawn again only when the list changes, so a finger that is holding a button isn't interrupted.
   const list = view!.help.join()
   if (list === offered) return
   offered = list
+  letGo()
   actions.replaceChildren(el('p', '', 'Press and hold'), ...view!.help.map(holdButton), button('back', () => sheet.close(), 'BACK TO THE GAME'))
 }
 
@@ -76,13 +80,14 @@ function holdButton(action: HelpAction): HTMLButtonElement {
   node.style.setProperty('--time', `${holdMs}ms`)
   let timer: ReturnType<typeof setTimeout> | undefined
   const start = () => {
-    clearTimeout(timer)
+    letGo()
+    letGo = stop
     node.classList.add('held')
     timer = setTimeout(() => { stop(); line.send({ kind: 'help', action }); sheet.close() }, holdMs)
   }
   const stop = () => { clearTimeout(timer); node.classList.remove('held') }
   node.addEventListener('pointerdown', start)
-  for (const end of ['pointerup', 'pointerleave', 'pointercancel', 'blur'] as const) node.addEventListener(end, stop)
+  for (const end of ['pointerleave', 'blur'] as const) node.addEventListener(end, stop)
   node.addEventListener('keydown', (event) => { if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) start() })
   node.addEventListener('keyup', stop)
   node.addEventListener('contextmenu', (event) => event.preventDefault())
