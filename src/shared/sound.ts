@@ -1,39 +1,86 @@
-/**
- * The places where sound goes. Every moment of the game fires exactly one of these names, on the page that shows it.
- * To add a sound, put the file in public/sounds and name it in FILES. Nothing else has to change.
- */
+/** The page's side of the sound: loads everything at the start, waits for the first click, and mutes. What is heard when is in plans.ts. */
 import { el } from './dom'
+import { CLIPS, EXTRAS, planOf, type Clip, type Extra, type Listener, type Moment } from './plans'
+import { Player, safety, TICK_MS } from './player'
+import { VERDICT_LANGUAGE, type Language } from './reveal'
 
-export type Moment =
-  | 'waiting' | 'lobby' | 'someone-joined' | 'opening' | 'rule'
-  | 'giant-searches' | 'giant-picks' | 'stranger-knows'
-  | 'says-left' | 'says-right' | 'choice-locked'
-  | 'leap' | 'lie-caught' | 'truth-believed' | 'lie-believed' | 'truth-doubted'
-  | 'crowd-result' | 'new-round' | 'comeback' | 'no-more-falls'
-  | 'win' | 'legend' | 'came-back' | 'run-ended' | 'next-player' | 'paused'
+export type { Extra, Moment } from './plans'
 
-const FILES: Partial<Record<Moment, string>> = {}
-
+declare const __HAS_SONG__: boolean
+export const SONG_URL = '/song.mp3'
 const KEY = 'honto-muted'
-let muted = read()
-const loaded = new Map<Moment, HTMLAudioElement>()
 
-/** Gets every sound at the start, so which file is fetched when can't tell anybody anything. */
-export function loadSounds(): void {
-  for (const [moment, file] of Object.entries(FILES) as [Moment, string][]) {
-    const audio = new Audio(`/sounds/${file}`)
-    audio.preload = 'auto'
-    loaded.set(moment, audio)
+let muted = readMuted()
+let hidden = false
+let ctx: AudioContext | null = null
+let master: GainNode | null = null
+let player: Player | null = null
+let song: AudioBuffer | null = null
+let changed: () => void = () => {}
+const clips = new Map<Clip, AudioBuffer>()
+/** The moment that is on, and when it began, so sound that is turned on late joins in at the right place. */
+let current: { readonly moment: Moment; readonly listener: Listener; readonly since: number } | null = null
+
+/** For trying the other two out: add ?verdict=B or ?verdict=C to the address. */
+export function language(): Language {
+  const asked = new URLSearchParams(location.search).get('verdict')
+  return asked === 'A' || asked === 'B' || asked === 'C' ? asked : VERDICT_LANGUAGE
+}
+
+/** Gets every sound at the start, so which file is fetched when can't tell anybody anything. Resolves when all have arrived. */
+export async function loadSounds(options: { readonly onChange?: () => void; readonly quietWhenHidden?: boolean } = {}): Promise<void> {
+  changed = options.onChange ?? changed
+  for (const event of ['pointerup', 'click', 'keydown'] as const) addEventListener(event, unlock, { capture: true })
+  if (options.quietWhenHidden) document.addEventListener('visibilitychange', () => { hidden = document.hidden; setVolume() })
+  // Decoding needs no click. An AudioContext made before the first click would only be refused.
+  const decoder = new OfflineAudioContext(2, 1, 48_000)
+  const get = async (url: string): Promise<AudioBuffer | null> => {
+    try {
+      const answer = await fetch(url)
+      return answer.ok ? await decoder.decodeAudioData(await answer.arrayBuffer()) : null
+    } catch { return null }
   }
+  await Promise.all([
+    ...(Object.keys(CLIPS) as Clip[]).map(async (clip) => { const buffer = await get(`/sounds/${clip}.mp3`); if (buffer) clips.set(clip, buffer) }),
+    ...(__HAS_SONG__ ? [get(SONG_URL).then((buffer) => { song = buffer; if (buffer) player?.addSong(buffer) })] : []),
+  ])
 }
 
-export function sound(moment: Moment): void {
+export const soundOn = (): boolean => ctx?.state === 'running'
+
+/** Everything that belongs to a moment of the game. `at` is how much of it has already gone by, in milliseconds. */
+export function sound(moment: Moment, who: { readonly alone: boolean; readonly round: number }, at = 0): void {
   dispatchEvent(new CustomEvent<Moment>('honto-moment', { detail: moment }))
-  const audio = loaded.get(moment)
-  if (!audio || muted) return
-  audio.currentTime = 0
-  audio.play().catch(() => { /* the browser wants a click first, and the game goes on without the sound */ })
+  current = { moment, listener: { ...who, language: language() }, since: Date.now() - at }
+  play()
 }
+
+export function extraSound(extra: Extra): void {
+  dispatchEvent(new CustomEvent<Extra>('honto-moment', { detail: extra }))
+  if (soundOn()) player?.clip(EXTRAS[extra])
+}
+
+function play(): void {
+  if (current && soundOn()) player?.start(current.moment, planOf(current.moment, current.listener), Date.now() - current.since)
+}
+
+/** Browsers allow sound only after a click or a key. Phones can also take it away again, so this keeps listening. */
+function unlock(): void {
+  if (soundOn()) return
+  if (!ctx) {
+    ctx = new AudioContext()
+    master = ctx.createGain()
+    master.connect(ctx.destination)
+    setVolume()
+    player = new Player(ctx, safety(ctx, master), clips, (heard) => dispatchEvent(new CustomEvent('honto-sound', { detail: heard })))
+    if (song) player.addSong(song)
+    ctx.addEventListener('statechange', () => { play(); changed() })
+    setInterval(() => { if (soundOn()) player?.tick() }, TICK_MS)
+  }
+  void ctx.resume().catch(() => { /* not a real click. The next one tries again, and the game goes on without sound */ })
+}
+
+function setVolume(): void { if (master) master.gain.value = muted || hidden ? 0 : 1 }
 
 export function muteButton(): HTMLButtonElement {
   const node = el('button', 'mute')
@@ -42,7 +89,7 @@ export function muteButton(): HTMLButtonElement {
   const show = () => { node.ariaPressed = String(muted); node.ariaLabel = 'Mute' }
   const flip = () => {
     muted = !muted
-    for (const audio of loaded.values()) audio.muted = muted
+    setVolume()
     try { localStorage.setItem(KEY, String(muted)) } catch { /* it still works until the page closes */ }
     show()
   }
@@ -52,6 +99,6 @@ export function muteButton(): HTMLButtonElement {
   return node
 }
 
-function read(): boolean {
+function readMuted(): boolean {
   try { return localStorage.getItem(KEY) === 'true' } catch { return false }
 }

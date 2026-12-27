@@ -1,7 +1,8 @@
 /** Turns what the server says into what the big screen shows: one scene, a few words, the score. No drawing happens here. */
 import { ROUNDS, type Badge, type DayEntry, type Mark, type Outcome, type Run, type ScreenView, type Side, type Speaker, type Standing } from '../game/contract'
 import { ordinal, plural, twoLines } from '../shared/dom'
-import type { Moment } from '../shared/sound'
+import type { Moment } from '../shared/plans'
+import type { Part } from '../shared/reveal'
 import type { SceneName } from './scenes'
 
 export interface Word {
@@ -34,6 +35,10 @@ export interface Beat {
   readonly flip: boolean
   readonly colour: string | null
   readonly moment: Moment
+  /** The round being played, or 0 outside a run. */
+  readonly round: number
+  /** Set from the moment the picture shows how the leap goes. */
+  readonly leap: Leap | null
   readonly words: readonly Word[]
   readonly speech: Speech | null
   readonly towers: boolean
@@ -45,11 +50,19 @@ export interface Beat {
   readonly strip: Strip | null
 }
 
+export interface Leap {
+  readonly how: 'safe' | 'fell'
+  /** Without a film: the drawing has moved on from the jump to where it ended. */
+  readonly over: boolean
+  /** Nothing moves but dust. */
+  readonly still: boolean
+}
+
 export interface Told {
   /** `true` on the page where one person plays against spirits. */
   readonly alone: boolean
-  /** A reveal is told in two parts: the leap, then the fall. */
-  readonly part: 'leap' | 'fall'
+  /** How far a reveal has been told. */
+  readonly part: Part
 }
 
 const big = (lines: string | readonly string[], word: Omit<Word, 'lines' | 'big'>): Word => ({ lines: typeof lines === 'string' ? [lines] : lines, big: true, ...word })
@@ -65,11 +78,13 @@ const strip = (run: Run, note = `Round ${run.round} of ${ROUNDS}`, marks = run.m
 
 const nameOf = (speaker: Speaker): string => (speaker.kind === 'giant' ? 'The giant' : speaker.badge.name)
 
-const EMPTY = { flip: false, colour: null, words: [], speech: null, towers: false, eyes: null, qr: null, people: [], crowd: null, table: null, strip: null } as const
+const EMPTY = { round: 0, flip: false, colour: null, leap: null, words: [], speech: null, towers: false, eyes: null, qr: null, people: [], crowd: null, table: null, strip: null } as const
 
-export function beatOf(view: ScreenView, told: Told): Beat {
+export function beatOf(view: ScreenView, options: Told): Beat {
   // Alone, the player never got a name, so the score just says "You".
-  return told.alone && 'run' in view ? tell({ ...view, run: { ...view.run, runner: { ...view.run.runner, name: 'You' } } }, told) : tell(view, told)
+  if (!('run' in view)) return tell(view, options)
+  const run = options.alone ? { ...view.run, runner: { ...view.run.runner, name: 'You' } } : view.run
+  return { ...tell({ ...view, run }, options), round: run.round }
 }
 
 function tell(view: ScreenView, { alone, part }: Told): Beat {
@@ -87,13 +102,13 @@ function tell(view: ScreenView, { alone, part }: Told): Beat {
         : { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, strip: strip(view.run, 'The runner'), words: headline('One tower will fall', 'One stranger knows which. They want you to fall.') }
     case 'searching': return { ...EMPTY, scene: 'searching', moment: 'giant-searches', words: headline('The giant looks again', 'Finding another stranger.'), strip: strip(view.run) }
     case 'picking':
-      return { ...EMPTY, scene: 'picking', moment: 'giant-picks', colour: view.picked.colour, words: [pickedName(view.picked.name, view.picked.colour)], strip: strip(view.run) }
+      return { ...EMPTY, scene: 'picking', moment: 'name-stops', colour: view.picked.colour, words: [pickedName(view.picked.name, view.picked.colour)], strip: strip(view.run) }
     case 'secret':
       return { ...EMPTY, scene: 'secret', moment: 'stranger-knows', words: headline(`${view.picked.name} knows`, 'and is choosing what to tell you', view.picked.colour), strip: strip(view.run) }
     case 'faceoff': return faceoff(view.run, view.speaker, view.says)
-    case 'reveal': return part === 'leap' ? leap(view.run, view.outcome) : fall(view.run, view.outcome)
+    case 'reveal': return part === 'told' ? told(view.run, view.outcome) : leap(view.run, view.outcome, part)
     case 'board': {
-      if (alone) return { ...fall({ ...view.run, marks: view.run.marks.slice(0, -1) }, view.outcome) }
+      if (alone) return told(beforeResult(view.run), view.outcome)
       const { scene, flip } = landing(view.outcome)
       const { correct, wrong, leaders } = view
       // The giant's face is on the far side after a fall, so the list hangs over the hand instead.
@@ -131,13 +146,13 @@ function tell(view: ScreenView, { alone, part }: Told): Beat {
 
 /** While the names spin, the giant hasn't stopped on anybody and the light has no colour yet. */
 export function spinning(beat: Beat, name: string): Beat {
-  return { ...beat, colour: '#ffffff', words: [pickedName(name, 'var(--paper)')] }
+  return { ...beat, moment: 'giant-picks', colour: '#ffffff', words: [pickedName(name, 'var(--paper)')] }
 }
 
 const pickedName = (name: string, colour: string): Word => big(twoLines(name), { side: 'left', in: 4, top: 14, size: 10.5, width: 41, colour })
 
 function faceoff(run: Run, speaker: Speaker, says: Side): Beat {
-  const base = { ...EMPTY, moment: says === 'left' ? 'says-left' : 'says-right', towers: true, strip: strip(run) } as const
+  const base = { ...EMPTY, moment: `${speaker.kind === 'giant' ? 'giant-' : ''}says-${says}`, towers: true, strip: strip(run) } as const
   if (speaker.kind === 'spirit') {
     // The drawing points right with its face just off the middle, so everything else goes on the other side.
     return {
@@ -148,11 +163,32 @@ function faceoff(run: Run, speaker: Speaker, says: Side): Beat {
   return { ...base, scene: 'faceoff', speech: { says, card: speaker.kind === 'person' ? speaker.badge : null } }
 }
 
-const leap = (run: Run, { choice }: Outcome): Beat => ({
-  ...EMPTY, scene: `leap-${choice}`, moment: 'leap', strip: strip(run),
-  // On the side they are leaving, as in the drawing.
-  words: [big(choice, { side: choice === 'left' ? 'right' : 'left', in: 4, top: 3.5, size: 9, width: 36 })],
-})
+/** What is heard in each part. Until the hit it is the same for every result, and the giant's words wait for the verdict. */
+function heard(part: Exclude<Part, 'told'>, { mark, truthful }: Outcome): Moment {
+  switch (part) {
+    case 'ready':
+    case 'leap': return 'leap'
+    case 'hit': return mark === 'safe' ? 'tower-holds' : 'tower-goes'
+    case 'landed': return mark === 'safe' ? 'lands' : 'drops'
+    case 'quiet': return 'quiet'
+    case 'verdict': return truthful ? 'verdict-truth' : 'verdict-lie'
+  }
+}
+
+function leap(run: Run, outcome: Outcome, part: Exclude<Part, 'told'>): Beat {
+  const { choice, mark } = outcome
+  const flying = part === 'ready' || part === 'leap'
+  const still = part === 'quiet' || part === 'verdict'
+  return {
+    ...EMPTY, scene: `leap-${choice}`, moment: heard(part, outcome), strip: strip(run),
+    leap: part === 'ready' ? null : { how: mark, over: still || part === 'landed' || (part === 'hit' && mark === 'fell'), still },
+    // On the side they are leaving, as in the drawing. Gone at the hit: from there the picture is alone until the giant has spoken.
+    words: flying ? [big(choice, { side: choice === 'left' ? 'right' : 'left', in: 4, top: 3.5, size: 9, width: 36 })] : [],
+  }
+}
+
+/** A board already counts the round. This is the score from just before. */
+export const beforeResult = (run: Run): Run => ({ ...run, marks: run.marks.slice(0, -1) })
 
 /** The drawings show the runner safe on the right tower, and fooled by the left one. */
 function landing({ mark, truthful, choice }: Outcome): { scene: SceneName & Moment; flip: boolean } {
@@ -160,7 +196,7 @@ function landing({ mark, truthful, choice }: Outcome): { scene: SceneName & Mome
   return { scene: truthful ? 'truth-doubted' : 'lie-believed', flip: choice === 'right' }
 }
 
-function fall(run: Run, outcome: Outcome): Beat {
+function told(run: Run, outcome: Outcome): Beat {
   const { scene, flip } = landing(outcome)
   const marks = [...run.marks, outcome.mark]
   const safe = outcome.mark === 'safe'

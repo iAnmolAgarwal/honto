@@ -6,6 +6,8 @@ import { Bubble } from '../shared/bubble'
 import { connect, type Status } from '../shared/connect'
 import { booth, button, el, twoLines } from '../shared/dom'
 import { awakeCard, cardOf, statusCard, type Card, type Choice } from './cards'
+import { loadChime } from './chime'
+import { Hold } from './hold'
 
 /** The server ignores taps this soon after a change, because they were aimed at what was there before. So do the buttons. */
 const SETTLE_MS = 550
@@ -25,10 +27,12 @@ page.ariaLive = 'polite'
 document.body.append(page)
 
 const awake = keepAwake(show)
+const chime = loadChime()
+const hold = new Hold((next) => { view = next; show() })
 const line = connect({
   role: 'phone',
   booth: booth(),
-  onView: (next, offset) => { view = next; clock = offset; show() },
+  onView: (next, offset) => { clock = offset; hold.take(next) },
   onStatus: (next) => {
     // Nothing has arrived yet, so this is still the first connection.
     status = next === 'reconnecting' && !view ? 'connecting' : next
@@ -61,6 +65,7 @@ function show(): void {
   draw(card, same)
   // Phones only buzz for a page that has been tapped, which almost everyone has done by now.
   if (card.buzz && !same && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([200, 100, 200, 100, 400])
+  if (card.buzz && !same) chime()
 }
 
 /** The words on the buttons. Other words mean another question, and the second half of a double tap must not answer it. */

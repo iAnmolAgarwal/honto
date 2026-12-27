@@ -5,11 +5,12 @@ import './solo.css'
 import type { Side } from '../game/contract'
 import { newSolo, soloChoice, soloChoose, soloPlayAgain, soloSkip, soloTick, soloView, soloWake } from '../game/solo'
 import { SOLO_PACE, type State } from '../game/state'
+import { fetchFilm, FILM_URLS } from '../screen/scenes'
 import { Stage } from '../screen/stage'
 import { keepAwake } from '../shared/awake'
 import { button, el } from '../shared/dom'
 import { browserScores } from '../shared/scores'
-import { loadSounds, muteButton, sound } from '../shared/sound'
+import { extraSound, loadSounds, muteButton } from '../shared/sound'
 
 /** A key held down, or the second half of a double click, must not run on into the next screen. */
 const SETTLE_MS = 350
@@ -27,7 +28,7 @@ const skip = button('skip', next, 'Skip')
 const keys = el('p', 'keys', matchMedia('(pointer: coarse)').matches ? 'Tap LEFT or RIGHT' : 'Arrow keys or mouse')
 stage.controls.append(play, again, skip, keys)
 document.body.append(stage.element, muteButton())
-loadSounds()
+const loaded = Promise.allSettled([loadSounds({ quietWhenHidden: true }), ...FILM_URLS.map(fetchFilm)])
 stage.show({ kind: 'title', joinUrl: '' })
 showControls()
 
@@ -61,13 +62,13 @@ function choose(side: Side): void {
   if (!soloChoice(chosen)) {
     const wait = setInterval(() => {
       chosen = game && kind === 'faceoff' && !soloChoice(game) ? soloChoose(game, side, Date.now(), Math.random) : chosen
-      if (chosen !== game && soloChoice(chosen)) { sound('choice-locked'); update(chosen) }
+      if (chosen !== game && soloChoice(chosen)) { extraSound('choice-locked'); update(chosen) }
       if (kind !== 'faceoff' || soloChoice(chosen)) clearInterval(wait)
     }, 50)
     stage.choose(side)
     return
   }
-  sound('choice-locked')
+  extraSound('choice-locked')
   update(chosen)
 }
 
@@ -81,7 +82,10 @@ function update(changed: State): void {
   showControls()
   clearTimeout(timer)
   const wake = soloWake(game)
-  if (wake !== null) timer = setTimeout(() => { if (game) update(soloTick(game, scores, Date.now(), Math.random)) }, Math.max(0, wake - Date.now()))
+  if (wake === null) return
+  // These two go on by themselves, and the giant is still speaking. Nothing here hurries the giant.
+  const wait = view.kind === 'board' || view.kind === 'comeback' ? stage.busyFor() : 0
+  timer = setTimeout(() => { if (game) update(soloTick(game, scores, Date.now(), Math.random)) }, Math.max(wait, wake - Date.now()))
 }
 
 function showControls(): void {
@@ -96,4 +100,5 @@ function storage(): Pick<Storage, 'getItem' | 'setItem'> {
   try { return localStorage } catch { return { getItem: () => null, setItem: () => {} } }
 }
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/offline.js').catch(() => { /* it still plays while online */ })
+// The copy for playing offline comes last, so it doesn't slow down the first game.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void loaded.then(() => navigator.serviceWorker.register('/offline.js')).catch(() => { /* it still plays while online */ })

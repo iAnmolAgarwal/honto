@@ -5,10 +5,11 @@ import { Bubble, type Point } from '../shared/bubble'
 import { el, twoLines } from '../shared/dom'
 import { picture } from '../shared/pictures'
 import { qrCode } from '../shared/qr'
-import { sound } from '../shared/sound'
-import { beatOf, spinning, type Beat, type Word } from './beats'
+import { extraSound, language, sound } from '../shared/sound'
+import type { Beat, Word } from './beats'
 import { Changes } from './changes'
 import { SCENES, type Scene, type SceneName } from './scenes'
+import { Story, type Now } from './story'
 
 export interface StageOptions {
   readonly alone: boolean
@@ -16,8 +17,6 @@ export interface StageOptions {
   /** When given, the two towers become buttons. */
   readonly onChoose?: (side: Side) => void
 }
-
-const SPIN_EVERY_MS = 110
 
 export class Stage {
   readonly element = el('div', 'stage')
@@ -30,10 +29,7 @@ export class Stage {
   private front = el('div', 'front')
   private readonly scenes = new Map<SceneName, Scene>()
   private readonly options: StageOptions
-  private timer: ReturnType<typeof setTimeout> | undefined
-  private last = ''
-  /** The view being told, since when, and when a pause stopped it. */
-  private story: { readonly key: string; readonly at: number; stoppedAt: number | null } = { key: '', at: 0, stoppedAt: null }
+  private readonly story: Story
   private beat: Beat | null = null
   private bubble: Bubble | null = null
   private aimed = ''
@@ -41,6 +37,7 @@ export class Stage {
 
   constructor(options: StageOptions) {
     this.options = options
+    this.story = new Story({ alone: options.alone, pace: options.pace, language: language(), calm, draw: (beat, now) => this.draw(beat, now) })
     // Every scene is made now, so every picture is fetched now. Nothing that loads later can give an answer away.
     for (const name of Object.keys(SCENES) as SceneName[]) this.scenes.set(name, SCENES[name]())
     this.element.append(this.views, this.controls)
@@ -49,27 +46,10 @@ export class Stage {
     void document.fonts.ready.then(() => this.fit())
   }
 
-  show(view: ScreenView): void {
-    const key = JSON.stringify(view)
-    if (key === this.last) return
-    this.last = key
-    clearTimeout(this.timer)
-    const { alone, pace } = this.options
-    const now = Date.now()
-    if (view.kind === 'paused') this.story.stoppedAt ??= now
-    else if (this.story.key !== key) this.story = { key, at: now, stoppedAt: null }
-    else if (this.story.stoppedAt !== null) this.story = { key, at: this.story.at + now - this.story.stoppedAt, stoppedAt: null }
+  show(view: ScreenView): void { this.story.show(view) }
 
-    // These two are told in parts. After a pause the story goes on where it stopped, and doesn't start over.
-    const beat = beatOf(view, { alone, part: 'leap' })
-    if (view.kind === 'picking' && view.spin.length > 0 && !calm()) this.spin(beat, view.spin, this.story.at + pace.spinning - 700)
-    else if (view.kind === 'reveal') {
-      const fall = () => this.draw(beatOf(view, { alone, part: 'fall' }))
-      const left = this.story.at + pace.leap - now
-      if (left <= 0) fall()
-      else { this.draw(beat); this.timer = setTimeout(fall, left) }
-    } else this.draw(beat)
-  }
+  /** How many milliseconds the picture still needs for what it is telling. */
+  busyFor(): number { return this.story.left() }
 
   /** Marks the tower the player took. The other one stays as bright as before. */
   choose(side: Side | null): void {
@@ -79,14 +59,7 @@ export class Stage {
     }
   }
 
-  private spin(beat: Beat, names: readonly string[], until: number, turn = 0): void {
-    const left = until - Date.now()
-    if (left <= 0) { this.draw(beat); return }
-    this.draw(spinning(beat, names[turn % names.length]!), turn === 0)
-    this.timer = setTimeout(() => this.spin(beat, names, until, turn + 1), Math.min(left, SPIN_EVERY_MS))
-  }
-
-  private draw(beat: Beat, loud = true): void {
+  private draw(beat: Beat, { at, heardFor }: Now): void {
     const before = this.beat
     if (before && JSON.stringify(before) === JSON.stringify(beat)) return
     this.beat = beat
@@ -101,10 +74,10 @@ export class Stage {
       this.front = el('div', 'front', ...this.parts(beat, before))
       this.changes.show(el('div', 'view', this.back, this.front), beat.scene, () => old?.stop())
     }
-    scene.play({ flip: beat.flip, colour: beat.colour })
+    scene.play({ flip: beat.flip, colour: beat.colour, leap: beat.leap, at, fromLeap: before?.leap?.still === true && beat.leap === null })
     this.element.dataset['scene'] = beat.scene
-    if (loud && before?.moment !== beat.moment) sound(beat.moment)
-    if (beat.moment === 'lobby' && before?.moment === 'lobby' && beat.people.length > before.people.length) sound('someone-joined')
+    if (before?.moment !== beat.moment) sound(beat.moment, { alone: this.options.alone, round: beat.round }, heardFor)
+    if (beat.moment === 'lobby' && before?.moment === 'lobby' && beat.people.length > before.people.length) extraSound('someone-joined')
     this.fit()
   }
 

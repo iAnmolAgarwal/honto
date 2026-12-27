@@ -137,3 +137,27 @@ body { display: grid; place-items: center }
 }
 
 @media (prefers-reduced-motion: reduce) { .film .shot { display: none } }
+
+/* The leap: one picture at a time, and a film on top when there is one. */
+.leap .shot { position: absolute; inset: 0; overflow: hidden; visibility: hidden }
+.leap .turned { scale: -1 1 }
+.leap video { width: 100%; height: 100%; object-fit: cover; display: block }
+/* The first picture stays under the film, so there is no gap while the film's own first picture is being decoded. */
+.leap .ready, .leap[data-shows='jump'] .jump, .leap[data-shows='on-roof'] .on-roof, .leap[data-shows='in-drop'] .in-drop,
+.leap[data-shows='film-safe'] .film-safe, .leap[data-shows='film-fell'] .film-fell { visibility: visible }
+
+/* Where a landing starts: exactly where the leap left the eye. Then it draws back to the whole drawing. */
+.on-roof { --start: translate(-137%, -111.9%) scale(2.37) }
+.in-drop, .from-drop { --start: translate(-42.2%, -102.7%) scale(2.133) }
+/* The giant's eyes and mouth lie where they were in the last picture of the film. */
+.from-roof.fury { --start: translate(-53.9%, -15.2%) scale(2.02) }
+.from-roof.calm { --start: translate(-52.2%, -24.4%) scale(2.02) }
+.on-roof img, .in-drop img { transform: var(--start); transform-origin: 0 0 }
+.draw-back img { transform-origin: 0 0; animation: draw-back .9s cubic-bezier(.3, 0, .1, 1) both }
+@keyframes draw-back { from { transform: var(--start) } to { transform: none } }
+
+.dust { position: absolute; inset: 0; visibility: hidden }
+.dusty .dust { visibility: visible }
+.dust i { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: #d8d8d4; opacity: 0; animation: drift 6s linear infinite }
+@keyframes drift { 0% { opacity: 0; transform: translate(0, -3cqw) } 25%, 70% { opacity: .75 } 100% { opacity: 0; transform: translate(2.5cqw, 7cqw) } }
+@media (prefers-reduced-motion: reduce) { .dust { display: none } .draw-back img { animation: none } }
