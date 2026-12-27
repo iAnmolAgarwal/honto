@@ -39,6 +39,8 @@ const line = connect({
   },
 })
 
+show()
+
 function stillAway(): void { longAway = true; show() }
 
 function press({ send }: Choice): void {
@@ -57,15 +59,17 @@ function show(): void {
   const same = shown !== '' && page.dataset['title'] === (card.title ?? card.speech?.name ?? '') && page.dataset['asks'] === String(card.buttons?.kind)
   shown = key
   draw(card, same)
-  if (card.buzz && !same) navigator.vibrate?.([200, 100, 200, 100, 400])
+  // Phones only buzz for a page that has been tapped, which almost everyone has done by now.
+  if (card.buzz && !same && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([200, 100, 200, 100, 400])
 }
 
 function draw(card: Card, same: boolean): void {
   page.dataset['title'] = card.title ?? card.speech?.name ?? ''
   page.dataset['asks'] = String(card.buttons?.kind)
-  page.className = `card ${card.tone} ${card.glow ? 'glow' : ''} ${card.buttons ? `has-${card.buttons.kind}` : ''}`
+  page.className = `card ${card.tone} ${card.buttons ? `has-${card.buttons.kind}` : ''}`
   document.documentElement.style.setProperty('--own', card.colour)
   document.documentElement.dataset['tone'] = card.tone
+  document.documentElement.dataset['glow'] = String(card.glow === true)
   const parts: Node[] = []
   bubble = null
   if (card.speech) {
@@ -109,18 +113,20 @@ function tellTime(): void {
 }
 setInterval(tellTime, 250)
 
-/** Every size on the card hangs on --all. The title and the buttons also shrink on their own until their longest word fits. */
+/** Every size on the card hangs on --all. The title, the speech and the buttons also shrink on their own until their longest word fits. */
 function fit(): void {
   const { style } = page
-  for (const name of ['--all', '--title', '--label']) style.setProperty(name, '1')
+  for (const name of ['--all', '--title', '--label', '--speech']) style.setProperty(name, '1')
   const inner = getComputedStyle(page)
   const room = page.clientWidth - parseFloat(inner.paddingLeft) - parseFloat(inner.paddingRight)
   const title = page.querySelector<HTMLElement>('h1')
   if (title) {
-    title.style.width = 'min-content'
+    title.style.cssText = 'width:min-content;max-width:none'
     style.setProperty('--title', String(Math.min(1, room / title.offsetWidth)))
-    title.style.width = ''
+    title.style.cssText = ''
   }
+  const speech = page.querySelector<HTMLElement>('.speech')
+  if (speech) style.setProperty('--speech', String(Math.min(1, (room * 0.98) / speech.offsetWidth)))
   // Both labels get the same size: the one the longer label needs.
   const labels = [...page.querySelectorAll<HTMLElement>('.btn span')]
   const widest = Math.max(0, ...labels.map((label) => label.scrollWidth / (label.parentElement!.clientWidth * 0.9)))
