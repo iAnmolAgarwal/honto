@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Honto · Finale</title>
+<style>
+body{margin:0;background:#080808;display:grid;place-items:center;height:100dvh}
+canvas{width:min(100vw,177.77778dvh);aspect-ratio:16/9;background:center/cover}
+</style>
+<canvas></canvas>
+<script type="module">
+import {create} from '../src/alive/finale.js'
+import {LAST_PICTURES} from '../src/shared/pictures.ts'
+import {levelFor} from '../src/alive/alive.ts'
+import {calm} from '../src/shared/calm.ts'
+const q=new URLSearchParams(location.search)
+const name=q.get('act')||'win'
+const file=LAST_PICTURES[name]||({lastFall:'comeback',cameBack:'comeback',legend:'win'})[name]||name
+const canvas=document.querySelector('canvas')
+const url=f=>'/pictures/'+f
+document.body.style.background='black url('+url(file+'.webp')+') center/contain no-repeat'
+if(q.has('flip'))canvas.style.transform='scaleX(-1)'
+const show=calm()?null:create(canvas,{url,level:levelFor(innerWidth*devicePixelRatio),webgl:!q.has('still'),fallback:()=>canvas.hidden=true})
+function play(act){if(LAST_PICTURES[act])show.after(act);else show[act]()}
+// Compare the raw GPU output before JPEG capture. Use the same browser's
+// image and video decoder to distinguish renderer error from source error.
+async function check(){
+  const rows=[]
+  function pixels(source){
+    const surface=document.createElement('canvas')
+    surface.width=1920;surface.height=1080
+    const ctx=surface.getContext('2d',{willReadFrequently:true})
+    ctx.drawImage(source,0,0)
+    return ctx.getImageData(0,0,1920,1080).data
+  }
+  for(const act of ['lie-caught','truth-believed','lie-believed','truth-doubted']){
+    const image=new Image()
+    image.src=url(LAST_PICTURES[act]+'.webp')
+    const movie=document.createElement('video')
+    movie.src='/films/'+LAST_PICTURES[act].slice(5)+'.mp4'
+    movie.muted=true
+    const videoFrame=new Promise((resolve,reject)=>{
+      movie.onloadedmetadata=()=>movie.currentTime=movie.duration-1/48
+      movie.onseeked=resolve
+      movie.onerror=reject
+    })
+    await Promise.all([show.prepare(act),image.decode(),videoFrame])
+    show.after(act);await show.seek(0)
+    const gpu=pixels(canvas),art=pixels(image),film=pixels(movie)
+    const gl=canvas.getContext('webgl2')
+    const raw=new Uint8Array(gpu.length)
+    gl.readPixels(0,0,1920,1080,gl.RGBA,gl.UNSIGNED_BYTE,raw)
+    let changed=0,sum=0,max=0,peak=0,total=0,rawCount=0
+    for(let i=0;i<gpu.length;i++){
+      if(i%4===3)continue
+      if(gpu[i]!==art[i])changed++
+      if(raw[(1079-Math.floor(i/7680))*7680+i%7680]!==art[i])rawCount++
+      peak=Math.max(peak,Math.abs(gpu[i]-art[i]))
+      total+=Math.abs(gpu[i]-art[i])
+      const d=Math.abs(gpu[i]-film[i])
+      sum+=d;max=Math.max(max,d)
+    }
+    rows.push(act+' '+canvas.width+' '+rawCount+' '+peak+' '+(total/6220800).toFixed(4)+' '+changed+'   '+(sum/(1920*1080*3)).toFixed(3)+'   '+max)
+  }
+  const output=document.createElement('pre')
+  output.style.cssText='position:fixed;top:0;left:0;color:white;background:black;font:32px monospace;padding:1em'
+  output.textContent=['Act / width / raw diff / peak / MAE / canvas diff / film MAE / peak',...rows].join('\n')
+  document.body.append(output)
+}
+async function verify(){
+  const gl=canvas.getContext('webgl2')
+  const read=async t=>{
+    await show.seek(t)
+    const pixels=new Uint8Array(canvas.width*canvas.height*4)
+    gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+    if(gl.getError()||canvas.hidden||canvas.style.visibility==='hidden')throw Error('No frame')
+    return pixels
+  }
+  const equal=(a,b)=>a.every((v,i)=>v===b[i])
+  show.after('truth-doubted')
+  await show.prepare('legend')
+  const fall=await read(2)
+  show.legend()
+  const victory=await read(1)
+  if(equal(fall,victory))throw Error('Act did not change')
+  show.after('lie-caught')
+  show.end()
+  show.after('truth-doubted')
+  if(!equal(fall,await read(2)))throw Error('Stale act')
+  for(const id of ['lie-caught','truth-believed','lie-believed','truth-doubted',
+      'lastFall','comeback','cameBack','end','win','legend']){
+    await show.prepare(id)
+    play(id)
+    const a=await read(.52)
+    const b=await read(60)
+    const c=await read(.52)
+    if(equal(a,b)||!equal(a,c))throw Error('Seek failure '+id)
+    if(q.has('entry')){
+    setTimeout(()=>show.start(),6100)
+    return
+  }
+  await show.start();show.stop()
+  }
+  let calls=0
+  const failed=create(document.createElement('canvas'),{url,webgl:false,fallback:()=>calls++})
+  await failed.ready;failed.win();await failed.start();failed.dispose()
+  if(calls!==1)throw Error('Fallback count '+calls)
+  const result=document.createElement('pre')
+  result.style.cssText='position:fixed;top:0;background:black;color:white;font:24px monospace'
+  result.textContent='10 acts · rewind · race · fallback OK'
+  document.body.append(result)
+}
+const ready=(async()=>{
+  if(!show)return
+  if(q.has('check'))return check()
+  if(q.has('verify')){await show.ready;return verify()}
+  await show.prepare(name)
+  play(name)
+  if(q.has('entry')){
+    setTimeout(()=>show.start(),6100)
+    return
+  }
+  await show.start()
+  // The helper measures speed first and begins recording at about 5.5s.
+  if(q.has('audit'))setTimeout(()=>play(name),6050)
+})()
+window.honto={ready,seek:s=>show?.seek(s)}
+</script>

@@ -2,7 +2,7 @@ import '../shared/theme.css'
 import './phone.css'
 import type { PhoneView } from '../game/contract'
 import { keepAwake } from '../shared/awake'
-import { Bubble } from '../shared/bubble'
+import { claim, type Bubble } from '../shared/bubble'
 import { connect, type Status } from '../shared/connect'
 import { booth, button, el, twoLines } from '../shared/dom'
 import { awakeCard, cardOf, statusCard, type Card, type Choice } from './cards'
@@ -83,7 +83,7 @@ function draw(card: Card, same: boolean): void {
   const parts: Node[] = []
   bubble = null
   if (card.speech) {
-    bubble = new Bubble(card.speech.says)
+    bubble = claim(card.speech.says)
     const name = el('div', 'card-name big', ...twoLines(card.speech.name).map((word) => el('span', '', word)))
     name.style.setProperty('--colour', card.speech.colour)
     parts.push(el('div', `speech ${card.speech.says}`, bubble.element, name))

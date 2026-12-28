@@ -4,12 +4,13 @@
  * The words, the buttons, the score and the sounds don't change.
  */
 import type { Point } from '../shared/bubble'
+import type { Moment } from '../shared/plans'
 import { calm } from '../shared/calm'
 import { el } from '../shared/dom'
 import { LAST_PICTURES, picture, type Picture } from '../shared/pictures'
 import { WORLD, WORLDS } from '../shared/world'
 import type { Alive, Living } from '../alive/alive'
-import { arena, hand, lobby, spirit, title, type Eyes, type Mood } from '../alive/modules'
+import { arena, finale, hand, lobby, spirit, title, type Eyes, type Mood } from '../alive/modules'
 import { BONES } from '../living/bones'
 import { LivingLayer } from '../living/layer'
 import { opening } from '../opening/scene'
@@ -18,6 +19,8 @@ import { NOBODY, type Leap } from './beats'
 import { FILM_NAMES, framesOf, Reel, type Ending } from './films'
 
 export interface Cue {
+  /** What this beat is about. Some scenes play it differently: a legend's win is larger than a win. */
+  readonly moment: Moment
   /** Show it mirrored. The drawings have one side only, so the other side is the same drawing turned over. */
   readonly flip: boolean
   /** The colour of the person this scene is about. */
@@ -85,10 +88,10 @@ export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
   'lie-believed': still('fallen', 'from-drop'),
   'truth-doubted': still('fallen-truth', 'from-drop'),
   'new-round': inArena('newRound', 'reset'),
-  'comeback': still('comeback', 'breathe'),
-  'came-back': still('comeback', 'breathe'),
-  'win': still('win'),
-  'ended': still('end', 'breathe'),
+  'comeback': over(finale, 'comeback', 'breathe', (module, { moment }) => moment === 'no-more-falls' ? module.lastFall() : module.comeback()),
+  'came-back': over(finale, 'comeback', 'breathe', (module) => module.cameBack()),
+  'win': over(finale, 'win', '', (module, { moment }) => moment === 'legend' ? module.legend() : module.win()),
+  'ended': over(finale, 'end', 'breathe', (module) => module.end()),
   'next-player': over(hand, 'next', 'glow keep-eye', (module, { colour }) => module.raise(colour ?? '#ffffff')),
   'paused': inArena('paused', 'platform', 'dim'),
 }
@@ -113,7 +116,7 @@ function still(name: Picture, look = '', mouth?: Point): () => Scene {
 }
 
 /** What a living scene hears when it comes on, and again whenever the colour or the people change. */
-interface Turn extends Pick<Cue, 'colour' | 'people' | 'alone'> {
+interface Turn extends Pick<Cue, 'moment' | 'colour' | 'people' | 'alone'> {
   /** Something else was on the screen before. */
   readonly cut: boolean
   /** How many seconds of this are over already. */
@@ -128,14 +131,14 @@ function over<Module extends Living>(who: Alive<Module>, name: Picture, look: st
     return {
       element,
       ...(mouth && { mouth }),
-      play({ flip, at, colour, people, alone }) {
+      play({ moment, flip, at, colour, people, alone }) {
         element.classList.toggle('flip', flip)
         element.style.setProperty('--glow', colour ?? 'transparent')
-        const now = JSON.stringify([colour, people])
+        const now = JSON.stringify([moment, colour, people])
         if (now === told) return
         told = now
         const began = performance.now() - at
-        who.play(element, (module, cut) => act?.(module, { cut, colour, people, alone, at: (performance.now() - began) / 1000 }))
+        who.play(element, (module, cut) => act?.(module, { cut, moment, colour, people, alone, at: (performance.now() - began) / 1000 }))
       },
       stop() { told = null; who.leave(element) },
     }
@@ -187,8 +190,18 @@ function leap(): Scene {
     // In this drawing the left tower falls.
     'in-drop': drawn('fallen', 'in-drop turned'),
   } as const
-  const element = el('div', 'scene leap', ...Object.values(drawings).map((drawing) => drawing.element), ...shots.values(), ...stillShots.values(), dust)
+  /** Where the last picture of the film comes to life. It is turned over together with the films. */
+  const after = el('div', 'after')
+  const element = el('div', 'scene leap', ...Object.values(drawings).map((drawing) => drawing.element), ...shots.values(), ...stillShots.values(), after, dust)
   let up = false
+  /** The ending that goes on, or will as soon as its film stands on its last picture. */
+  let goesOn: Ending | null = null
+  const goOn = (ending: Ending) => {
+    if (goesOn === ending || !reel) return
+    goesOn = ending
+    finale.ahead((module) => void module.prepare(ending))
+    reel.atEnd(ending, () => finale.play(after, (module) => module.after(ending)))
+  }
   const showing = (what: keyof typeof drawings) => {
     element.dataset['shows'] = what
     // The wave of colour comes later, with the whole picture. Here the close-up is as it was drawn.
@@ -235,6 +248,8 @@ function leap(): Scene {
       } else if (now.film && less) showing(jump)
       else if (now.film && reel) {
         reel.play(frames, failed)
+        if (now.ending) goOn(now.ending)
+        else { goesOn = null; finale.leave(after) }
         // A page that joins in the middle has nothing on screen yet. It waits for the right picture instead of showing a wrong one first.
         const top = reel.films[frames.at(-1)!.film]
         if (joins && top.seeking) {
@@ -247,9 +262,11 @@ function leap(): Scene {
     stop(paused) {
       up = false
       primed = false
+      goesOn = null
       element.classList.remove('finding')
       reel?.stop()
       arena.leave(element)
+      finale.leave(after)
       layer?.leave(element)
       // The films jump back before the page has drawn the next scene, and a first picture would flash up in between. So they go back a little later.
       if (!paused) setTimeout(() => { if (!up) reel?.cue(0) }, REWIND_AFTER_MS)

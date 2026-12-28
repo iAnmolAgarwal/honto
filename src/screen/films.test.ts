@@ -143,3 +143,26 @@ it('never shows a picture from before the beginning or after the end', () => {
   expect(end!.at / (1000 / 24)).toBeCloseTo(107.5)
   expect(ending!.at / (1000 / 24)).toBeCloseTo(31.5)
 })
+
+it('says when an ending stands on its last picture, also for a page that joins after it', () => {
+  const stands = vi.fn()
+  reel.play([END, LIE], failed)
+  reel.atEnd('lie-caught', stands)
+  expect(stands).not.toHaveBeenCalled()
+  reel.films['lie-caught'].finish(1.33)
+  expect(stands).toHaveBeenCalledTimes(1)
+
+  reel.cue(0)
+  reel.play(framesOf({ how: 'fell', film: true, ending: 'truth-doubted', over: true, still: true }, { at: 60_000, filmAt: 0, endingAt: 7000 }), failed)
+  reel.atEnd('truth-doubted', stands)
+  expect(stands).toHaveBeenCalledTimes(2)
+})
+
+it('says nothing about an ending that was left before it was over', () => {
+  const stands = vi.fn()
+  reel.play([END, LIE], failed)
+  reel.atEnd('lie-caught', stands)
+  reel.stop()
+  reel.films['lie-caught'].finish(1.33)
+  expect(stands).not.toHaveBeenCalled()
+})

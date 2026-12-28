@@ -1,11 +1,12 @@
 /**
  * A manga speech bubble: an oval inked by hand, with a tail that points at whoever is speaking. It is as large as its words.
  *
- *   const bubble = new Bubble('LEFT')
+ *   const bubble = new Bubble('LEFT', { under: 'is safe' })
  *   parent.append(bubble.element)
  *   bubble.pointAt({ x, y })   again whenever the speaker or the bubble has moved
  */
 import './bubble.css'
+import type { Side } from '../game/contract'
 import { el } from './dom'
 
 export interface Point { readonly x: number; readonly y: number }
@@ -30,13 +31,13 @@ export class Bubble {
   private readonly shape: SVGSVGElement
   private readonly loud: boolean
 
-  /** `loud` draws the jagged one, for shouting. */
-  constructor(words: string, { loud = false }: { readonly loud?: boolean } = {}) {
+  /** `under` is a smaller line below the words. `loud` draws the jagged one, for shouting. */
+  constructor(words: string, { under, loud = false }: { readonly under?: string; readonly loud?: boolean } = {}) {
     this.loud = loud
     this.shape = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     this.shape.ariaHidden = 'true'
     this.shape.innerHTML = '<path class="line"/><path class="inside"/>'
-    this.element = el('div', `bubble big ${loud ? 'loud' : ''} ${words.length > ONE_LINE ? 'long' : ''}`, this.shape, el('span', '', words))
+    this.element = el('div', `bubble big ${loud ? 'loud' : ''} ${under ? 'two' : words.length > ONE_LINE ? 'long' : ''}`, this.shape, el('span', '', words), ...(under ? [' ', el('span', 'under', under)] : []))
   }
 
   /** Draws the bubble with its tail towards a place in the window (the same numbers as `getBoundingClientRect`). */
@@ -80,6 +81,9 @@ export class Bubble {
     return `M${text(end)}${rim.join('')}Q${text(bend(start, 0.1))} ${text(point)}Q${text(bend(end, 0.06))} ${text(end)}Z`
   }
 }
+
+/** What a stranger or a spirit claims. It may be a lie. */
+export const claim = (side: Side): Bubble => new Bubble(side, { under: 'is safe' })
 
 const text = ({ x, y }: Point): string => `${x.toFixed(1)} ${y.toFixed(1)}`
 

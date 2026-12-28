@@ -45,6 +45,8 @@ export class Reel<Each extends Film = HTMLVideoElement> {
   private readonly started = new Set<FilmName>()
   /** Starts an ending that is waiting for the film before it. */
   private waiting: (() => void) | null = null
+  /** Looks whether the film that somebody waits for stands on its last picture. */
+  private looking: (() => void) | null = null
   private broken = false
   private touched = false
 
@@ -107,8 +109,27 @@ export class Reel<Each extends Film = HTMLVideoElement> {
     }
   }
 
+  /** Calls `then` once this film stands on its last picture. Stopping the reel, or asking again, calls it off. */
+  atEnd(name: FilmName, then: () => void): void {
+    const film = this.films[name]
+    const look = () => {
+      const stands = film.ended || (film.paused && !film.seeking && film.currentTime * 1000 >= lastOf(name) - CLOSE_MS)
+      if (this.looking === look && !stands) return
+      film.removeEventListener('ended', look)
+      film.removeEventListener('seeked', look)
+      if (this.looking !== look) return
+      this.looking = null
+      then()
+    }
+    this.looking = look
+    film.addEventListener('ended', look)
+    film.addEventListener('seeked', look)
+    look()
+  }
+
   stop(): void {
     this.waiting = null
+    this.looking = null
     this.started.clear()
     for (const film of Object.values(this.films)) film.pause()
   }

@@ -52,6 +52,9 @@ export class Alive<Module extends Living> {
     return this.loading ??= this.load().catch((error: unknown) => { console.error(error); this.giveUp() })
   }
 
+  /** Lets it get something ready that will be on the screen soon. */
+  ahead(get: (module: Module) => void): void { if (this.module) get(this.module) }
+
   /** Lies over the drawing in `host` from now on. `act` tells it what to do, and hears whether something else was on the screen before. */
   play(host: HTMLElement, act: (module: Module, cut: boolean) => void = () => {}): void {
     const cut = this.host === null && !this.leaving

@@ -11,6 +11,7 @@ body { display: grid; place-items: center }
 .alive { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
 /* The leap to the left is the drawing turned over. The living scene that becomes it isn't. */
 .leap.flip > .alive { transform: scaleX(-1) }
+.after { position: absolute; inset: 0; pointer-events: none }
 .scene:has(> .alive) > img { animation: none }
 /* The living scenes bring their own colours and lights. */
 .scene:has(> .alive)::after, .back:has(.alive) + .front .people { display: none }
@@ -56,12 +57,12 @@ body { display: grid; place-items: center }
 @keyframes join { from { transform: scale(9); opacity: 0 } }
 
 /* The strip above the giant's left hand is the only free place on the platform: 40 wide, 11 high. The spirit leaves more room. */
-.speech { position: absolute; top: 1cqw; width: 38cqw; height: 9.4cqw; display: flex; align-items: center; justify-content: center; font-size: 5.8cqw }
+.speech { position: absolute; top: 1cqw; width: 38cqw; height: 11.2cqw; display: flex; align-items: center; justify-content: center; font-size: 5.8cqw }
 .speech.left { left: 1.5cqw }
 .speech.right { right: 1.5cqw; flex-direction: row-reverse }
-.speech.with-card { font-size: 5.1cqw; justify-content: space-between }
+.speech.with-card { font-size: 4.5cqw; justify-content: space-between }
 .speech .card-name { --letters: 6; font-size: min(2.3cqw, 15cqw / var(--letters)); white-space: nowrap }
-[data-scene^='spirit'] .speech { top: 2.4cqw; height: 11cqw; width: 28cqw; font-size: 6.3cqw }
+[data-scene^='spirit'] .speech { top: 1.6cqw; height: 14cqw; width: 28cqw; font-size: 5.7cqw }
 /* RIGHT is a longer word than LEFT, so its bubble is wider. */
 [data-scene^='spirit'] .speech.right { right: 3.2cqw }
 

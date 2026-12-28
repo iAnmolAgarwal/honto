@@ -1,7 +1,7 @@
 /** Draws one beat at a time: the scene at the back, the words and the score in front. The big screen and the solo page both use it. */
 import { ROUNDS, type ScreenView, type Side } from '../game/contract'
 import type { Pace } from '../game/state'
-import { Bubble, type Point } from '../shared/bubble'
+import { claim, type Bubble, type Point } from '../shared/bubble'
 import { calm } from '../shared/calm'
 import { prepareAll } from '../alive/modules'
 import { el, twoLines } from '../shared/dom'
@@ -87,7 +87,7 @@ export class Stage {
       this.front = el('div', 'front', ...this.parts(beat, before))
       this.changes.show(el('div', 'view', this.back, this.front), beat.scene, () => old?.stop(beat.scene === 'paused'))
     }
-    scene.play({ flip: beat.flip, colour: beat.colour, leap: beat.leap, people: beat.people, alone: this.options.alone, at, filmAt, endingAt, fromLeap: before?.leap?.still === true && !before.leap.film && beat.leap === null, failed: () => this.story.withoutFilms() })
+    scene.play({ moment: beat.moment, flip: beat.flip, colour: beat.colour, leap: beat.leap, people: beat.people, alone: this.options.alone, at, filmAt, endingAt, fromLeap: before?.leap?.still === true && !before.leap.film && beat.leap === null, failed: () => this.story.withoutFilms() })
     this.element.dataset['scene'] = beat.scene
     if (before?.moment !== beat.moment) sound(beat.moment, { alone: this.options.alone, round: beat.round, telling }, heardFor)
     if (beat.moment === 'lobby' && before?.moment === 'lobby' && beat.people.length > before.people.length) extraSound('someone-joined')
@@ -99,7 +99,7 @@ export class Stage {
     if (beat.scene === 'waiting') parts.push(title())
     if (beat.people.length > 0) parts.push(people(beat.people, before?.people.length ?? 0))
     const words = el('div', 'words', ...beat.words.map((word) => wordElement(word, beat.flip)))
-    this.bubble = beat.speech && new Bubble(beat.speech.says)
+    this.bubble = beat.speech && claim(beat.speech.says)
     if (beat.speech && this.bubble) parts.push(speech(this.bubble, beat.speech))
     if (beat.words.length > 0) parts.push(words)
     if (beat.eyes) parts.push(eyes(beat))
