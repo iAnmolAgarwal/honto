@@ -12,14 +12,14 @@ describe('starting', () => {
       const booth = new Booth(crowd, seed)
       booth.tap('p3', { kind: 'volunteer', want: true })
       booth.tap('p7', { kind: 'volunteer', want: true })
-      expect(booth.host.note).toContain('2 people want to run first')
+      expect(booth.host.note).toContain('2 people want to play first')
       booth.press()
       expect(['p3', 'p7']).toContain(booth.ids.find((id) => { const view = booth.phone(id); return view.kind === 'rule' && view.role === 'runner' }))
     }
   })
   it('tells the host when nobody asked, and still starts', () => {
     const booth = new Booth(crowd)
-    expect(booth.host.note).toContain('Nobody asked to run first')
+    expect(booth.host.note).toContain('Nobody asked to play first')
     booth.press()
     expect(booth.screen.kind).toBe('opening')
   })

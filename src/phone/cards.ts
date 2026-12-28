@@ -65,40 +65,40 @@ export function cardOf(view: PhoneView): Card {
 
   switch (view.kind) {
     case 'lobby': {
-      if (view.runner === 'you') return { ...own, title: 'You run next', text: 'Go to the big screen. The host starts the game.', glow: true }
-      if (view.runner === 'someone-else') return { ...own, title: `You are ${name}`, text: 'The next runner is ready. The game starts soon.' }
+      if (view.runner === 'you') return { ...own, title: 'You play next', text: 'Go to the big screen. The host starts the game.', glow: true }
+      if (view.runner === 'someone-else') return { ...own, title: `You are ${name}`, text: 'The game starts soon.' }
       return view.volunteered
-        ? { ...own, title: `You are ${name}`, text: 'You asked to run first. The host picks one person.', buttons: { kind: 'one', choice: { label: 'Never mind', send: { kind: 'volunteer', want: false } } } }
-        : { ...own, title: `You are ${name}`, text: 'You’re part of the giant now.', buttons: { kind: 'one', choice: { label: 'I want to run first', send: { kind: 'volunteer', want: true } } } }
+        ? { ...own, title: `You are ${name}`, text: 'You asked to play first. The game picks one person.', buttons: { kind: 'one', choice: { label: 'Never mind', send: { kind: 'volunteer', want: false } } } }
+        : { ...own, title: `You are ${name}`, text: 'You’re part of the giant now.', buttons: { kind: 'one', choice: { label: 'I want to play first', send: { kind: 'volunteer', want: true } } } }
     }
     case 'rule':
       return view.role === 'runner'
         ? { ...paper, title: 'You’re the runner', text: 'Go left or right. Survive 9 of 10 rounds to win.', buzz: true }
-        : { ...ink, title: 'Spot the lie', text: 'Is the stranger lying? Guess every round. The best guesser plays next.' }
+        : { ...ink, title: 'Spot the lie', text: 'Guess every round. The best guesser plays next.' }
     case 'wait-for-round': return { ...own, title: 'Nearly in', text: `You are ${name}. You join when this round ends.` }
     case 'watch':
       return view.role === 'runner'
         ? { ...paper, title: `Watch ${view.picked.name}`, text: 'They know which tower is safe. They want you to fall.' }
-        : { ...ink, title: `Watch ${view.picked.name}`, text: 'You’ll guess if they lie.' }
+        : { ...ink, title: `Watch ${view.picked.name}`, text: 'Will they lie? You guess next.' }
     case 'picked':
       return {
-        ...own, title: 'It’s you', text: 'The giant picked you.', glow: true, buzz: true, deadline: view.deadline,
+        ...own, title: 'It’s you', text: 'The giant picked you. Ready for a secret?', glow: true, buzz: true, deadline: view.deadline,
         buttons: { kind: 'offer', yes: { label: 'I’m here', send: { kind: 'accept-pick' } }, no: { label: 'Pass', send: { kind: 'pass-pick' } } },
       }
     case 'secret':
       return {
-        ...paper, hint: 'The safe tower is', title: view.safe, text: 'Lie, or tell the truth. You score if the runner falls, even with the truth.', deadline: view.deadline,
+        ...paper, hint: 'The safe tower is', title: view.safe, text: 'Lie or tell the truth. If the runner falls, you get a point.', deadline: view.deadline,
         buttons: { kind: 'pair', choices: [{ label: 'Say left', send: { kind: 'say', side: 'left' } }, { label: 'Say right', send: { kind: 'say', side: 'right' } }] },
         ...(view.habit && { habit: `The runner ignored ${view.habit.ignored} of the last ${view.habit.of} tips.` }),
       }
     case 'said': return { ...own, speech: { says: view.says, name, colour: view.you.colour }, text: 'Go to the runner. Hold this phone high. Make them believe you.', glow: true }
-    case 'time-up': return { ...own, title: 'Time’s up', text: 'The giant answered for you. No point this time.' }
+    case 'time-up': return { ...own, title: 'Time’s up', text: 'No point this time.' }
     case 'replaced': return { ...ink, title: 'Someone else was picked', text: 'You’re back in the crowd.' }
     case 'guess': {
       const guess = (label: Guess): Choice => ({ label, send: { kind: 'guess', guess: label }, picked: view.yours === label })
-      return { ...ink, speech: speechOf(view.speaker, view.says), hint: view.yours ? 'Change your guess until REVEAL.' : `Is ${inside(view.speaker)} lying?`, buttons: { kind: 'pair', choices: [guess('truth'), guess('lie')] } }
+      return { ...ink, speech: speechOf(view.speaker, view.says), hint: view.yours ? 'You can still change it.' : `Is ${inside(view.speaker)} lying?`, buttons: { kind: 'pair', choices: [guess('truth'), guess('lie')] } }
     }
-    case 'guesses-closed': return { ...ink, title: 'Guesses closed', text: view.yours ? 'Yours stays hidden until a tower falls.' : 'You didn’t guess this time.' }
+    case 'guesses-closed': return { ...ink, title: 'Guesses closed', text: view.yours ? 'Look at the big screen.' : 'You didn’t guess this time.' }
     case 'choose':
       // The runner's choice is a secret until REVEAL, and other people can see this phone.
       if (view.yours) return { ...paper, title: 'Locked in', text: 'Tell nobody. Look at the big screen.' }
@@ -110,17 +110,16 @@ export function cardOf(view: PhoneView): Card {
     case 'rank': {
       if (view.place < 1) return { ...ink, title: 'You’re in', text: 'Guess every round. The best guesser plays next.' }
       const { last } = view
-      const points = `${plural(view.points, 'point')} after ${plural(view.outOf, 'round')}.`
-      return { ...ink, hint: last.kind === 'crowd' ? guessed(last) : last.kind === 'picked' ? (last.point ? 'They fell: +1 point.' : 'They survived. No point.') : '', title: `${ordinal(view.place)} in the crowd`, text: `${points} The best guesser plays next.` }
+      return { ...ink, hint: last.kind === 'crowd' ? guessed(last) : last.kind === 'picked' ? (last.point ? 'They fell: +1 point.' : 'They survived. No point.') : '', title: `${ordinal(view.place)} in the crowd`, text: `${plural(view.points, 'point')}. The best guesser plays next.` }
     }
     case 'next-round':
       return view.role === 'runner'
         ? { ...paper, title: `Round ${view.round}`, text: 'Two new towers. One will fall.' }
-        : { ...ink, title: 'Here we go again', text: 'It could be you this time.' }
+        : { ...ink, title: `Round ${view.round}`, text: 'The giant could pick you.' }
     case 'run-over': return runOverCard(view)
     case 'offer':
       return {
-        ...own, title: 'You’re next', text: 'The next run is yours.', glow: true, buzz: true,
+        ...own, title: 'You’re next', text: 'Do you want to play?', glow: true, buzz: true,
         buttons: { kind: 'offer', yes: { label: 'Play', send: { kind: 'accept-run' } }, no: { label: 'Pass', send: { kind: 'pass-run' } } },
       }
     case 'paused': return { ...ink, title: 'Paused', text: 'Keep this page open.' }
@@ -132,11 +131,11 @@ export function cardOf(view: PhoneView): Card {
     const who = nameOf(outcome.speaker)
     if (role.kind === 'runner') {
       if (fell) return { ...burn, title: 'You fell', text: truthful ? `${who} told the truth. You didn’t believe it.` : `${who} lied. You believed it.` }
-      return { ...paper, title: 'Safe', text: truthful ? `${who} told the truth. You trusted it.` : `${who} lied. You saw it.` }
+      return { ...paper, title: 'Safe', text: truthful ? `${who} told the truth. You believed it.` : `${who} lied. You didn’t believe it.` }
     }
     if (role.kind === 'picked') {
       if (fell) return { ...burn, title: truthful ? 'The truth fooled them' : 'You made them fall', text: '+1 point' }
-      return truthful ? { ...paper, title: 'They trusted you', text: 'The truth didn’t trick them. No point.' } : { ...paper, title: 'Caught lying', text: 'They saw through you. No point.' }
+      return truthful ? { ...paper, title: 'They believed you', text: 'The runner is safe. No point.' } : { ...paper, title: 'Caught lying', text: 'They didn’t believe you. No point.' }
     }
     if (role.correct) return { ...ink, title: 'You knew', text: guessed(role) }
     const no = guessed(role)
@@ -147,12 +146,12 @@ export function cardOf(view: PhoneView): Card {
   function runOverCard({ role, ending, survived, points, outOf }: Extract<PhoneView, { kind: 'run-over' }>): Card {
     if (role === 'runner') {
       const text = { 'legend': 'Nobody fooled you. You’re a legend.', 'win': 'You beat the crowd.', 'came-back': 'You came back.', 'ended': survived >= 6 ? 'So close. Come and try again.' : 'The crowd got you. Come and try again.' }[ending]
-      return { ...paper, title: `${survived} of ${outOf}`, text: outOf < 10 ? 'This run ended early.' : text }
+      return { ...paper, title: `${survived} of ${outOf}`, text: outOf < 10 ? 'This game ended early.' : text }
     }
     const got = `You got ${points} of ${outOf}`
-    if (outOf < 10) return { ...ink, title: 'Run over', text: 'It ended early. The best guesser plays next.' }
+    if (outOf < 10) return { ...ink, title: 'Game over', text: 'It ended early. The best guesser plays next.' }
     if (ending === 'legend') return { ...paper, title: 'Nobody fooled them', text: 'You were beaten by a legend.' }
-    if (ending === 'win') return { ...paper, title: 'They read you all', text: `${got}.` }
+    if (ending === 'win') return { ...paper, title: 'They beat the crowd', text: `${got}.` }
     return { ...ink, title: got, text: points > survived ? 'Better than the runner.' : points === survived ? 'As good as the runner.' : `The runner got ${survived}.` }
   }
 }

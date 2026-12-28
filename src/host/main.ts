@@ -9,7 +9,7 @@ import { booth, button, el } from '../shared/dom'
 const HELP: Readonly<Record<HelpAction, { readonly title: string; readonly text: string; readonly holdMs: number }>> = {
   'pick-again': { title: 'Pick someone else', text: 'They can’t come, or don’t want to.', holdMs: 1000 },
   'ask-next-guesser': { title: 'Ask the next guesser', text: 'This one doesn’t answer.', holdMs: 1000 },
-  'hand-over': { title: 'End this run', text: 'The runner is gone. The best guesser plays next. This run isn’t counted.', holdMs: 1500 },
+  'hand-over': { title: 'End this game', text: 'The runner is gone. The best guesser plays next. This game isn’t counted.', holdMs: 1500 },
   'reset-booth': { title: 'Clear the whole day', text: 'Ends the game and empties today’s leaderboard.', holdMs: 3000 },
 }
 

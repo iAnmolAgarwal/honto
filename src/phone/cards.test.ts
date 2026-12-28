@@ -71,7 +71,7 @@ it('tells the picked person and the crowd which of the four endings happened', (
   const title = (says: Side, choice: Side, role: Extract<PhoneView, { kind: 'round-result' }>['role']) =>
     cardOf({ kind: 'round-result', you, role, outcome: outcomes.find((one) => one.says === says && one.choice === choice && one.safe === 'right')! }).title
   expect(title('left', 'right', { kind: 'picked', point: false })).toBe('Caught lying')
-  expect(title('right', 'right', { kind: 'picked', point: false })).toBe('They trusted you')
+  expect(title('right', 'right', { kind: 'picked', point: false })).toBe('They believed you')
   expect(title('left', 'left', { kind: 'picked', point: true })).toBe('You made them fall')
   expect(title('right', 'left', { kind: 'picked', point: true })).toBe('The truth fooled them')
 })

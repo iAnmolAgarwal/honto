@@ -31,7 +31,8 @@ export interface Speech {
   readonly card: Badge | null
 }
 
-export interface Strip { readonly name: string; readonly marks: readonly Mark[]; readonly note: string }
+/** The runner on the left and their ten rounds on the right. No words: the boxes say it all. */
+export interface Strip { readonly name: string; readonly marks: readonly Mark[] }
 
 export interface Beat {
   readonly scene: SceneName
@@ -48,8 +49,8 @@ export interface Beat {
   readonly eyes: Side | null
   readonly qr: string | null
   readonly people: readonly string[]
-  readonly crowd: { readonly correct: number; readonly wrong: number; readonly leaders: readonly Standing[]; readonly side: Side; readonly look: CrowdLook } | null
-  readonly table: { readonly entries: readonly DayEntry[]; readonly yours: number } | null
+  readonly crowd: { readonly leaders: readonly Standing[]; readonly side: Side; readonly look: CrowdLook } | null
+  readonly table: { readonly title: string | null; readonly entries: readonly DayEntry[]; readonly yours: number } | null
   readonly strip: Strip | null
 }
 
@@ -79,14 +80,13 @@ export interface Told {
 
 const big = (lines: string | readonly string[], word: Omit<Word, 'lines' | 'big'>): Word => ({ lines: typeof lines === 'string' ? [lines] : lines, big: true, ...word })
 const small = (lines: string | readonly string[], word: Omit<Word, 'lines' | 'big'>): Word => ({ lines: typeof lines === 'string' ? [lines] : lines, big: false, ...word })
-const headline = (title: string, text: string, colour?: string): readonly Word[] => [
+const headline = (title: string, text?: string, colour?: string): readonly Word[] => [
   big(title, { side: 'middle', in: 0, top: 6, size: 7.4, width: 88, ...(colour && { colour }) }),
-  small(text, { side: 'middle', in: 0, top: 16, size: 3.4, width: 88 }),
+  ...(text ? [small(text, { side: 'middle', in: 0, top: 16, size: 3.4, width: 88 })] : []),
 ]
 
 const count = (marks: readonly Mark[], mark: Mark): number => marks.filter((each) => each === mark).length
-const tally = (marks: readonly Mark[]): string => `${count(marks, 'safe')} safe, ${plural(count(marks, 'fell'), 'fall')}`
-const strip = (run: Run, note = `Round ${run.round} of ${ROUNDS}`, marks = run.marks): Strip => ({ name: run.runner.name, marks, note })
+const strip = (run: Run, marks = run.marks): Strip => ({ name: run.runner.name, marks })
 
 const nameOf = (speaker: Speaker): string => (speaker.kind === 'giant' ? 'The giant' : speaker.badge.name)
 
@@ -103,39 +103,38 @@ function tell(view: ScreenView, { alone, part, films }: Told): Beat {
   switch (view.kind) {
     case 'title': return { ...EMPTY, scene: 'waiting', moment: 'waiting', qr: view.joinUrl || null }
     case 'lobby': {
-      const { people, spirits } = view
-      const lines = spirits > 0 ? [plural(people, 'person', 'people'), `and ${plural(spirits, 'spirit')}`] : [`${people} people are`, 'inside the giant']
+      const { people } = view
+      const lines = [`${plural(people, 'person', 'people')} ${people === 1 ? 'is' : 'are'}`, 'inside the giant']
       return { ...EMPTY, scene: 'lobby', moment: 'lobby', qr: view.joinUrl, people: view.colours, words: [big(lines, { side: 'left', in: 4, bottom: 4, size: 6.6, width: 68 })] }
     }
-    case 'opening': return { ...EMPTY, scene: 'opening', moment: 'opening', strip: alone || part !== 'told' ? null : strip(view.run, 'The runner') }
+    case 'opening': return { ...EMPTY, scene: 'opening', moment: 'opening', strip: alone || part !== 'told' ? null : strip(view.run) }
     case 'rule':
       return alone
         ? { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, words: [...headline('One tower will fall', 'A spirit knows which. Half the time, it lies.'), small('Survive 9 of 10 rounds to win.', { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] }
-        : { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, strip: strip(view.run, 'The runner'), words: [...headline('One tower will fall', 'One stranger knows which. They want you to fall.'), small('Everyone else: guess TRUTH or LIE.', { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] }
-    case 'searching': return { ...EMPTY, scene: 'searching', moment: 'giant-searches', words: headline('The giant looks again', 'Finding another stranger.'), strip: strip(view.run) }
+        : { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, strip: strip(view.run), words: [...headline('One tower will fall', 'One stranger knows which. They may lie to the runner.'), small('Everyone else: guess TRUTH or LIE.', { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] }
+    case 'searching': return { ...EMPTY, scene: 'searching', moment: 'giant-searches', words: headline('The giant picks again'), strip: strip(view.run) }
     case 'picking':
       return { ...EMPTY, scene: 'picking', moment: 'name-stops', colour: view.picked.colour, words: [pickedName(view.picked.name, view.picked.colour)], strip: strip(view.run) }
     case 'secret':
-      return { ...EMPTY, scene: 'secret', moment: 'stranger-knows', words: headline(`${view.picked.name} knows`, 'and is choosing what to tell you', view.picked.colour), strip: strip(view.run) }
+      return { ...EMPTY, scene: 'secret', moment: 'stranger-knows', words: headline(`${view.picked.name} knows`, 'which tower will fall', view.picked.colour), strip: strip(view.run) }
     case 'faceoff': return faceoff(view.run, view.speaker, view.says)
     case 'reveal': return part === 'told' ? told(view.run, view.outcome, alone, films) : leap(view.run, view.outcome, part, films)
     case 'board': {
       if (alone) return told(beforeResult(view.run), view.outcome, alone, films)
-      const { correct, wrong, leaders } = view
+      const { leaders } = view
       const places = placesOf(view.outcome, films)
       return {
-        ...EMPTY, ...landing(view.outcome, films), moment: 'crowd-result', qr: view.joinUrl, crowd: { correct, wrong, leaders, ...places.crowd }, strip: strip(view.run, tally(view.run.marks)),
-        words: [small(whatHappened(view.run, view.outcome), places.happened), big('Best guesser plays next', places.next)],
+        ...EMPTY, ...landing(view.outcome, films), moment: 'crowd-result', qr: view.joinUrl, crowd: { leaders, ...places.crowd }, strip: strip(view.run),
+        words: [small(whatHappened(view.outcome), places.happened), big('Best guesser plays next', places.next)],
       }
     }
     case 'comeback': {
       const { goal } = view.run
-      const last = plural(ROUNDS - view.run.round + 1, 'round')
       const [title, text] = goal.kind === 'comeback'
-        ? ['Comeback', ['9 is gone. You can still', 'make a comeback.', `Survive ${goal.needed} of the last ${goal.left}.`]]
-        : ['No more falls', goal.kind === 'no-more-falls' && goal.left === 1 ? 'Survive the last round.' : `Survive every round. ${last} left.`]
+        ? ['Comeback', `Survive ${goal.needed} of the last ${goal.left} rounds.`]
+        : ['No more falls', ROUNDS === view.run.round ? 'Survive the last round.' : `Survive the last ${ROUNDS - view.run.round + 1} rounds.`]
       return {
-        ...EMPTY, scene: 'comeback', moment: goal.kind === 'comeback' ? 'comeback' : 'no-more-falls', strip: strip(view.run, `${last} left`),
+        ...EMPTY, scene: 'comeback', moment: goal.kind === 'comeback' ? 'comeback' : 'no-more-falls', strip: strip(view.run),
         words: [big(goal.kind === 'comeback' ? title : ['No more', 'falls'], { side: 'left', in: 4, top: 12, size: 8.4, width: 46 }), small(text, { side: 'left', in: 4, top: goal.kind === 'comeback' ? 23 : 32, size: 3.4, width: 34 })],
       }
     }
@@ -146,11 +145,10 @@ function tell(view: ScreenView, { alone, part, films }: Told): Beat {
         ...EMPTY, scene: 'next-player', moment: 'next-player', colour: view.next.colour,
         words: [
           big(twoLines(view.next.name), { side: 'left', in: 4, top: 7, size: 10.5, width: 34, colour: view.next.colour }),
-          small(`${plural(view.points, 'point')}.`, { side: 'left', in: 4, top: 36, size: 3, width: 30 }),
           big('You play next', { side: 'left', in: 4, bottom: 5, size: 4.4, width: 38, look: 'paper' }),
         ],
       }
-    case 'paused': return { ...EMPTY, scene: 'paused', moment: 'paused', words: headline('Paused', 'We’ll be back in a moment.') }
+    case 'paused': return { ...EMPTY, scene: 'paused', moment: 'paused', words: headline('Paused') }
   }
 }
 
@@ -197,10 +195,9 @@ function leap(run: Run, outcome: Outcome, part: Exclude<Part, 'told'>, films: bo
   }
 }
 
-/** The whole round in three lines. It stays up with the crowd's board, so nobody has to remember who said what. */
-function whatHappened(run: Run, { speaker, says, choice, truthful }: Outcome): readonly string[] {
-  const name = nameOf(speaker)
-  return [`${name} said ${says.toUpperCase()}.`, `${run.runner.name} chose ${choice.toUpperCase()}.`, `${name} ${truthful ? 'told the truth' : 'lied'}.`]
+/** The round in two lines. It stays up with the leaderboard, so nobody has to remember who said what. Where the runner went is in the picture. */
+function whatHappened({ speaker, says, truthful }: Outcome): readonly string[] {
+  return [`${nameOf(speaker)} said ${says.toUpperCase()}.`, `It was ${truthful ? 'the truth' : 'a lie'}.`]
 }
 
 /** A board already counts the round. This is the score from just before. */
@@ -286,10 +283,10 @@ function told(run: Run, outcome: Outcome, alone: boolean, films: boolean): Beat 
   const verdict = outcome.truthful ? 'told the truth' : 'lied'
   const place = outcome.truthful ? places.truth : places.lied
   return {
-    ...EMPTY, ...landing(outcome, films), moment: endingOf(outcome), strip: strip(run, tally(marks), marks),
+    ...EMPTY, ...landing(outcome, films), moment: endingOf(outcome), strip: strip(run, marks),
     words: [
       big(place.stacked ? [...twoLines(name), ...(outcome.truthful ? ['told the', 'truth'] : [verdict])] : [name, verdict], place),
-      ...(alone ? [small(place.stacked ? [`It said ${outcome.says.toUpperCase()}.`, `You chose ${outcome.choice.toUpperCase()}.`] : `It said ${outcome.says.toUpperCase()}. You chose ${outcome.choice.toUpperCase()}.`, places.alone)] : []),
+      ...(alone ? [small(`It said ${outcome.says.toUpperCase()}.`, places.alone)] : []),
       big(outcome.mark === 'safe' ? 'Safe' : 'You fell', places.result),
     ],
   }
@@ -297,8 +294,7 @@ function told(run: Run, outcome: Outcome, alone: boolean, films: boolean): Beat 
 
 function ending(view: Extract<ScreenView, { kind: 'ending' }>, alone: boolean): Beat {
   const { run, survived, rank, today } = view
-  const place = alone ? `${ordinal(rank)} on this device` : `${ordinal(rank)} today`
-  const base = { ...EMPTY, strip: strip(run, place) }
+  const base = { ...EMPTY, strip: strip(run) }
   const score = `${survived}/${ROUNDS}`
   switch (view.ending) {
     case 'legend':
@@ -310,17 +306,16 @@ function ending(view: Extract<ScreenView, { kind: 'ending' }>, alone: boolean): 
       }
     }
     case 'came-back': {
-      const late = count(run.marks.slice(ROUNDS / 2), 'safe')
       return {
         ...base, scene: 'came-back', moment: 'came-back',
-        words: [big(['You came', 'back'], { side: 'left', in: 4, top: 7, size: 8.6, width: 44 }), small(`${late} of the last 5. ${survived} of ${ROUNDS} in all.`, { side: 'left', in: 4, top: 28, size: 3, width: 33 })],
+        words: [big(['You came', 'back'], { side: 'left', in: 4, top: 7, size: 8.6, width: 44 }), small(`You survived ${survived} of ${ROUNDS} rounds.`, { side: 'left', in: 4, top: 28, size: 3, width: 33 })],
       }
     }
     case 'ended': {
       const best = today.map((entry) => (alone && entry.rank === rank ? { ...entry, badge: run.runner } : entry))
       const entries = [...best.slice(0, rank <= 3 ? 3 : 2), ...(rank > 3 ? [{ badge: run.runner, survived, rank }] : [])]
       return {
-        ...base, scene: 'ended', moment: 'run-ended', table: { entries, yours: rank },
+        ...base, scene: 'ended', moment: 'run-ended', table: { title: alone ? null : 'Today’s best', entries, yours: rank },
         words: [big(score, { side: 'right', in: 5, top: 3.4, size: 11, width: 38 }), big(survived >= 6 ? 'So close' : alone ? 'They fooled you' : 'The crowd got you', { side: 'right', in: 5, top: 19, size: 4.4, width: 32, look: 'paper' })],
       }
     }

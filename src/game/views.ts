@@ -232,9 +232,9 @@ function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
         case 'next': return press('START', now, `${badgeOf(state, pool.ids[0]!).name} plays next.${extra}`)
         case 'volunteers': {
           const volunteers = Object.keys(state.people).filter((id) => isAwake(state, id) && state.people[id]!.volunteered).length
-          return press('START', now, `${count(volunteers, 'person wants', 'people want')} to run first. START picks one.${extra}`)
+          return press('START', now, `${count(volunteers, 'person wants', 'people want')} to play first. START picks one.${extra}`)
         }
-        case 'everyone': return press('START', now, `${stage.next === null ? 'Nobody asked to run first' : `${state.people[stage.next]?.badge.name ?? 'The next player'} dropped out`}. START picks anyone who is awake.${extra}`)
+        case 'everyone': return press('START', now, `${stage.next === null ? 'Nobody asked to play first' : `${state.people[stage.next]?.badge.name ?? 'The next player'} dropped out`}. START picks anyone who is awake.${extra}`)
       }
     }
     case 'opening': return press('NEXT', 'Opening', 'You can skip it at any time')

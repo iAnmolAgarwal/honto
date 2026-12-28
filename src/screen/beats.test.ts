@@ -38,7 +38,7 @@ it.each([
 
 it('the score takes the new mark only when the tower has fallen', () => {
   expect(reveal('left', 'left', 'right', 'leap').strip?.marks).toEqual(['safe', 'fell'])
-  expect(reveal('left', 'left', 'right', 'told').strip).toMatchObject({ marks: ['safe', 'fell', 'fell'], note: '1 safe, 2 falls' })
+  expect(reveal('left', 'left', 'right', 'told').strip).toMatchObject({ marks: ['safe', 'fell', 'fell'] })
 })
 
 it('a spirit points where it says and looks where its eyes go', () => {
@@ -52,14 +52,14 @@ it('the board on the solo page stays on the fall, because there is no crowd to s
   const view: ScreenView = { kind: 'board', run: { ...run, marks: [...run.marks, 'safe'] }, outcome: outcome('left', 'right', 'right'), correct: 0, wrong: 0, leaders: [], joinUrl: '' }
   const fall = beatOf({ kind: 'reveal', run, outcome: outcome('left', 'right', 'right') }, { alone: true, part: 'told', films: false })
   expect(beatOf(view, { alone: true, part: 'leap', films: false })).toEqual(fall)
-  expect(JSON.stringify(fall.words)).toContain('It said LEFT. You chose RIGHT.')
+  expect(JSON.stringify(fall.words)).toContain('It said LEFT.')
   expect(fall.crowd).toBeNull()
 })
 
-it('the crowd’s board still tells who said what, what the runner chose, and whether it was a lie', () => {
+it('the crowd’s board still tells who said what, and whether it was a lie', () => {
   const board = (says: Side, choice: Side, safe: Side) => JSON.stringify(beatOf({ kind: 'board', run: { ...run, marks: [...run.marks, 'safe'] }, outcome: outcome(says, choice, safe), correct: 2, wrong: 1, leaders: [], joinUrl: 'x' }, { alone: false, part: 'ready', films: false }).words)
-  expect(board('left', 'right', 'right')).toContain('"Copper Fox said LEFT.","Night Wolf chose RIGHT.","Copper Fox lied."')
-  expect(board('left', 'right', 'left')).toContain('Copper Fox told the truth.')
+  expect(board('left', 'right', 'right')).toContain('"Copper Fox said LEFT.","It was a lie."')
+  expect(board('left', 'right', 'left')).toContain('"Copper Fox said LEFT.","It was the truth."')
 })
 
 it('only the runner’s name joins the opening film, and only when the last picture stands', () => {

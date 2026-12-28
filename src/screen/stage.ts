@@ -100,22 +100,23 @@ export class Stage {
     if (beat.words.length > 0) parts.push(words)
     if (beat.eyes) parts.push(eyes(beat))
     if (beat.crowd) {
-      const { correct, wrong, leaders, side, look } = beat.crowd
+      const { leaders, side, look } = beat.crowd
       const list = leaders.map(({ badge, points }) => { const name = el('span', '', badge.name); name.style.color = badge.colour; return el('li', '', name, el('b', '', String(points))) })
-      parts.push(el('div', `crowd ${flipped(side, beat.flip)} ${look}`, ...(correct + wrong > 0 ? [el('p', 'big', `${correct} correct`), el('p', 'big', `${wrong} wrong`)] : [el('p', 'big', 'No guesses')]), el('ol', '', ...list)))
+      parts.push(el('div', `crowd ${flipped(side, beat.flip)} ${look}`, el('p', 'big', 'Leaderboard'), el('ol', '', ...list)))
     }
     if (beat.table) {
-      parts.push(el('ol', 'table', ...beat.table.entries.map(({ badge, survived, rank }) => el('li', rank === beat.table!.yours ? 'yours' : '', `${rank}. ${badge.name} ${survived}`))))
+      const { title, entries, yours } = beat.table
+      parts.push(el('div', 'table', ...(title ? [el('p', '', title)] : []), el('ol', '', ...entries.map(({ badge, survived, rank }) => el('li', rank === yours ? 'yours' : '', `${rank}. ${badge.name} ${survived}`)))))
     }
     if (beat.towers) parts.push(this.towers())
     if (beat.qr) { const code = qrCode(beat.qr); code.classList.toggle('large', beat.scene === 'waiting'); if (beat.crowd) code.classList.add(flipped('right', beat.flip)); parts.push(code) }
     if (beat.strip) {
-      const { name, marks, note } = beat.strip
+      const { name, marks } = beat.strip
       const boxes = Array.from({ length: ROUNDS }, (_, i) => el('i', marks[i] ?? ''))
       const row = el('div', 'marks', ...boxes)
       row.role = 'img'
       row.ariaLabel = `${marks.filter((mark) => mark === 'safe').length} safe, ${marks.filter((mark) => mark === 'fell').length} fallen`
-      parts.push(el('div', 'strip', el('b', '', name), row, el('span', '', note)))
+      parts.push(el('div', 'strip', el('b', '', name), row))
     }
     return parts
   }

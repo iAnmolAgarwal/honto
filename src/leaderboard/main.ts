@@ -56,9 +56,9 @@ function draw(view: LeaderboardView, justEnded = false): void {
   const rows = rowsOf(today, fresh).map((entry) => row(entry, entry.rank === fresh?.rank ? (justEnded ? 'new stamp' : 'new') : ''))
   board.replaceChildren(
     el('h1', 'big', 'Today’s best'),
-    rows.length > 0 ? el('ol', '', ...rows) : el('p', 'empty', 'Nobody has finished a run yet. Be the first.'),
+    rows.length > 0 ? el('ol', '', ...rows) : el('p', 'empty', 'No scores yet. Be the first.'),
   )
-  side.replaceChildren(painted, el('p', 'question big', 'Truth or lie?'), live ? running(live) : el('p', 'runs', runs === 0 ? '' : `${runs} ${runs === 1 ? 'run' : 'runs'} today`), qrCode(joinUrl))
+  side.replaceChildren(painted, el('p', 'question big', 'Truth or lie?'), live ? running(live) : el('p', 'runs', runs === 0 ? '' : `${runs} ${runs === 1 ? 'game' : 'games'} today`), qrCode(joinUrl))
 }
 
 function row({ rank, badge, survived }: DayEntry, look: string): HTMLElement {
@@ -67,8 +67,8 @@ function row({ rank, badge, survived }: DayEntry, look: string): HTMLElement {
   return el('li', look, el('span', 'rank', String(rank)), name, el('b', 'big', `${survived}/${ROUNDS}`))
 }
 
-function running({ runner, marks, round }: Run): HTMLElement {
+function running({ runner, marks }: Run): HTMLElement {
   const name = el('b', '', runner.name)
   name.style.color = runner.colour
-  return el('div', 'live', el('p', '', 'Running now'), name, el('div', 'marks', ...Array.from({ length: ROUNDS }, (_, i) => el('i', marks[i] ?? ''))), el('p', '', `Round ${round} of ${ROUNDS}`))
+  return el('div', 'live', el('p', '', 'Playing now'), name, el('div', 'marks', ...Array.from({ length: ROUNDS }, (_, i) => el('i', marks[i] ?? ''))))
 }
