@@ -140,7 +140,8 @@ body { display: grid; place-items: center }
   .crowd p, .crowd.narrow p { font-size: 8cqw }
   .crowd li, .crowd.narrow li { font-size: 5.6cqw }
   .word.stacked { text-align: center }
-  .word.stacked span { display: inline; padding: 0 }
+  /* The ink of one line would cut into the letters of the next, and the ground is dark here anyway. */
+  .word.stacked span { display: inline; padding: 0; background: none }
   /* Upright, only the middle of a film fits. After a fall that would cut the giant's face in half, so from the hit on it shows more of that side. It waits a moment, because a film may lag behind and nothing may be told early. */
   .leap.fallen .film > * { object-position: 17% 0; transition: object-position 0s .1s }
 }

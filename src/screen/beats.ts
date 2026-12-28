@@ -225,8 +225,8 @@ const ON_FILM: Readonly<Record<Mark, Places>> = {
   // The face is in the middle and the runner to the left below it, which leaves two narrow corners at the top.
   safe: {
     lied: { side: 'left', in: 2.5, top: 2.8, size: 5.4, width: 26, look: 'ink', stacked: true },
-    truth: { side: 'left', in: 2.5, top: 2.8, size: 4.8, width: 26, look: 'ink', stacked: true },
-    alone: { side: 'left', in: 2.5, top: 26.5, size: 2.6, width: 24, look: 'ink' },
+    truth: { side: 'left', in: 2.5, top: 2.8, size: 4.6, width: 26, look: 'ink', stacked: true },
+    alone: { side: 'left', in: 2.5, top: 26.5, size: 2.6, width: 24, look: 'ink', stacked: true },
     result: { side: 'right', in: 3, bottom: 5.5, size: 9, width: 40, look: 'ink' },
     happened: { side: 'left', in: 2.5, top: 2.8, size: 2.9, width: 26, look: 'ink' },
     next: { side: 'left', in: 2.5, bottom: 3.6, size: 4, width: 66, look: 'ink' },
