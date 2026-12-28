@@ -7,13 +7,13 @@ const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
 // Trace in a 1000 x 600 window starting at (610,320). The last arc of
 // each digit returns through the joint where it overlaps the palm.
 const fingers=[
- [45,175,160,265,111,388,.55,40,'M153 436 Q99 432 76 378 Q33 307 67 266 L104 206 C135 163 200 198 177 267 L160 309 Q209 398 153 436'],
- [149,224,182,300,234,454,.46,71,'M174 460 Q144 397 165 361 L205 263 C239 202 334 248 305 324 L285 372 Q343 446 280 509 Q189 539 174 460'],
+ [45,175,160,265,111,388,.55,40,'M144 432 Q99 432 76 378 Q33 307 67 266 L104 206 C135 163 200 198 177 267 L160 309 Q180 340 154 374 Q145 401 144 432'],
+ [149,224,182,300,234,454,.46,71,'M184 458 Q157 397 177 356 L205 263 C239 202 334 248 305 324 L285 372 Q343 446 280 509 Q189 539 184 458'],
  [320,287,210,302,421,500,.31,91,'M342 529 Q319 471 333 439 L365 337 C397 262 510 300 487 395 L473 447 Q529 509 462 563 Q381 610 342 529'],
  [550,290,211,300,650,492,-.28,101,'M591 431 C584 373 599 302 657 301 Q729 296 736 411 Q770 490 712 535 Q658 617 578 553 Q540 510 591 431'],
- [729,24,217,260,842,201,-1.17,0,'M796 155 C711 123 732 8 804 38 L886 77 Q952 115 922 177 L897 238 Q843 271 767 202 Z']
+ [729,24,217,260,842,201,-.63,0,'M796 155 C711 123 732 8 804 38 L886 77 Q952 115 922 177 L897 238 Q843 271 767 202 Z']
 ]
-const palm='M108 339 Q142 267 208 301 L310 299 Q409 217 522 257 Q638 270 690 226 Q729 185 776 181 L797 155 Q907 126 906 242 Q911 300 840 348 Q808 382 751 482 L663 538 L488 540 L351 532 L259 502 L147 424 Z'
+const palm='M210 334 Q213 291 245 301 L310 299 Q409 217 522 257 Q638 270 690 226 Q729 185 776 181 L797 155 Q907 126 906 242 Q911 300 840 348 Q746 388 686 457 L641 506 L490 513 L371 493 L274 401 L221 354 Z'
 const vertex=`
 varying vec2 p,v;
 uniform float t,kind,curl,turn,reach,breath,lift,show;
@@ -45,12 +45,14 @@ void main(){
    vec2 a=p-vec2(610,320);
    if(kind==2.){
      vec2 r=a-joint.xy;
-     float angle=joint.z*curl;
+     // Carry the skin around the knuckle with the palm.
+     float bend=smoothstep(6.,87.,length(r));
+     float angle=joint.z*curl*bend;
      float ca=cos(angle),sa=sin(angle);
      // Rotate about the knuckle, advancing the proximal joint into view.
      float extension=smoothstep(0.,1.,(.4-r.y/300.))*curl;
      q+=mat2(ca,sa,-sa,ca)*r-r;
-     q.y-=joint.w*extension;
+     q.y-=joint.w*extension*bend;
      d-=extension*7.;
    }
    if(kind==3.){
@@ -99,7 +101,12 @@ void main(){
      float smoke=mix(texture2D(last,uv).b,texture2D(hot,uv).b,mixTime);
      col+=tint*(smoke*.53+.14)*aura;
    }
-   if(kind==2.&&a.x>760.)ink.a*=1.-smoothstep(164.,235.,a.y);
+   if(kind==2.&&a.x>760.)ink.a*=1.-smoothstep(211.,237.,a.y);
+   if(kind==5.){
+     float under=a.y-202.-.12*(a.x-689.)-.0005*(a.x-689.)*(a.x-689.);
+     col*=.68-.59*smoothstep(37.,222.,under);
+     ink.a*=smoothstep(0.,47.,under)*(1.-smoothstep(142.,254.,under))*(1.-smoothstep(908.,1270.,a.x));
+   }
    col+=lit*tint*aura*(.18+.06*sin(t*2.76+a.x*.014));
    col*=shade*(1.-.27*curl);
  }
@@ -125,7 +132,15 @@ export function create(canvas,options){
    const ctx=sheet.getContext('2d')
    ctx.translate(-x,-y)
    if(path)ctx.clip(new Path2D(path))
-   if(kind===1)ctx.drawImage(image,x,y)
+   if(kind===5){
+     // Run the engraved wrist into the dark behind the palm. Follow the
+     // curve with narrow overlapping strips, keeping the hatching intact.
+     for(let i=0;i<620;i++){
+       const y0=202+i*.12+.0005*i*i
+       const sx=620+Math.abs((i%246)-123)
+       ctx.drawImage(image,sx,102,2,128,689+i,y0,2,302+i*.17)
+     }
+   }else if(kind===1)ctx.drawImage(image,x,y)
    else ctx.drawImage(image,-610,-320,1640,922.5)
    const art=new T.CanvasTexture(sheet);art.flipY=false
    const geo=new T.PlaneGeometry(w,h,Math.ceil(w/6),Math.ceil(h/6))
@@ -165,6 +180,7 @@ export function create(canvas,options){
    renderer.debug.onShaderError=(_,program,v,f)=>{throw Error(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f))}
    canvas.addEventListener('webglcontextlost',fallback)
    layer(recess,0,-610,-320,1640,923)
+   layer(base,5,689,180,620,580,'M690 234 Q934 177 1309 491 L1309 756 Q942 594 690 418Z')
    layer(base,1,100,120,830,430,palm)
    layer(open,3,473,50,238,236,'M475 245 L560 54 L707 50 L683 229 L643 260 L657 284 L542 284 L562 256Z')
    stars()

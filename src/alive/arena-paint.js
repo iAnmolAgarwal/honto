@@ -34,6 +34,7 @@ void main(){
    p.y+=motion*(runner*4.7*sin(2.*t+.45*sin(1.3*t))+sleeve*grip*3.);
    p.y+=tail*(wind*7.+motion*4.*sin(3.31*t+a*.039));
    p.x-=sign(x-836.)*sleeve*grip*2.;
+   if(reset==0.)p.x-=14.*smoothstep(676.,804.,y)*oval(pt-vec2(1178,822),vec2(85,73));
    if(reset>0.){
      float gust=smoothstep(-.04,.14,shock)*(1.-smoothstep(.16,.77,shock));
      float hem=oval(pt-vec2(591,703),vec2(129,90));
@@ -122,21 +123,24 @@ void main(){
  vec3 c=col.rgb;
  // The new tips cross a railing. Move only the orange fibres, leaving
  // the architecture locked. Sample across the narrow strip they uncover.
- if(kind==0.&&x>1133.&&x<1360.&&y>550.&&y<690.){
+ if(kind==0.&&x>1133.&&x<1360.&&y>475.&&y<690.){
    float along=clamp((x-1133.)/209.,0.,1.);
-   float lift=motion*along*along*(13.*sin(t*2.8-5.4*along)+4.*sin(t*4.1-8.*along));
+   float lift=-60.*smoothstep(.06,.94,along)+motion*along*along*(13.*sin(t*2.8-5.4*along)+4.*sin(t*4.1-8.*along));
    vec3 cloth=texture2D(art,(r-vec2(0.,lift))/rect.zw).rgb;
    if(c.r-c.b>.055){
      vec3 above=c,below=c;
      float up=0.,down=0.;
-     for(int i=1;i<=12;i++){
-       float stepY=float(i)*2.;
+     for(int i=1;i<=24;i++){
+       float stepY=float(i);
        if(above.r-above.b>.055){up=stepY;above=texture2D(art,(r-vec2(0.,up))/rect.zw).rgb;}
        if(below.r-below.b>.055){down=stepY;below=texture2D(art,(r+vec2(0.,down))/rect.zw).rgb;}
      }
      c=mix(above,below,up/(up+down));
      c=vec3(c.g);
    }
+   vec3 top=texture2D(art,(r-vec2(0.,lift+2.))/rect.zw).rgb;
+   vec3 bottom=texture2D(art,(r-vec2(0.,lift-2.))/rect.zw).rgb;
+   c*=1.-.86*smoothstep(.06,.23,max(top.r-top.b,bottom.r-bottom.b));
    c=mix(c,cloth,smoothstep(.045,.17,cloth.r-cloth.b));
  }
  if(kind==0.&&y>158.&&y<291.){

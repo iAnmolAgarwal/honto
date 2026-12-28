@@ -17,7 +17,7 @@ export function eyes(art,glance,along){
  return c
 }
 const vertexShader=`
-uniform float t,kind,entry,reach;
+uniform float t,kind,entry,reach,reverse;
 uniform vec4 box;
 varying vec2 p;
 varying float fold;
@@ -60,6 +60,8 @@ void main(){
    float breath=bell(vec2(716,438),vec2(96,137));
    q.y+=scarf*(18.*sin(gust)+8.*wind)+coat*17.*sin(gust*.83)-4.*breath*wind;
    q.x+=coat*9.*cos(gust)+breath*2.*wind;
+   // Undo the screen mirror around the planted feet, after the cloth moves.
+   if(reverse>.5)q.x=1428.-q.x;
    d=29.+coat*3.*cos(gust);
  }else if(kind==3.){
    q.x+=90.*(1.-entry)*sign(box.x-600.);
@@ -92,9 +94,14 @@ void main(){
      float v=p.y-(left?130.+18.*h:137.-15.*h);
      float lid=(left?22.:20.)*(1.-h*h);
      if(abs(h)<1.&&abs(v)<lid+2.&&blink>0.){
-       float line=lid*(2.*blink-1.)-2.;
-       c.rgb=mix(c.rgb,texture2D(art,(vec2(883.+h*9.,60.+v*.52)-box.xy)/box.zw).rgb*.37+vec3(.42,.40,.40)-.12*abs(h),smoothstep(-1.,2.,line-v)*smoothstep(0.,.15,blink));
-       c.rgb*=1.-.93*(1.-smoothstep(1.,3.,abs(v-line)))*smoothstep(0.,.15,blink);
+       float arc=1.-h*h;
+       float line=mix(-lid-2.,lid+1.,blink)+6.*arc*sin(blink*3.14159);
+       vec2 skin=vec2(p.x+5.,p.y-48.-6.*arc);
+       vec3 lidInk=texture2D(art,(skin-box.xy)/box.zw).rgb;
+       float coverage=smoothstep(-.7,1.4,line-v)*smoothstep(0.,.15,blink);
+       c.rgb=mix(c.rgb,lidInk*(.87-.17*abs(h)),coverage);
+       float lash=1.5+.7*arc+.45*sin(p.x*1.65);
+       c.rgb*=1.-.95*(1.-smoothstep(lash-.8,lash+.7,abs(v-line)))*smoothstep(0.,.15,blink);
      }
    }
    float violet=max(0.,c.b-c.g);
@@ -118,7 +125,7 @@ export function create(canvas,options){
  let renderer,frame,previous,time=0,dead=false,running=false
  const maps={},images={},resources=[],scene=new T.Scene()
  const camera=new T.PerspectiveCamera(360/Math.PI*Math.atan(470.5/1260),16/9,1,110)
- const u={t:{value:0},blink:{value:0},reach:{value:0},entry:{value:0},cue:{value:null}}
+ const u={reverse:{value:0},t:{value:0},blink:{value:0},reach:{value:0},entry:{value:0},cue:{value:null}}
  let cues,stills
  const keep=x=>{resources.push(x);return x}
  function texture(image){
@@ -200,7 +207,7 @@ export function create(canvas,options){
  async function seek(t){await ready;stop();if(!still&&pace.level){pace.level=0;quality()}draw(Math.max(0,t))}
  function look(dir){along=dir==='along';if(stills)fallback();else if(cues)draw(time)}
  /** Comes out of the smoke again. `at`: how many seconds of it are over already. */
- function appear(at){time=at}
+ function appear(at,flip=false){time=at;u.reverse.value=+flip}
  function dispose(){
    dead=true;stop();canvas.removeEventListener('webglcontextlost',fallback)
    resources.forEach(r=>r.dispose());renderer?.dispose()

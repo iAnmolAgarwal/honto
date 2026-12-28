@@ -73,10 +73,16 @@ void main(){
   if(uEye.w>0.){ // the runner's eye is its own drawing. It opens along its own slant: uEye.x is how far, uEye.y how bright
     vec2 e=(vec2(vUv.x,1.-vUv.y)-vec2(.694,.4125))*vec2(622.,668.); float ca=cos(-.50),sa=sin(-.50); e=mat2(ca,-sa,sa,ca)*e; e.y/=max(.02,uEye.x); e=mat2(ca,sa,-sa,ca)*e;
     vec2 q=(e/vec2(622.,668.)+vec2(.694,.4125)-vec2(.594796,.338462))/vec2(.231309,.138462); vec2 bx=step(vec2(.002),q)*step(q,vec2(.998)); vec4 ey=texture2D(uEyeTex,vec2(q.x,1.-q.y))*bx.x*bx.y*uEye.y; vec2 gl=(vUv.xy*vec2(1.,-1.)+vec2(0.,1.)-vec2(.694,.4125))*vec2(622.,668.); gl=mat2(ca,-sa,sa,ca)*gl/vec2(74.,34.); k+=vec3(.85,.13,.0)*.42*exp(-dot(gl,gl)*1.6)*smoothstep(.1,1.,uEye.x)*uEye.y; k=k*(1.-ey.a)+ey.rgb*1.06; }
-  if(uExt>0.){ float up=ou.y-1.; if(up>-.086){ vec2 q=vec2((ou.x-.505)*1.778,ou.y-.80); float an=atan(q.y,q.x)+.05*sin(length(q)*9.+q.x*3.), r=length(q);
-    float st=smoothstep(.50,.60,vn(vec2(an*30.,r*1.6))*.62+.34*vn(vec2(an*95.,r*4.))+.12*vn(vec2(an*260.,r*9.))); float hair=smoothstep(.62,.25,abs(q.x)-.35*max(0.,up)); // hair near the head, storm strokes outside it
-    vec3 far=vec3(mix(.05+.55*st*(.55+.45*vn(ou*9.)),.03+.30*st*st,hair))*smoothstep(1.5,.25,r)*uExp*smoothstep(.15,.0,up); k=mix(k,far,smoothstep(-.035-.05*vn(vec2(ou.x*40.,1.)),.012,up)); } // only above the drawing
-    float sd=max(0.,abs(ou.x-.5)-.5); if(abs(ou.x-.5)>.489){ vec2 q2=vec2(ou.x-.505,ou.y-.70); float a2=atan(q2.y,q2.x); float s2=smoothstep(.55,.66,vn(vec2(a2*34.,length(q2)*2.5))*.7+.4*vn(vec2(a2*90.,length(q2)*7.))); k=mix(k,vec3(.05+.34*s2)*uExp,smoothstep(-.01,.05,abs(ou.x-.5)-.5)*smoothstep(.70,.80,ou.y+.10*vn(vec2(ou.x*9.,2.)))); } k*=1.-.93*smoothstep(0.,.30,sd); k*=1.-smoothstep(.0,.12,-ou.y)*.9; }
+  if(uExt>0.){
+    // Let the last ink strokes break up into black, before the crop repeats.
+    float edge=min(min(ou.x,1.-ou.x),1.-ou.y);
+    if(edge<.083){
+      float fibre=vn(vec2(ou.x*237.,ou.y*39.))*.018+vn(ou*81.)*.028;
+      k*=smoothstep(.0,.082,edge-fibre*.71+.014);
+      a*=smoothstep(-.025,.039,edge+.45*fibre);
+    }
+    k*=1.-smoothstep(.0,.12,-ou.y)*.9;
+  }
   if(uRise.w>0.){ vec2 q=vec2((ou.x-.505)*1.778,(1.-ou.y)-.16); float an=atan(q.y,q.x); float f=min(length(q/vec2(.27,.33)),length((q-vec2(0.,.50))/vec2(1.05,.40))); float sp=vn(vec2(an*13.,1.))*.6+vn(vec2(an*41.,5.))*.4; float lim=uRise.x*(.75+1.1*sp*sp); lim*=mix(1.,1.6,smoothstep(.1,.5,q.y)); a*=smoothstep(lim,lim*.97-.01,f); k*=mix(1.,smoothstep(lim,lim*.55,f),uRise.y); }
   if(uFlat>0.) k=mix(k,vec3(uGlow.rgb),uFlat);
   a*=uOp; gl_FragColor=vec4(k*a,a);

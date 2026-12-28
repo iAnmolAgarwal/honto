@@ -10,8 +10,10 @@ const files = {
 // Shader modes follow this order. The first four use half-resolution
 // film coordinates, the others use the original 836-wide picture grid.
 const acts = Object.keys(files)
+const left = Object.fromEntries(acts.slice(0,4).map(name=>[name,'left/'+files[name]]))
+const source = (name,mirrored) => mirrored ? left[name] : files[name]
 const common = `
-uniform float layer, t, mode, live, enter, breath, gust;
+uniform float t, mode, live, enter, breath, gust;
 uniform vec2 size;
 vec2 p;
 varying vec3 projected;
@@ -21,7 +23,7 @@ float zone(vec2 c,vec2 r){return 1.-smoothstep(.46,1.,length((p-c)/r));}
 const vertexShader = common + `
 void main(){
   p=vec2(uv.x,1.-uv.y)*size;
-  if(layer==1.)p=vec2(426,329)+p/size*vec2(142,146);
+
   vec2 q=p;
   float x=p.x,y=p.y,d=62.;
   float rim=smoothstep(0.,46.,min(min(x,size.x-x),min(y,size.y-y)));
@@ -30,17 +32,6 @@ void main(){
   float b=breath;
   if(mode<4.){
     bool fall=mode>=2., fury=mode==0.||mode==2.;
-    if(layer==1.){
-      // The free arm trails the other wrist. Loose tails turn before the torso.
-      vec2 root=vec2(507,404);
-      float a=.045*sin(1.73*t+.52*sin(.8*t))*live;
-      q=root+mat2(cos(a),sin(a),-sin(a),cos(a))*(p-root);
-      q.y+=live*3.7*wave*zone(vec2(499,349),vec2(40,31));
-      q.x+=live*(3.6*sin(.72*t)+2.2*wave*zone(vec2(493,351),vec2(26,41)));
-      q.y+=live*(6.*(1.-exp(-t*.57))+17.*(1.-exp(-t*.031)));
-      q.y+=live*breeze*6.*zone(vec2(445,386),vec2(46,55))-b*2.*zone(vec2(514,384),vec2(27,27));
-      d=25.+2.*sin(.8*t);
-    }else{
       vec2 head=fall?vec2(231,129):vec2(464,113);
       float face=zone(head,fall?vec2(163,188):vec2(212,221));
       float jaw=zone(fall?vec2(250,232):vec2(444,261),fall?vec2(50,48):vec2(70,67));
@@ -63,7 +54,11 @@ void main(){
       d-=hand*22.;
       if(fall){
         shift.y+=4.6*wave*smoothstep(439.,510.,y);
-        shift.y+=enter*(7.*zone(vec2(427,321),vec2(25,32))+6.*zone(vec2(531,294),vec2(44,30)));
+        // The new hold has a wider silhouette on either side. Carry the
+        // entire pose together so no detached matte leaves a second arm.
+        float drop=zone(vec2(452,388),vec2(148,116));
+        shift+=drop*vec2(2.8*sin(1.45*t),6.*(1.-exp(-t*.57))+2.2*wave);
+        d-=drop*25.;
       }else{
         float dust=bell(vec2(500,290),vec2(520,43));
         shift.y+=dust*(4.*wave+enter*4.);
@@ -77,7 +72,6 @@ void main(){
         d-=body*24.+cloth*13.+smoothstep(362.,508.,y)*36.;
       }
       q+=shift*live*rim;
-    }
   }else if(mode<7.){
     float up=mode==6.?1.:0., tense=mode==5.?1.:0.;
     float lift=enter+.066*sin(5.7*t)*exp(-t*.87);
@@ -137,12 +131,12 @@ void main(){
   }
   // Relief in drawing space. A small camera push leaves the crop sealed.
   q+=(q-size*.5)*(.004*(1.-cos(t*.61))+.003*(1.-cos(t*.39)))*live*42./d;
-  if(layer==0.)q=mix(p,q,smoothstep(0.,12.,min(min(x,size.x-x),min(y,size.y-y))));
+  q=mix(p,q,smoothstep(0.,12.,min(min(x,size.x-x),min(y,size.y-y))));
   projected=vec3(p*d,d);
   gl_Position=projectionMatrix*viewMatrix*vec4((q-size*.5)*vec2(1.,-1.)*d/720.,-d,1.);
 }`
 const fragmentShader = common + `
-uniform sampler2D art,matte;
+uniform sampler2D art;
 uniform float resolution;
 void main(){
   if(t==0. && mode<4. && size.x==960. && textureSize(art,0).x==1920 && resolution==1920.){
@@ -154,16 +148,6 @@ void main(){
   float x=p.x,y=p.y;
   if(mode<4.){
     bool fall=mode>=2., fury=mode==0.||mode==2.;
-    if(fall && x>427. && x<567. && y>330. && y<474.){
-      float mask=texture2D(matte,(p*2.-vec2(818,656))/vec2(342,312)).a;
-      if(layer==1.){
-        float orange=length(c-vec3(.995,.323,.002));
-        gl_FragColor=vec4(c,mask*smoothstep(.029,.14,orange));return;
-      }
-      vec3 fill=texture2D(art,vec2(348.+(x-427.)*.13,clamp(y,377.,451.))/size).rgb;
-      fill=mix(fill,texture2D(art,vec2(x-42.,y-1.)/size).rgb,smoothstep(452.,473.,y));
-      c=mix(c,fill,mask);
-    }else if(layer==1.)discard;
     if(fury){
       vec2 a=fall?vec2(192,106):vec2(402,63);
       vec2 b=fall?vec2(287,93):vec2(541,80);
@@ -237,17 +221,6 @@ void main(){
   }
   gl_FragColor=vec4(c,1.);
 }`
-
-// Trace in a small crop of both fall frames, with the frayed black scarf.
-function detailMatte(){
-  const canvas=document.createElement('canvas')
-  canvas.width=342;canvas.height=312
-  const c=canvas.getContext('2d')
-  c.fill(new Path2D('M118 8 Q173 3 254 9 L276 31 284 37 290 26 295 25 292 38 301 37 305 54 279 125 267 166 275 226 244 254 215 248 163 236 146 267 138 287 117 287 103 249 111 218 82 181 51 189 38 82 105 67Z'))
-  const tex=new T.CanvasTexture(canvas)
-  tex.flipY=false;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter
-  return tex
-}
 
 // Folded ink chips. Their flight is analytic, so a late join costs one draw
 // even a minute into a hold. Each side of the fold turns through the light.
@@ -346,9 +319,9 @@ function fragments(uniforms){
 
 export function create(canvas,options) {
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(42,16/9,1,100)
-  const u={matte:{value:null},layer:{value:0},size:{value:new T.Vector2()},art:{value:null}}
+  const u={size:{value:new T.Vector2()},art:{value:null}}
   for(const key of ['t','mode','live','enter','breath','gust','resolution'])u[key]={value:0}
-  let renderer,mesh,runner,chips,active,queued,loading,requested,frame=0,last=0,time=0
+  let renderer,mesh,chips,active,queued,loading,requested,frame=0,last=0,time=0
   const pace=new Pace(options.level??0)
   let running=false,failed=false,dead=false
   const ease=x=>{x=T.MathUtils.clamp(x,0,1);return x*x*(3-2*x)}
@@ -375,11 +348,6 @@ export function create(canvas,options) {
       uniforms:u,vertexShader,fragmentShader,depthTest:false,depthWrite:false,side:T.DoubleSide,
     }))
     mesh.frustumCulled=false;scene.add(mesh)
-    runner=new T.Mesh(new T.PlaneGeometry(2,2,48,48),new T.ShaderMaterial({
-      uniforms:{...u,layer:{value:1}},vertexShader,fragmentShader,transparent:true,
-      depthTest:false,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
-    }))
-    runner.frustumCulled=false;scene.add(runner)
     chips=fragments(u);scene.add(chips);quality()
     // One picture that nobody sees: the first one takes the graphics chip longest.
     const nothing=new T.DataTexture(new Uint8Array(4),1,1);nothing.needsUpdate=true
@@ -396,7 +364,6 @@ export function create(canvas,options) {
     u.breath.value=live*Math.sin(inhale*s+.51*Math.sin(s*.81)+.26*Math.sin(s*.39))
     u.gust.value=Math.sin(2.43*s+.78*Math.sin(s*.97))+.39*Math.sin(s*3.57)
     chips.visible=s>0
-    runner.visible=(m===2||m===3)&&s>0
     renderer.render(scene,camera)
   }
   function loop(now){
@@ -417,14 +384,14 @@ export function create(canvas,options) {
 
   // All of them are fetched at the start, packed, so that nothing is asked for when the end is known.
   // Unpacking happens in the background: an ordinary image would be unpacked on its way to the graphics chip, and everything would stand still for 50 ms.
-  const packed=new Map([...new Set(Object.values(files))].map(file=>[file,
+  const packed=new Map([...new Set([...Object.values(files),...Object.values(left)])].map(file=>[file,
     fetch(options.url(file+'.webp')).then(got=>got.ok?got.blob():Promise.reject(Error(file+' '+got.status)))]))
   for(const each of packed.values())each.catch(()=>{}) // told when it is needed
   const unpack=async file=>createImageBitmap(await packed.get(file),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
   // Preparation may overlap a still-loading entrance. Only an explicit
   // change of act can take ownership of the canvas away from that entrance.
-  function prepare(name){
-    const file=files[name]
+  function prepare(name,mirrored=false){
+    const file=source(name,mirrored)
     if(dead||failed||active?.file===file)return ready
     if(loading?.file===file)return loading.done
     if(queued?.file===file)return queued.done
@@ -448,11 +415,6 @@ export function create(canvas,options) {
     }
     active.name=name
     const m=acts.indexOf(name)
-    if(m===2||m===3){
-      u.matte.value??=detailMatte()
-    }else{
-      u.matte.value?.dispose();u.matte.value=null
-    }
     u.mode.value=m;u.size.value.set(m<4?960:836,m<4?540:470.25)
     camera.fov=360/Math.PI*Math.atan(u.size.value.y/1440)
     camera.updateProjectionMatrix()
@@ -461,19 +423,18 @@ export function create(canvas,options) {
     canvas.style.visibility=''
     draw(0);wake()
   }
-  function act(name){
+  function act(name,mirrored=false){
     if(dead||failed)return
     requested=name
-    if(loading?.file===files[name])return
-    if(active?.file===files[name]){
+    if(loading?.file===source(name,mirrored))return
+    if(active?.file===source(name,mirrored)){
       try{show(name,active)}catch(e){error(e)}
       return
     }
     canvas.style.visibility='hidden'
     cancelAnimationFrame(frame);frame=0
-    u.matte.value?.dispose();u.matte.value=null
     u.art.value?.dispose();u.art.value=active=null
-    void prepare(name)
+    void prepare(name,mirrored)
     loading=queued;queued=null
     if(loading.decoded){
       try{show(name,loading)}catch(e){error(e)}
@@ -486,10 +447,8 @@ export function create(canvas,options) {
   }
   function dispose(){
     dead=true;stop();canvas.removeEventListener('webglcontextlost',fallback)
-    u.matte.value?.dispose();u.matte.value=null
     u.art.value?.dispose();queued?.art?.dispose();u.art.value=active=loading=queued=null
     chips?.geometry.dispose();chips?.material.dispose()
-    runner?.geometry.dispose();runner?.material.dispose()
     mesh?.geometry.dispose();mesh?.material.dispose();renderer?.dispose()
   }
   /** The same picture once more, for whoever wants to copy it: a canvas is empty again after the browser has shown it. */

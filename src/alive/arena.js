@@ -38,7 +38,7 @@ export function create(canvas,options){
    draw(seconds)
  }
  async function setup(){
-   const files=['ready','ready-late','platform','reset']
+   const files=['ready','ready-late','left/ready','left/ready-late','platform','reset']
    if(!calm&&options.webgl!==false)files.push('stage','rise','handL','tower','smokeA')
    const images={}
    await Promise.all(files.map(async f=>{
@@ -132,7 +132,7 @@ export function create(canvas,options){
        float hair=.012*sin(v.x*83.)+.009*sin(v.x*211.+1.)+.006*sin(v.x*517.);
        float ink=smoothstep(0.,.006,k+hair), dry=smoothstep(.20,.215,k+hair*2.6);
        gl_FragColor=mix(vec4(next,smoothstep(0.,.30,k)),vec4(mix(vec3(.02),next,dry),ink),inkCut);}`}))
-   endings={full:map('ready'),late:map('ready-late')};final.material.uniforms.art.value=endings.full
+   endings={full:map('ready'),late:map('ready-late'),left:map('left/ready'),leftLate:map('left/ready-late')};final.material.uniforms.art.value=endings.full
    quality(0);for(const each of Object.values(endings))renderer.initTexture(each);renderer.compile(scene,camera)
    // Everything is drawn once while nobody sees it: the first time takes 50 ms, and that would be the first new round.
    for(const mesh of layers)mesh.visible=true
@@ -231,7 +231,7 @@ export function create(canvas,options){
  /** Becomes the drawing in which the leap begins. `mirrored`: that drawing is turned over, and this scene isn't. */
  function settle({late=false,mirrored=false,ms=182}={}){
    const final=layers.at(-1).material.uniforms
-   final.art.value=late?endings.late:endings.full;final.mirrored.value=+mirrored
+   final.art.value=mirrored?(late?endings.leftLate:endings.left):(late?endings.late:endings.full);final.mirrored.value=+mirrored
    // The late frame is already in a lower stance. Mask that change too.
    final.inkCut.value=+(late||mirrored)
    landingMs=ms;landing=performance.now();start()

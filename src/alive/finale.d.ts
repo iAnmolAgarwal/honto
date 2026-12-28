@@ -3,8 +3,8 @@ import type { Ending } from '../screen/films'
 
 export type FinaleAct = Ending | 'comeback' | 'lastFall' | 'cameBack' | 'win' | 'legend' | 'end'
 export interface Finale extends Living {
-  prepare(act: FinaleAct): Promise<void>
-  after(ending: Ending): void
+  prepare(act: FinaleAct, mirrored?: boolean): Promise<void>
+  after(ending: Ending, mirrored?: boolean): void
   comeback(): void
   lastFall(): void
   cameBack(): void

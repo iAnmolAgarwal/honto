@@ -9,10 +9,13 @@ const EVERYWHERE = [
   'alone', 'alone-same', 'comeback', 'end', 'fallen', 'fallen-truth', 'giant', 'leap', 'leap-left',
   'lobby', 'next', 'pick', 'platform', 'ready', 'ready-late', 'reset', 'safe', 'safe-truth', 'title', 'win',
 ] as const
-export type Picture = (typeof EVERYWHERE)[number] | (typeof LAST_PICTURES)[keyof typeof LAST_PICTURES] | 'hood'
+const SIDED = ['safe', 'safe-truth', 'fallen', 'fallen-truth', 'alone', 'alone-same', 'ready', 'ready-late', ...Object.values(LAST_PICTURES)] as const
+export type Sided = (typeof SIDED)[number]
+export type Picture = `left/${Sided}` | (typeof EVERYWHERE)[number] | (typeof LAST_PICTURES)[keyof typeof LAST_PICTURES] | 'hood'
 
 /** Every picture that a world has: the last pictures if it has films, and the hood if its opening is told in shots. */
 export const picturesOf = (world: WorldName): readonly Picture[] => [
+  ...(world === 'ink' ? SIDED.map((name) => `left/${name}` as const) : []),
   ...EVERYWHERE, ...(WORLDS[world].films ? Object.values(LAST_PICTURES) : []), ...(WORLDS[world].opening === 'shots' ? ['hood' as const] : []),
 ]
 

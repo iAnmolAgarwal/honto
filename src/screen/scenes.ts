@@ -16,7 +16,7 @@ import { LivingLayer } from '../living/layer'
 import { opening } from '../opening/scene'
 import { WIND_UP } from '../shared/reveal'
 import { NOBODY, type Leap } from './beats'
-import { FILM_NAMES, framesOf, Reel, type Ending } from './films'
+import { FILM_NAMES, framesOf, leftFilms, Reel, type Ending } from './films'
 
 export interface Cue {
   /** What this beat is about. Some scenes play it differently: a legend's win is larger than a win. */
@@ -98,9 +98,34 @@ export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
   'paused': inArena('paused', 'platform', 'dim'),
 }
 
+/** A screen mirror changes the arm as well as the direction. Load the
+ * alternate drawing with its partner, regardless of the player's choice. */
+function drawing(name: Picture) {
+  const original = picture(name)
+  let alternate: HTMLImageElement | undefined
+  const paired = WORLD === 'ink' && (name === 'alone' || name === 'alone-same' ||
+    name === 'safe' || name === 'safe-truth' || name === 'fallen' || name === 'fallen-truth')
+  const load = () => {
+    if (paired) alternate ??= picture(`left/${name}`)
+    return alternate
+  }
+  if (paired) original.addEventListener('load', load, { once: true })
+  let current = original
+  return {
+    original,
+    face(mirrored: boolean) {
+      const target = (mirrored && load()) || original
+      if (current === target) return
+      current.replaceWith(target)
+      current = target
+    },
+  }
+}
+
 function still(name: Picture, look = '', mouth?: Point): () => Scene {
   return () => {
-    const element = el('div', `scene ${look}`, picture(name))
+    const art = drawing(name)
+    const element = el('div', `scene ${look}`, art.original)
     const [x, y, r] = BONES[name]?.light ?? []
     if (layer && x !== undefined) element.style.cssText = `--light-x:${x * 100}%;--light-y:${y! * 100}%;--light-r:${r! * 100}%`
     return {
@@ -108,6 +133,7 @@ function still(name: Picture, look = '', mouth?: Point): () => Scene {
       ...(mouth && { mouth }),
       play({ flip, colour, fromLeap }) {
         element.classList.toggle('flip', flip)
+        art.face(flip)
         element.classList.toggle('draw-back', fromLeap)
         element.style.setProperty('--glow', colour ?? 'transparent')
         if (!calm()) layer?.play(element, name, { colour: x === undefined ? null : colour, reveals: fromLeap })
@@ -118,7 +144,7 @@ function still(name: Picture, look = '', mouth?: Point): () => Scene {
 }
 
 /** What a living scene hears when it comes on, and again whenever the colour or the people change. */
-interface Turn extends Pick<Cue, 'moment' | 'colour' | 'people' | 'alone'> {
+interface Turn extends Pick<Cue, 'moment' | 'colour' | 'people' | 'alone' | 'flip'> {
   /** Something else was on the screen before. */
   readonly cut: boolean
   /** How many seconds of this are over already. */
@@ -128,7 +154,8 @@ interface Turn extends Pick<Cue, 'moment' | 'colour' | 'people' | 'alone'> {
 function over<Module extends Living>(who: Alive<Module>, name: Picture, look: string, act?: (module: Module, turn: Turn) => void, mouth?: Point): () => Scene {
   if (WORLD !== 'ink') return still(name, look, mouth)
   return () => {
-    const element = el('div', `scene ${look}`, picture(name))
+    const art = drawing(name)
+    const element = el('div', `scene ${look}`, art.original)
     let told: string | null = null
     return {
       element,
@@ -136,11 +163,12 @@ function over<Module extends Living>(who: Alive<Module>, name: Picture, look: st
       play({ moment, flip, at, colour, people, alone }) {
         element.classList.toggle('flip', flip)
         element.style.setProperty('--glow', colour ?? 'transparent')
-        const now = JSON.stringify([moment, colour, people])
+        const now = JSON.stringify([moment, colour, people, flip])
         if (now === told) return
         told = now
+        art.face(flip)
         const began = performance.now() - at
-        who.play(element, (module, cut) => act?.(module, { cut, moment, colour, people, alone, at: (performance.now() - began) / 1000 }))
+        who.play(element, (module, cut) => act?.(module, { cut, moment, colour, people, alone, flip, at: (performance.now() - began) / 1000 }))
       },
       stop() { told = null; who.leave(element) },
     }
@@ -150,7 +178,7 @@ function inArena(mood: Mood, name: Picture, look = ''): () => Scene {
   return over(arena, name, look, (module, { cut, at, alone }) => module.set(mood, { cut, at, speed: alone && mood === 'newRound' ? QUICK : 1 }))
 }
 function inSpirit(eyes: Eyes, name: Picture): () => Scene {
-  return over(spirit, name, '', (module, { at }) => { module.look(eyes); module.appear(at) }, SPIRIT_MOUTH)
+  return over(spirit, name, '', (module, { at, flip }) => { module.appear(at, flip); module.look(eyes) }, SPIRIT_MOUTH)
 }
 /** How long the arena takes to become the drawing in which the leap begins. A short wind-up has only a tenth of a second. */
 const SETTLE_MS = { full: 182, short: 90 } as const
@@ -162,25 +190,32 @@ const REWIND_AFTER_MS = 300
  * The films lie on top of each other in the order they are told, and each stays up under the next. So there is never a gap while the first picture of the next one is being put on the screen.
  */
 function leap(): Scene {
-  const reel = FILMS && new Reel(FILMS, () => {
+  const makeFilm = () => {
     const film = el('video')
     film.muted = true
     film.playsInline = true
     film.preload = 'auto'
     film.disablePictureInPicture = true
     return film
-  })
+  }
+  const right = FILMS && new Reel(FILMS, makeFilm)
+  let left: Reel | null = null
+  let reel = right
   const names = reel ? FILM_NAMES : []
   const shots = new Map(names.map((name) => [name, el('div', 'shot film', reel!.films[name])]))
   // For less motion: the picture on which each film ends, so the roof is as large as it is for everybody else.
   const stills = new Map(names.map((name) => [name, picture(LAST_PICTURES[name])]))
+  const mirroredStills = new Map<typeof names[number], HTMLImageElement>()
   const stillShots = new Map([...stills].map(([name, still]) => [name, el('div', 'shot film', still)]))
   const dust = el('div', 'dust', ...Array.from({ length: 26 }, (_, i) => {
     const speck = el('i')
     speck.style.cssText = `left:${(i * 61.8034) % 100}%;top:${20 + ((i * 75.4878) % 70)}%;--size:${0.25 + (i % 4) * 0.13}cqw;animation-delay:${-i * 0.7}s`
     return speck
   }))
-  const drawn = (name: Picture, look: string) => ({ name, element: el('div', `shot ${look}`, picture(name)) })
+  const drawn = (name: Picture, look: string) => {
+    const art = drawing(name)
+    return { name, element: el('div', `shot ${look}`, art.original), face: art.face }
+  }
   const drawings = {
     'ready': drawn('ready', 'ready'),
     'ready-late': drawn('ready-late', 'ready-late'),
@@ -195,14 +230,29 @@ function leap(): Scene {
   /** Where the last picture of the film comes to life. It is turned over together with the films. */
   const after = el('div', 'after')
   const element = el('div', 'scene leap', ...Object.values(drawings).map((drawing) => drawing.element), ...shots.values(), ...stillShots.values(), after, dust)
+  const starts = (['ready', 'ready-late'] as const).map((name) => ({
+    slot: drawings[name].element, right: drawings[name].element.firstElementChild!, name,
+  }))
+  // Keep the initial page requests small. Start the whole second set at
+  // the first stage readiness check (even in the lobby), never per verdict.
+  const mirroredStarts = new Map<typeof starts[number]['name'], HTMLImageElement>()
+  function prepareLeft() {
+    if (!left && FILMS) {
+      left = new Reel(leftFilms(FILMS), makeFilm)
+      for (const name of names) mirroredStills.set(name, picture(`left/${LAST_PICTURES[name]}`))
+      for (const { name } of starts) mirroredStarts.set(name, picture(`left/${name}`))
+    }
+    return left
+  }
   let up = false
   /** The ending that goes on, or will as soon as its film stands on its last picture. */
   let goesOn: Ending | null = null
   const goOn = (ending: Ending) => {
     if (goesOn === ending || !reel) return
     goesOn = ending
-    finale.ahead((module) => void module.prepare(ending))
-    reel.atEnd(ending, () => finale.play(after, (module) => module.after(ending)))
+    const mirrored = reel === left
+    finale.ahead((module) => void module.prepare(ending, mirrored))
+    reel.atEnd(ending, () => finale.play(after, (module) => module.after(ending, mirrored)))
   }
   const showing = (what: keyof typeof drawings) => {
     element.dataset['shows'] = what
@@ -215,11 +265,22 @@ function leap(): Scene {
   const prime = () => { if (up && !primed && element.dataset['shows']?.startsWith('ready')) { primed = true; shots.get('safe')!.classList.add('on') } }
   return {
     element,
-    films: () => reel !== null && (calm() ? [...stills.values()].every((still) => still.complete && still.naturalWidth > 0) : reel.ready),
+    films: () => right !== null && prepareLeft() !== null && (calm() ? [...stills.values(), ...mirroredStills.values()].every((still) => still.complete && still.naturalWidth > 0) : right.ready && left!.ready),
     // Without films the drawings tell the round, so they are what a game waits for.
-    ready: (reel ? reel.settled : Promise.allSettled([...element.querySelectorAll('img')].map((image) => image.decode()))).then(() => {}),
-    touch: () => reel?.touch(),
+    get ready() { return (right ? Promise.all([right.settled, prepareLeft()!.settled]) : Promise.allSettled([...element.querySelectorAll('img')].map((image) => image.decode()))).then(() => {}) },
+    touch: () => { right?.touch(); prepareLeft()?.touch() },
     play({ leap: now, flip, at, filmAt, endingAt, failed }) {
+      const selected = flip ? prepareLeft() : right
+      if (selected && selected !== reel) {
+        reel?.stop()
+        reel?.films.safe.removeEventListener('seeked', prime)
+        reel = selected
+        primed = false
+        goesOn = null
+        for (const [name, shot] of shots) shot.replaceChildren(selected.films[name])
+        for (const [name, shot] of stillShots) shot.replaceChildren((flip ? mirroredStills : stills).get(name)!)
+        for (const start of starts) start.slot.replaceChildren(flip ? mirroredStarts.get(start.name)! : start.right)
+      }
       const joins = !up
       up = true
       const less = calm()
@@ -259,7 +320,11 @@ function leap(): Scene {
           top.addEventListener('seeked', () => element.classList.remove('finding'), { once: true })
         }
       }
-      else showing(!now.over ? jump : now.how === 'safe' ? 'on-roof' : 'in-drop')
+      else {
+        drawings['on-roof'].face(flip)
+        drawings['in-drop'].face(!flip) // the original fall faces left
+        showing(!now.over ? jump : now.how === 'safe' ? 'on-roof' : 'in-drop')
+      }
     },
     stop(paused) {
       up = false

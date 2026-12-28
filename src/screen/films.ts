@@ -15,6 +15,12 @@ export type FilmName = Mark | Ending
 export type Films = Readonly<Record<FilmName, string>>
 export const FILM_NAMES = ['safe', 'fell', 'lie-caught', 'truth-believed', 'lie-believed', 'truth-doubted'] as const satisfies readonly FilmName[]
 
+// These frames already carry the band on the opposite sleeve before the
+// stage mirrors them. Fetch the whole set before a choice can be known.
+export function leftFilms(files: Films): Films {
+  return Object.fromEntries(FILM_NAMES.map((name) => [name, files[name].replace('/films/', '/films/left/')])) as Films
+}
+
 const PICTURE_MS = 1000 / 24
 export const ENDING_MS = 32 * PICTURE_MS
 /** The middle of a film's last picture, where it stays. */

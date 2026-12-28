@@ -1,5 +1,6 @@
+import { flightTower } from './towers.js';
 // The opening film, drawn live. The picture depends only on the time: renderAt(4.2) is always the same frame.
-import { THREE, ASP, clamp, lerp, seg, smooth, outExpo, outCubic, inCubic, outBack, on, hash, rng, ray, floorDepth, load, card, resetCard, stones, strokes, makePost, inkSky, makeTitle, birds, roofFloor, tex } from './engine.js';
+import { THREE, ASP, clamp, lerp, seg, smooth, outExpo, outCubic, inCubic, outBack, on, hash, rng, ray, floorDepth, load, card, resetCard, stones, strokes, makePost, inkSky, makeTitle, birds, tex } from './engine.js';
 import { makeTransitions, seconds, seen } from './transitions.js';
 import { ribbon } from './ribbon.js';
 import { OPENING } from './cues.ts';
@@ -57,8 +58,9 @@ const field = (n, dir, spread, w, len) => { const s = strokes(Array.from({ lengt
 const wind1 = field(60, [-1, .10, .12], [40, 11, 9], .017, 2.6), rush = field(110, [0, .10, 1], [150, 80, 200], .16, 40);
 const spout = strokes(Array.from({ length: 110 }, (_, i) => { const a = Math.PI * R(), side = (i % 2 ? 1 : -1); return { o: [side * (36 + 100 * R()), 0, (R() - .5) * 60], dir: [Math.cos(a) * .55 + side * .25, .5 + Math.sin(a), (R() - .3) * .5], len: 60 + 190 * R() * R(), w: .7 + 2.6 * R() * R(), delay: R() * .22, speed: R(), col: i % 4 ? white : black }; })); spout.renderOrder = 1.5; wind1.renderOrder = 3.8; /* behind the runner and his face */ spout.u.uMode.value = 1; scene.add(spout);
 const glow = new THREE.Sprite(new THREE.SpriteMaterial({ blending: THREE.AdditiveBlending, depthTest: false, transparent: true, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,110,10,1)'); q.addColorStop(.25, 'rgba(255,80,0,.38)'); q.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })() })); glow.renderOrder = .5; scene.add(glow);
-const rim = pts => pts.map(([px, py]) => { const d = floorDepth(py, ROOF), p = ray(px, py, d); return [p.x, p.z]; }); // where the drawn roof edge really is
-const floorL = roofFloor(rim([[112, 671], [250, 684], [383, 692], [508, 649], [470, 641], [260, 643], [150, 650]]), -ROOF, FAR, -1), floorR = roofFloor(rim([[1556, 669], [1420, 680], [1278, 694], [1172, 646], [1215, 641], [1400, 641], [1520, 648]]), -ROOF, FAR, 1); scene.add(floorL, floorR);
+const floorL = flightTower(-1, FAR, ROOF), floorR = flightTower(1, FAR, ROOF);
+scene.add(floorL, floorR);
+await breath();
 const props = { scarf, floorL, floorR, rocksB, rocksF, flock, wind1, rush, spout, glow };
 await breath();
 const words = document.createElement('canvas'); words.width = 2048; words.height = 256; { const g = words.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 2048, 256); g.fillStyle = '#fff'; g.font = '224px Big'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Truth or lie?', 1024, 136, 2000); }
@@ -91,7 +93,7 @@ const EYE = ray(925, 158, giantDepth(925, 158) - 1), EYEL = EYE.clone().sub(ray(
 /** The giant. rise: 0 = out of sight below, 1 = the drawing exactly. */
 const giant = (t, rise, handUp = rise, over = 0) => {
   show('P1', 'handL', 'handR'); const b = Math.sin(t * 2.4 - .6), g = C.P1; g.u.uBreath.value = b * 1.7; wind(g, t, .50, .505, .17, .16, .45, 9, 3.2); g.u.uTime.value = t; g.position.y += -40 * (1 - rise) + over;
-  if (rise < 1) g.u.uRise.value.set(lerp(.8, 1.15, rise) + 2.4 * smooth(seg(rise, .55, .97)), 1, 0, 1); else sky.visible = false; // the whole giant covers it
+  if (rise < 1) g.u.uRise.value.set(lerp(.8, 1.15, rise) + 2.4 * smooth(seg(rise, .55, .97)), 1, 0, 1); else sky.u.uExp.value = .42; // storm through the ragged upper edge
   for (const [k, s] of [['handL', 0], ['handR', 1.4]]) { const m = C[k]; m.u.uTime.value = t + s; m.u.uFinger.value = .28; m.position.y += .35 * Math.sin(t * 2.4 - .9 - s * .3) - 26 * (1 - handUp) + over * .6; m.u.uLit.value = .35; m.u.uL.value.set(0, .8, .7); }
   far('P1', 'handL', 'handR');
 };
@@ -118,12 +120,12 @@ function platform(q) { // tight on the hand and the breaking stone, then up and 
   show('wind1'); wind1.u.uT.value = q * .5; wind1.u.uBase.value.set(0, 1, -17); wind1.u.uOp.value = .7; post.u.uBot.value = .25; post.u.uVig.value = .55;
 }
 function tower(q, side) { // tiny and far, then we fly at it and stop low over a huge floor: the same flight, mirrored, for LEFT and RIGHT
-  const n = side < 0 ? 'towerL' : 'towerR', fl = side < 0 ? 'floorL' : 'floorR'; show(n, fl, 'flock', 'rush', 'smA', 'smB'); sky.u.uExp.value = 1.05; sky.u.uBack.value.set(side * .42, .16, -1, .9);
-  C.smA.position.set(side * 26 + q * .3, -7, -58); C.smB.position.set(side * 6 - q * .3, -7.5, -50); far(n, 'smA', 'smB');
+  const fl = side < 0 ? 'floorL' : 'floorR'; show(fl, 'flock', 'rush', 'smA', 'smB'); sky.u.uExp.value = 1.05; sky.u.uBack.value.set(side * .42, .16, -1, .9);
+  C.smA.position.set(side * 26 + q * .3, -7, -58); C.smB.position.set(side * 6 - q * .3, -7.5, -50); far('smA', 'smB');
   const e = outExpo(seg(q, .16, 1.16)), k = clamp((q + .2) / 2), p = V(side * lerp(3.5, 9.1 + .3 * k, e), lerp(-.4, -3.12 + .08 * k, e) + .5 * Math.sin(e * Math.PI), lerp(-3, -22.35 - .9 * k, e)), l = V(side * lerp(10.6, 11.6, e), lerp(-4.2, -3.62, e), -30);
   look(p.multiplyScalar(FAR), l.multiplyScalar(FAR), lerp(44, 66, e), side * lerp(.34, -.07 - .03 * k, e)); shake(q, .035 * Math.exp(-Math.max(0, q) * 5)); if (!CALM) cam.rotateY(side < 0 ? -.75 * inCubic(seg(q, 1.52, 1.99)) : .75 * Math.pow(1 - seg(q, -.19, .24), 3)); // the head turns from one tower to the other
  
-  const s = [side * lerp(24, 7, smooth(seg(q, .55, 1.95))), -5, 12, .82]; C[n].u.uSh.value.set(...s); props[fl].u.uSh.value.set(...s);
+  const s = [side * lerp(24, 7, smooth(seg(q, .55, 1.95))), -5, 12, .82]; props[fl].u.uSh.value.set(...s);
   rush.u.uT.value = q * 5; rush.u.uSpan.value = 200; rush.u.uBase.value.copy(cam.position).add(V(0, 0, -60)); rush.u.uOp.value = 1 - smooth(seg(q, .35, .75));
   const f = Math.max(0, q - .30); flock.place((i, r) => f <= 0 || -168 + 22 * r[3] + f * (4 + 20 * r[4]) > cam.position.z - 14 ? null : { p: [side * (56 + 34 * r[0]) - side * f * (4 + 20 * r[1]), -24 + f * (9 + 18 * r[2]), -168 + 22 * r[3] + f * (4 + 20 * r[4])], s: .42 + .4 * r[5], flap: Math.sin(on(q, 24) * (30 + 12 * r[6]) + r[7] * 6) * 1.1, yaw: -side * (1.2 - r[0]) });
   // the runner's own cloth stays in the corner of our eye, so the orange never leaves
@@ -182,7 +184,7 @@ function exposure(t) {
 }
 function drawShot(s, t, target) {
   if (CALM) t = s.at;
-  for (const m of Object.values(C)) { m.visible = false; resetCard(m); m.quaternion.identity(); } for (const p of Object.values(props)) p.visible = false; floorL.u.uExp.value = floorR.u.uExp.value = 1; for (const s2 of [wind1, rush, spout]) s2.u.uOp.value = 1;
+  for (const m of Object.values(C)) { m.visible = false; resetCard(m); m.quaternion.identity(); } for (const p of Object.values(props)) p.visible = false; for (const s2 of [wind1, rush, spout]) s2.u.uOp.value = 1;
   sky.visible = true; sky.u.uExp.value = 1; sky.u.uBack.value.set(0, .1, -1, 0); sky.u.uTime.value = on(t, 12); post.reset(); post.u.uTime.value = on(t, 12); title.u.uTime.value = on(t, 12);
   sink = 1; const q = t - s.at, over = s.run(CALM ? s.calm : q);
   if (!CALM) post.u.uFade.value = exposure(t) * sink;
