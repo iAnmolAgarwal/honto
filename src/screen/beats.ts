@@ -149,11 +149,12 @@ function tell(view: ScreenView, { alone, part, films }: Told): Beat {
   }
 }
 
-/** While the names spin, the giant hasn't stopped on anybody and the light has no colour yet. */
 /** While the names spin the hand holds nobody yet, and its light has no colour. */
 export const NOBODY = '#ffffff'
+/** Nine names a second in full white would flash (WCAG 2.3.1), so they stay in the dark until the giant stops on one. */
+const PASSING = 'color-mix(in srgb, var(--paper) 40%, var(--ink))'
 export function spinning(beat: Beat, name: string): Beat {
-  return { ...beat, moment: 'giant-picks', colour: NOBODY, words: [pickedName(name, 'var(--paper)')] }
+  return { ...beat, moment: 'giant-picks', colour: NOBODY, words: [pickedName(name, PASSING)] }
 }
 
 const pickedName = (name: string, colour: string): Word => big(twoLines(name), { side: 'left', in: 4, top: 14, size: 10.5, width: 41, colour })
