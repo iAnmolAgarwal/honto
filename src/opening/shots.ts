@@ -9,7 +9,7 @@ import { CAMERA, FRAGMENT, SPECK_FRAGMENT, SPECK_VERTEX, VERTEX } from '../livin
 import { picture, type Picture } from '../shared/pictures'
 import { WORLDS, type WorldName } from '../shared/world'
 import { OPENING } from './cues'
-import { clamp, hash, inCubic, lerp, load, makePost, makeTitle, on, outExpo, seg, smooth, stones, type Stone } from './engine.js'
+import { clamp, lerp, load, makePost, makeTitle, on, outExpo, seg, smooth, stones, type Stone } from './engine.js'
 import type { FilmSize, OpeningFilm } from './film.js'
 import { makeTransitions, seconds, type Cut, type CutOptions } from './transitions.js'
 
@@ -17,8 +17,8 @@ const AT = Object.fromEntries(Object.entries(OPENING).map(([name, ms]) => [name,
 
 /** The runner's eyes in the hood, as [across, down, half width, half height] of the picture on screen, what moves around them, and the colour of the cloth that flies past the lens. */
 const HOODS: Readonly<Record<Exclude<WorldName, 'ink'>, { readonly eyes: readonly [number, number, number, number]; readonly bones: Bones; readonly cloth: readonly [number, number, number] }>> = {
-  lantern: { cloth: [0.86, 0.24, 0.16], eyes: [0.322, 0.423, 0.1, 0.07], bones: { close: true, face: [0.32, 0.25, 0.12, 0.1, 1], depth: [[0.32, 0.2, 0.2, 0.2, 0.9], [0.4, 0.75, 0.5, 0.35, 0.8]], cloth: [[0.82, 0.42, 0.24, 0.22, 1], [0.8, 0.8, 0.25, 0.14, 0.6]] } },
-  storm: { cloth: [0.7, 0.76, 0.88], eyes: [0.572, 0.545, 0.13, 0.16], bones: { close: true, face: [0.57, 0.31, 0.12, 0.12, 1], depth: [[0.52, 0.26, 0.24, 0.24, 0.9], [0.4, 0.75, 0.5, 0.3, 0.8]], cloth: [[0.1, 0.62, 0.2, 0.2, 0.7]] } },
+  lantern: { cloth: [0.5, 0.13, 0.1], eyes: [0.322, 0.423, 0.1, 0.07], bones: { close: true, face: [0.32, 0.25, 0.12, 0.1, 1], depth: [[0.32, 0.2, 0.2, 0.2, 0.9], [0.4, 0.75, 0.5, 0.35, 0.8]], cloth: [[0.82, 0.42, 0.24, 0.22, 1], [0.8, 0.8, 0.25, 0.14, 0.6]] } },
+  storm: { cloth: [0.28, 0.32, 0.4], eyes: [0.572, 0.545, 0.13, 0.16], bones: { close: true, face: [0.57, 0.31, 0.12, 0.12, 1], depth: [[0.52, 0.26, 0.24, 0.24, 0.9], [0.4, 0.75, 0.5, 0.3, 0.8]], cloth: [[0.1, 0.62, 0.2, 0.2, 0.7]] } },
 }
 
 /** One moment of a shot. Whatever is left out is off. */
@@ -31,12 +31,13 @@ interface Frame {
   readonly lit?: number
   /** How far the runner's eyes are open. */
   readonly eyes?: number
-  readonly blur?: readonly [x: number, y: number]
-  /** Rushing towards a place on screen, up from the bottom: smeared by the first number, with speed lines by the second. */
-  readonly rush?: { readonly x: number; readonly y: number; readonly smear: number; readonly lines: number }
+  /** Speed lines towards the middle of the screen, from 0 to 1. */
+  readonly lines?: number
   readonly stones?: (i: number, random: readonly number[]) => Stone | null
   readonly fade?: number
   readonly bottom?: number
+  /** How much of the light is left, over the title as well. */
+  readonly light?: number
   /** Seconds into the painting of the title. */
   readonly title?: number
 }
@@ -58,21 +59,21 @@ function inside(x: number, y: number, zoom: number, lean = 0): View {
   const at = { x: clamp(x, half, 1 - half), y: clamp(y, half, 1 - half) }
   return { ...at, zoom, lean, push: [(at.x - 0.5) * 0.06, (at.y - 0.5) * 0.05] }
 }
-/** A hand-held jolt in steps of a 24th of a second. */
-const jolt = (q: number, size: number): readonly [number, number] => [(hash(Math.floor(q * 24)) - 0.5) * size, (hash(Math.floor(q * 24) + 9.1) - 0.5) * size]
+/** The camera is knocked aside once and comes back. It never shakes, because an edge that goes to and fro is a flicker. */
+const knock = (since: number, size: number): number => (since > 0 ? size * Math.exp(-since * 6) * smooth(seg(since, 0, 0.06)) : 0)
 
+/** The camera's picture stays open this long, in seconds. */
+const SHUTTER = 0.12
 /** The dark ends here, above the roofs. Between the towers it hangs a little lower, because the giant's fingers do too. */
 const VEILED = 0.57
 
 /** A shadow slides off the hood. The eyes snap open and look at you. */
 function hood([ex, ey]: readonly number[]) {
   return (q: number): Frame => {
-    const snap = outExpo(seg(q, 1.62, 1.95)), slow = smooth(seg(q, -0.2, 1.6)), down = inCubic(seg(q, 2.4, 3.05))
-    const [jx, jy] = q > 1.62 ? jolt(q, 0.012 * Math.exp(-(q - 1.62) * 7)) : [0, 0]
+    const snap = outExpo(seg(q, 1.62, 1.95)), slow = smooth(seg(q, -0.2, 1.6))
     return {
       picture: 'hood', lit: Math.pow(seg(q, -0.2, 1.5), 1.3), eyes: outExpo(seg(q, 1.62, 1.78)),
-      view: inside(lerp(lerp(0.56, 0.5, slow), ex!, snap) + jx, lerp(lerp(0.56, 0.5, slow), ey! + 0.04, snap) + jy + 0.5 * down, lerp(1.12, 1.24, slow) + 0.42 * snap + 0.05 * Math.max(0, q - 1.62), lerp(0.05, -0.03, snap)),
-      blur: [0, 0.05 * down],
+      view: inside(lerp(lerp(ex! + 0.12, ex! + 0.03, slow), ex!, snap), lerp(lerp(0.54, 0.5, slow), ey! + 0.04, snap), lerp(1.3, 1.45, slow) + 0.16 * snap + 0.05 * Math.max(0, q - 1.62), lerp(0.05, -0.03, snap)),
     }
   }
 }
@@ -80,8 +81,7 @@ function hood([ex, ey]: readonly number[]) {
 /** Tight on the hand while the stone cracks under it. Then up and back: somebody small on an island in the air. */
 function platform(q: number): Frame {
   const cracks = AT.stoneCracks - AT.whipDown, up = outExpo(seg(q, 0.95, 1.85)), since = q - cracks
-  const [jx, jy] = since > 0 ? jolt(q, 0.02 * Math.exp(-since * 7)) : [0, 0]
-  const view = inside(lerp(0.565 - 0.008 * q, 0.5, up) + jx, lerp(0.87, 0.72, up) + jy, lerp(2.35 + 0.08 * q, 1.72 - 0.05 * seg(q, 1, 2.4), up), lerp(-0.07, 0.025, up))
+  const view = inside(lerp(0.565 - 0.008 * q, 0.5, up), lerp(0.87, 0.72, up) - knock(since, 0.02), lerp(2.35 + 0.08 * q, 1.72 - 0.05 * seg(q, 1, 2.4), up), lerp(-0.07, 0.025, up))
   return {
     picture: 'platform', veil: VEILED, view, bottom: 0.2,
     stones: (i, r) => {
@@ -95,25 +95,23 @@ function platform(q: number): Frame {
 
 /** One tower, from far away to right above its roof: the same flight for LEFT and RIGHT, mirrored. */
 const tower = (side: -1 | 1) => (q: number): Frame => {
-  const near = outExpo(seg(q, 0.16, 1.2)), late = clamp((q + 0.2) / 2), rushing = 1 - smooth(seg(q, 0.3, 0.75))
-  const [jx, jy] = jolt(q, 0.012 * Math.exp(-Math.max(0, q) * 5))
+  const near = outExpo(seg(q, 0, 1.4)), late = clamp((q + 0.2) / 2)
   return {
     picture: 'platform', veil: VEILED,
-    view: inside(0.5 + side * lerp(0.17, 0.325, near) + jx * side, lerp(0.66, 0.765, near) + jy, lerp(1.35, 2.12, near) + 0.14 * late, side * lerp(0.09, -0.02 - 0.015 * late, near)),
-    rush: { x: 0.5 + side * lerp(0.2, 0.02, near), y: 0.42, smear: 0.09 * rushing, lines: 0.75 * rushing },
+    view: inside(0.5 + side * lerp(0.17, 0.325, near), lerp(0.66, 0.765, near), lerp(1.35, 2.12, near) + 0.14 * late, side * lerp(0.09, -0.02 - 0.015 * late, near)),
+    lines: 0.7 * (1 - smooth(seg(q, 0.3, 0.75))),
   }
 }
 
-const RISE = AT.giantRises - AT.rushIn, HIT = AT.hit - AT.rushIn
-/** Still. Then the dark tears open upwards, and the giant has been there all along. */
+const HUSH = AT.hush - AT.rushIn, RISE = AT.giantRises - AT.rushIn, HIT = AT.hit - AT.rushIn
+/** The camera looks up from the runner into the dark. Then the dark tears open upwards, and the giant has been there all along. */
 function rise(q: number, moving: boolean): Frame {
   const tense = seg(q, 0, RISE), k = seg(q, RISE, HIT), up = k <= 0 ? 0 : 1 - Math.pow(1 - k, 2.2), z = Math.max(0, q - HIT)
-  const back = smooth(seg(z, 0.12, 1.5)), kick = z > 0 && moving ? Math.exp(-z * 6) * Math.cos(z * 13) : 0
-  const view = inside(0.5, lerp(lerp(0.73, 0.75, tense), 0.24, up) + 0.26 * back, lerp(lerp(1.62, 1.8, tense), 1.9, up) - 0.88 * back + 0.09 * kick, 0.02 * tense * (1 - up))
+  const back = smooth(seg(z, 0, 1.6)), kick = z > 0 && moving ? Math.exp(-z * 7) : 0
+  const tilt = smooth(seg(q, HUSH + 0.35, RISE)), view = inside(0.5, lerp(0.73, 0.32, tilt) + 0.18 * back, 1.45 + 0.06 * tense - 0.38 * back + 0.05 * kick)
   return {
-    picture: 'platform', veil: lerp(VEILED, -0.3, up), view, bottom: 0.2 * (1 - back),
-    blur: [0, 0.03 * Math.sin(k * Math.PI)],
-    rush: { x: 0.5, y: 0.68, smear: z > 0 && z < 0.4 ? 0.06 * (1 - z / 0.4) : 0, lines: 0.8 * smooth(k) * (1 - smooth(seg(z, 0.05, 0.4))) },
+    picture: 'platform', veil: lerp(VEILED + 0.12 * tilt, -0.3, up), view, bottom: 0.2 * (1 - back),
+    lines: 0.7 * smooth(k) * (1 - smooth(seg(z, 0.05, 0.4))),
     // Small stones lift off the platform before anything is seen.
     stones: (i, r) => {
       const a = q - 0.35 - r[0]! * 0.7, b = Math.max(0, q - RISE)
@@ -124,8 +122,10 @@ function rise(q: number, moving: boolean): Frame {
 }
 
 const PAINTED = 33 / 24
+/** The paper starts to tear here. White that is torn away in full light would flash. */
+const GOES_DARK = AT.paperTears - 0.1 - AT.title
 /** Its face sinks into the dark, and the title is painted over it. */
-const name = (q: number): Frame => ({ picture: 'giant', view: inside(0.62, 0.4, 1.16 + 0.03 * Math.max(0, q)), fade: 0.3, title: q })
+const name = (q: number): Frame => ({ picture: 'giant', view: inside(0.62, 0.4, 1.16 + 0.03 * Math.max(0, q)), fade: 0.3, title: q, light: lerp(1, 0.32, smooth(seg(q, GOES_DARK - 0.55, GOES_DARK))) })
 /** The face-off, exactly as it stands in every round. */
 const arena = (q: number): Frame => ({ picture: 'platform', view: { ...WHOLE, zoom: 1 + 0.05 * (1 - outExpo(seg(q, -0.2, 0.9))) } })
 
@@ -208,14 +208,18 @@ export async function openShots(canvas: HTMLCanvasElement, gl: WebGL2RenderingCo
   const post = makePost(renderer, width, height)
   const cuts = makeTransitions(renderer)
   const title = makeTitle(subtitle())
+  const shade = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthTest: false })
+  const over = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shade)
+  over.renderOrder = 1
+  title.add(over)
   const ink = new THREE.Color().setStyle(getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(), THREE.LinearSRGBColorSpace)
 
   const shots: readonly Shot[] = [
     { at: 0, run: hood(HOODS[world].eyes), stands: 1.62 + 0.6 },
-    { at: AT.whipDown, run: platform, stands: 1.9, cut: 'T1', how: { dir: [0, -1], seed: 3 } },
+    { at: AT.whipDown, run: platform, stands: 1.9, cut: 'T1', how: { dir: [0, -1], seed: 3, soft: 1 } },
     { at: AT.clothPasses, run: tower(-1), stands: 1.1, cut: 'T3', how: { dir: [-1, 0], seed: 5, cloth: HOODS[world].cloth } },
-    { at: AT.whipAcross, run: tower(1), stands: 1.1, cut: 'T1', how: { dir: [1, 0], seed: 9 } },
-    { at: AT.rushIn, run: rise, stands: HIT + 1.5, cut: 'T5', how: { focus: [0.5, 0.42], seed: 2 } },
+    { at: AT.whipAcross, run: tower(1), stands: 1.1, cut: 'T1', how: { dir: [1, 0], seed: 9, soft: 1 } },
+    { at: AT.rushIn, run: rise, stands: HIT + 1.5, cut: 'T5', how: { focus: [0.5, 0.42], seed: 2, soft: 1 } },
     { at: AT.title, run: name, stands: 1.9, cut: 'T2', how: { dir: [1, 0], seed: 6 } },
     { at: AT.faceOff, run: arena, stands: 1, cut: 'T4', how: { seed: 4 } },
   ]
@@ -239,17 +243,25 @@ export async function openShots(canvas: HTMLCanvasElement, gl: WebGL2RenderingCo
     post.u.uVig.value = 0.35
     post.u.uBot.value = frame.bottom ?? 0
     post.u.uFade.value = frame.fade ?? 1
-    if (moving && frame.blur) post.u.uDir.value.set(...frame.blur)
-    if (moving && frame.rush) {
-      const { x, y, smear, lines } = frame.rush
-      post.u.uRad.value.set(x, y, smear)
-      post.u.uLn.value.set(x, y, lines, Math.floor(t * 12))
+    if (moving) {
+      smear(frame.view, shot.run(q - SHUTTER, true).view)
+      post.u.uLn.value.set(0.5, 0.5, frame.lines ?? 0, shot.at)
+      post.u.uLnC.value = 0.4
     }
+    shade.opacity = 1 - (frame.light ?? 1)
     if (frame.title !== undefined) letter(frame.title, t, moving)
     post.draw(scene, camera, target, frame.title === undefined ? null : title)
   }
 
-  /** The strokes of the title land one by one, as in the film. */
+  /** Whatever the camera passes is smeared along its way. Without this every small light would flicker while the camera is fast. A slow camera stays sharp. */
+  function smear(now: View, then: View): void {
+    const across = (now.x - then.x) * now.zoom, down = (now.y - then.y) * now.zoom, closer = 1 - then.zoom / now.zoom
+    const much = (by: number) => by * smooth(seg(Math.abs(by), 0.004, 0.022))
+    post.u.uDir.value.set(much(across), -much(down))
+    post.u.uRad.value.set(0.5, 0.5, much(closer))
+  }
+
+  /** The strokes of the title land one by one, as in the film, but the white of it stands still. */
   function letter(q: number, t: number, moving: boolean): void {
     const painted = on(q, 48) - 0.1
     const { uT, uS, uK, uTime, uShake } = title.u
@@ -257,8 +269,6 @@ export async function openShots(canvas: HTMLCanvasElement, gl: WebGL2RenderingCo
     uT.value = clamp(painted / PAINTED) * 1.05
     uS.value = seg(q, 0.18 + PAINTED, 0.52 + PAINTED)
     uK.value = q > 1.5 ? 1 + 0.012 * (q - 1.5) : 1
-    const hit = moving ? Math.min(1, STROKES.reduce((sum, frame) => sum + (painted > frame / 24 ? Math.exp(-(painted - frame / 24) * 22) : 0), 0)) : 0
-    uShake.value.set((hash(Math.floor(q * 24)) - 0.5) * 0.01 * hit, -0.006 * hit)
   }
 
   const [before, after] = [0, 1].map(() => new THREE.WebGLRenderTarget(width, height, { depthBuffer: false })) as [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]
@@ -277,9 +287,6 @@ export async function openShots(canvas: HTMLCanvasElement, gl: WebGL2RenderingCo
   for (const shot of shots) for (const late of [0, 0.5, 1.6]) { await breath(); renderAt(shot.at + late, false) }
   return { renderAt }
 }
-
-/** When each stroke of the title lands, in 24ths of a second. */
-const STROKES = [0, 3.9, 8.2, 11.2, 14.6, 18, 20.4, 22.1, 24, 28.6, 30.8]
 
 function subtitle(): HTMLCanvasElement {
   const canvas = document.createElement('canvas')

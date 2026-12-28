@@ -10,17 +10,24 @@
 canvas.living { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
 .scene.dim canvas.living { opacity: .55 }
 .on-roof canvas.living, .in-drop canvas.living { transform: var(--start); transform-origin: 0 0 }
-.draw-back canvas.living { transform-origin: 0 0; animation: draw-back .9s cubic-bezier(.3, 0, .1, 1) both }
+/* The small lights would flicker if the camera drew back over them. So the whole picture is there at once, and the living layer lets it settle. */
+[data-world] .draw-back img { animation: none }
 
 /* These pictures are full of colour already, so the person's colour is a light around them only. The living layer paints it. Without the layer, this does. */
 [data-world] .scene.glow::after { background: radial-gradient(circle farthest-side at center, var(--glow), transparent); mix-blend-mode: color; inset: auto; left: calc(var(--light-x) - var(--light-r) / 2); top: calc(var(--light-y) - var(--light-r) * .89); width: var(--light-r); aspect-ratio: 1 }
 [data-world] .scene.glow:has(canvas.living)::after { display: none }
 
-/* The leap has no film here, so the drawings get a camera: it follows the jump, and a landing hits hard and then stands still. The same for LEFT and RIGHT, and for both results until the hit. */
-[data-world] .leap[data-shows^='jump'] :is(.jump-right, .jump-left) { transform-origin: 66% 58%; animation: follow 2s cubic-bezier(.15, .6, .3, 1) both }
-@keyframes follow { from { transform: scale(1.02) } to { transform: scale(1.3) } }
-[data-world] .leap[data-shows='on-roof'] .on-roof, [data-world] .leap[data-shows='in-drop'] .in-drop { animation: strike .6s cubic-bezier(.1, .8, .2, 1) both }
-@keyframes strike { from { transform: scale(1.12) } to { transform: none } }
+/* The leap has no film here, so the drawings get a camera: it goes with the jump, and a landing settles. It moves slowly, or the small lights would flicker. The same for LEFT and RIGHT, and for both results until the hit. */
+[data-world] .leap[data-shows^='jump'] :is(.jump-right, .jump-left) { animation: follow 2s cubic-bezier(.3, .5, .5, 1) both }
+[data-world] .leap .jump-right { --towards: -1.2% }
+/* This drawing jumps the other way. */
+[data-world] .leap .jump-left { --towards: 1.2% }
+@keyframes follow { from { transform: scale(1.01) } to { transform: translate(var(--towards), -.6%) scale(1.07) } }
+[data-world] .leap[data-shows='on-roof'] .on-roof, [data-world] .leap[data-shows='in-drop'] .in-drop { animation: settle 1.2s cubic-bezier(.1, .8, .2, 1) both }
+@keyframes settle { from { transform: scale(1.03) } to { transform: none } }
+
+/* The names that spin are paler than the one that stays. Nine bright names in a second would flash. */
+[data-world] [data-scene='picking'] .word[style*='--paper'] { opacity: .3 }
 
 /* Lamps and neon are busy, so loose words get a dark, quiet place of their own. */
 [data-world] .word:not(.ink, .paper) { text-shadow: 0 0 .3cqw var(--ink), 0 0 .8cqw var(--ink), 0 0 2cqw var(--ink) }

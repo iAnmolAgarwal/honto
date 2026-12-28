@@ -15,7 +15,7 @@ export const CALM_FRAMES = 20;
 export const seconds = (id, calm = false) => (calm ? CALM_FRAMES : TRANSITIONS[id].frames) / 24;
 
 const HEAD = `
-varying vec2 v; uniform sampler2D A,B; uniform float p,seed,asp; uniform vec2 dir,foc; uniform vec3 cloth;
+varying vec2 v; uniform sampler2D A,B; uniform float p,seed,asp; uniform vec2 dir,foc; uniform vec3 cloth; uniform float soft;
 float h1(vec2 q){q=fract(q*vec2(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}
 float vn(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float lj(float x,float s){float i=floor(x),f=fract(x);return mix(h1(vec2(i,s)),h1(vec2(i+1.,s)),f);}
@@ -33,13 +33,13 @@ T1: `uniform sampler2D As,Bs; // small smoothed copies, only for tracing one cle
   float hue(vec3 c){ return S(.22,.40,lum(c)-min(min(c.r,c.g),c.b)); }
   void main(){ // the smear is the picture's own light, dragged by the camera; a thin outline and the one colour survive it
   vec2 n=vec2(-dir.y,dir.x); float ac=dot((v-.5)*vec2(asp,1.),n); float x=p*2.; float hair=lj(ac*150.,seed+2.), row=vn(vec2(ac*26.,seed))*.5+hair*.5; float m=S(row*.30+.35,row*.30+.39,p);
-  float go=p<.5?.42*x*x*x:.42, come=p>.5?.42*pow(2.-x,3.):.42; float bell=exp(-pow((p-.5)/.21,2.)); if(p<.02||p>.98)bell=0.; float L=.42*bell*(.55+.9*hair);
+  float go=p<.5?.42*x*x*x:.42, come=p>.5?.42*pow(2.-x,3.):.42; float bell=exp(-pow((p-.5)/.21,2.)); if(p<.02||p>.98)bell=0.; float L=.42*bell*(.55+.9*hair)*(1.+soft);
   float j=h1(gl_FragCoord.xy); vec3 ca=vec3(0),cb=vec3(0),pa=vec3(0),pb=vec3(0),ha=vec3(0),hb=vec3(0); float wa=0.,wb=0.;
   for(int i=0;i<18;i++){ float k=(float(i)+j)/18.-.5; vec3 a=a_(v+dir*(go+k*L)), b=b_(v+dir*(-come+k*L)); ca+=a; cb+=b; float t=1.-abs(k)*1.7; pa=max(pa,a*t); pb=max(pb,b*t);
     vec2 da=v+dir*(go*.5+k*1.5*bell), db=v+dir*(-come*.5+k*1.5*bell); vec3 a2=a_(da), b2=b_(db); float qa=hue(a2)*t, qb=hue(b2)*t; if(qa>wa){wa=qa;ha=a2;} if(qb>wb){wb=qb;hb=b2;} }
-  ca=mix(ca/18.,pa,.40*bell); cb=mix(cb/18.,pb,.40*bell); vec3 c=mix(ca,cb,m); c*=mix(1.,.45+.75*S(.25,.75,hair),bell*.75);
-  float strand=S(.53,.60,vn(vec2(ac*95.,dot(v,dir)*1.3+seed))); float w=mix(wa,wb,S(.40,.60,p))*strand*S(.10,.40,bell); c=mix(c,mix(ha,hb,S(.40,.60,p)),w*.90);
-  float ol=line_(As,v+dir*go*.30)*S(.06,.25,p)*(1.-S(.48,.66,p)), ol2=line_(Bs,v-dir*come*.30)*S(.42,.58,p)*(1.-S(.70,.88,p)); float broken=S(.50,.72,vn(vec2(ac*5.+seed,dot(v,dir)*2.2))); c=mix(c,vec3(.94),max(ol,ol2)*.30*broken); gl_FragColor=vec4(c,1.); }`,
+  ca=mix(ca/18.,pa,.40*bell*(1.-soft)); cb=mix(cb/18.,pb,.40*bell*(1.-soft)); vec3 c=mix(ca,cb,m); c*=mix(1.,.45+.75*S(.25,.75,hair),bell*.75*(1.-.8*soft))*(1.-.55*soft*bell);
+  float strand=S(.53,.60,vn(vec2(ac*95.,dot(v,dir)*1.3+seed))); float w=mix(wa,wb,S(.40,.60,p))*strand*S(.10,.40,bell); c=mix(c,mix(ha,hb,S(.40,.60,p)),w*.90*(1.-soft));
+  float ol=line_(As,v+dir*go*.30)*S(.06,.25,p)*(1.-S(.48,.66,p)), ol2=line_(Bs,v-dir*come*.30)*S(.42,.58,p)*(1.-S(.70,.88,p)); float broken=S(.50,.72,vn(vec2(ac*5.+seed,dot(v,dir)*2.2))); c=mix(c,vec3(.94),max(ol,ol2)*.30*broken*(1.-soft)); gl_FragColor=vec4(c,1.); }`,
 T2: `void main(){ vec3 c=a_(v); float an=-.13; vec2 q=(v-.5)*vec2(asp,1.); q=mat2(cos(an),-sin(an),sin(an),cos(an))*q;
   for(int i=0;i<3;i++){ float fi=float(i); float sg=(i==1?-1.:1.)*(dir.x<0.?-1.:1.); float y0=.40-.40*fi; float y=q.y-y0; float x=(q.x*sg)/(asp*1.16)+.5; y+=.05*sin(x*3.1+fi*2.);
     float br=vn(vec2(y*46.+fi*31.,seed+x*1.3)), fine=vn(vec2(y*170.+fi*17.,seed+x*3.)); float hh=.275+.05*(vn(vec2(x*5.,fi+seed))-.5)+.03*(vn(vec2(x*40.,fi*7.))-.5); if(abs(y)>hh) continue;
@@ -62,8 +62,8 @@ T4: `float jag(float y){ return .5+.13*(lj(y*3.3,seed)-.5)+.050*(lj(y*13.,seed+2
     c*=shade; if(hit) c=paper; c=mix(c,b_(v),S(.97,1.,p)); gl_FragColor=vec4(c,1.); }`,
 T5: `void main(){ vec2 q=v-foc; float an=atan(q.y,q.x*asp)/6.28318+.5, r=length(q*vec2(asp,1.)); float za=1./(1.+6.*pow(p/.6,3.)), o=1.-S(.40,1.,p), zb=1.-.42*o*o*o; float j=h1(gl_FragCoord.xy);
   float L=.55*S(.05,.5,p)*(1.-S(.55,.95,p)); vec3 ca=vec3(0),cb=vec3(0); for(int i=0;i<16;i++){ float k=1.-L*(float(i)+j)/16.; ca+=a_(foc+q*za*k); cb+=b_(foc+q*zb*k); }
-  float w=ring(an,170.,seed)*.55+ring(an,47.,seed+3.)*.45; float m=S(w*.36+.30,w*.36+.36,p+.10*(r-.5)*(1.-p)); vec3 c=mix(ca,cb,m)/16.;
-  float amt=S(.08,.45,p)*(1.-S(.60,.95,p)); float tw=floor(p*8.); float l1=ring(an,210.,seed+tw),l2=ring(an,120.,seed+20.+tw); float inn=mix(.75,.10,amt); float reach=S(inn,inn+.30,r+.25*l2); c=mix(c,vec3(.015),S(.58,.64,l1)*reach*amt); c=mix(c,vec3(.90),S(.86,.90,l2)*reach*amt); gl_FragColor=vec4(c,1.); }`,
+  float w=ring(an,170.,seed)*.55+ring(an,47.,seed+3.)*.45; float m=S(w*.36+.30,w*.36+.36,p+.10*(r-.5)*(1.-p)); vec3 c=mix(ca,cb,m)/16.; c*=1.-.6*soft*S(.05,.35,p)*(1.-S(.55,.95,p));
+  float amt=S(.08,.45,p)*(1.-S(.60,.95,p))*(1.-.8*soft); float tw=floor(p*8.)*(1.-soft); float l1=ring(an,210.,seed+tw),l2=ring(an,120.,seed+20.+tw); float inn=mix(.75,.10,amt); float reach=S(inn,inn+.30,r+.25*l2); c=mix(c,vec3(.015),S(.58,.64,l1)*reach*amt*(1.-.4*soft)); c=mix(c,vec3(mix(.90,.40,soft)),S(.86,.90,l2)*reach*amt); gl_FragColor=vec4(c,1.); }`,
 SMALL: `void main(){ float s=0.; for(int y=-4;y<=4;y++)for(int x=-4;x<=4;x++){ vec2 o=vec2(float(x),float(y)); float w=1.; s+=lum(texture2D(A,mir(v+o*vec2(1./560.,1./315.))).rgb)*w; } gl_FragColor=vec4(s/81.); }`,
 BLUR: `void main(){ float s=0.,q=0.; for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++){ vec2 o=vec2(float(x),float(y)); float w=exp(-dot(o,o)/3.6); s+=texture2D(A,mir(v+o/vec2(192.,108.))).r*w; q+=w; } gl_FragColor=vec4(s/q); }`,
 PLAIN: `void main(){ gl_FragColor=vec4((p<.5?texture2D(A,v):texture2D(B,v)).rgb,1.); }`,
@@ -72,15 +72,15 @@ CALM: `void main(){ float n=fbm(v*vec2(asp,1.)*2.4+seed); float t=p*1.5-.25; gl_
 
 export function makeTransitions(renderer) {
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene(), mats = {};
-  const u = { A: { value: null }, B: { value: null }, p: { value: 0 }, seed: { value: 1 }, asp: { value: 16 / 9 }, dir: { value: new THREE.Vector2(1, 0) }, foc: { value: new THREE.Vector2(.5, .5) }, cloth: { value: new THREE.Vector3(1, 1, 1) }, As: { value: null }, Bs: { value: null } };
+  const u = { A: { value: null }, B: { value: null }, p: { value: 0 }, seed: { value: 1 }, asp: { value: 16 / 9 }, dir: { value: new THREE.Vector2(1, 0) }, foc: { value: new THREE.Vector2(.5, .5) }, cloth: { value: new THREE.Vector3(1, 1, 1) }, soft: { value: 0 }, As: { value: null }, Bs: { value: null } };
   const small = () => new THREE.WebGLRenderTarget(192, 108, { type: THREE.HalfFloatType, depthBuffer: false }), tmp = small(), As = small(), Bs = small();
   const pass = (id, src, to) => { u.A.value = src; quad.material = mat(id); renderer.setRenderTarget(to); renderer.render(scene, cam); };
   const mat = id => mats[id] ||= new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: u, vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: HEAD + BODY[id] });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat('T1')); quad.frustumCulled = false; scene.add(quad);
   return {
     texture(src) { const t = src.tagName === 'VIDEO' ? new THREE.VideoTexture(src) : new THREE.Texture(src); t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; },
-    draw(id, a, b, p, { dir = [1, 0], focus = [.5, .5], seed = 1, calm = false, aspect = 16 / 9, target = null, cloth = [1, 1, 1] } = {}) {
-      u.A.value = a; u.B.value = b; u.p.value = Math.min(1, Math.max(0, p)); u.seed.value = seed; u.asp.value = aspect; u.dir.value.set(...dir); u.foc.value.set(...focus); u.cloth.value.set(...cloth);
+    draw(id, a, b, p, { dir = [1, 0], focus = [.5, .5], seed = 1, calm = false, aspect = 16 / 9, target = null, cloth = [1, 1, 1], soft = 0 } = {}) {
+      u.A.value = a; u.B.value = b; u.p.value = Math.min(1, Math.max(0, p)); u.seed.value = seed; u.asp.value = aspect; u.dir.value.set(...dir); u.foc.value.set(...focus); u.cloth.value.set(...cloth); u.soft.value = soft;
       if (id === 'T1' && !calm && p > 0 && p < 1) { pass('SMALL', a, tmp); pass('BLUR', tmp.texture, As); pass('SMALL', b, tmp); pass('BLUR', tmp.texture, Bs); u.A.value = a; u.As.value = As.texture; u.Bs.value = Bs.texture; }
       quad.material = mat(p <= 0 || p >= 1 ? 'PLAIN' : calm ? 'CALM' : id); renderer.setRenderTarget(target); renderer.render(scene, cam); renderer.setRenderTarget(null);
     },
