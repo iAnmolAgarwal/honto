@@ -45,6 +45,8 @@ canvas.living { position: absolute; inset: 0; width: 100%; height: 100%; display
   [data-world] :is([data-scene='lie-believed'], [data-scene='truth-doubted']) .front > .words > .word.big:not(.ink) { text-shadow: none; font-size: calc(6.6cqw * var(--fit)); margin-bottom: -.4cqw }
   [data-world] :is([data-scene='lie-believed'], [data-scene='truth-doubted']) .front > .words > .word.big:not(.ink) span { background: var(--ink); padding: .1em .3em }
 }
+/* Alone, the line below LIED gets some air. With films it hangs elsewhere. */
+@media (min-aspect-ratio: 1/1) { [data-world] .alone[data-scene='lie-believed'] .word:not(.big) { margin-top: 1cqw } }
 /* Held upright, the words have the dark ground below the picture to themselves. */
 @media (max-aspect-ratio: 1/1) { [data-world] .front::before { display: none } }
 

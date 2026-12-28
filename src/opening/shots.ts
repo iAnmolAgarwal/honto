@@ -94,7 +94,7 @@ function platform(q: number): Frame {
 }
 
 /** One tower, from far away to right above its roof: the same flight for LEFT and RIGHT, mirrored. */
-const tower = (side: -1 | 1) => (q: number): Frame => {
+export const tower = (side: -1 | 1) => (q: number): Frame => {
   const near = outExpo(seg(q, 0, 1.4)), late = clamp((q + 0.2) / 2)
   return {
     picture: 'platform', veil: VEILED,
@@ -125,7 +125,7 @@ const PAINTED = 33 / 24
 /** The paper starts to tear here. White that is torn away in full light would flash. */
 const GOES_DARK = AT.paperTears - 0.1 - AT.title
 /** Its face sinks into the dark, and the title is painted over it. */
-const name = (q: number): Frame => ({ picture: 'giant', view: inside(0.62, 0.4, 1.16 + 0.03 * Math.max(0, q)), fade: 0.3, title: q, light: lerp(1, 0.32, smooth(seg(q, GOES_DARK - 0.55, GOES_DARK))) })
+const name = (q: number, moving: boolean): Frame => ({ picture: 'giant', view: inside(0.62, 0.4, 1.16 + 0.03 * Math.max(0, q)), fade: 0.3, title: q, light: moving ? lerp(1, 0.32, smooth(seg(q, GOES_DARK - 0.55, GOES_DARK))) : 1 })
 /** The face-off, exactly as it stands in every round. */
 const arena = (q: number): Frame => ({ picture: 'platform', view: { ...WHOLE, zoom: 1 + 0.05 * (1 - outExpo(seg(q, -0.2, 0.9))) } })
 
