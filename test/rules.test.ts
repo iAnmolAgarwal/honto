@@ -92,6 +92,22 @@ describe('the picked person', () => {
     })
   }
 
+  it('leaves somebody alone whose phone is put away, and picks them first when they look again', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const booth = new Booth(names(11), seed)
+      booth.tap('p0', { kind: 'hidden' })
+      booth.start('p1')
+      for (let round = 1; round <= 9; round++) {
+        booth.untilFaceoff()
+        expect(booth.screen).not.toMatchObject({ speaker: { badge: booth.phone('p0').you } })
+        booth.finishRound('left')
+        if (round === 9) booth.tap('p0', { kind: 'here' })
+        booth.press()
+      }
+      expect(booth.untilSecret().id).toBe('p0')
+    }
+  })
+
   it('can come back within 8 seconds and carry on with the same secret', () => {
     const booth = new Booth(crowd)
     booth.start('p0')
