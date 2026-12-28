@@ -22,3 +22,10 @@ The opening was the only slow part (up to 28 ms for one picture on the founder's
 
 Checks (each about a minute, `lockf -k ../lab/.heavy env PROFILE=-shots node ../lab/pages/<name>`): `hiccup.mjs` and `hiccup-leap.mjs` (late pictures), `blank.mjs` (empty canvas), `gpu-cost.mjs` (chip time for each scene), `slow-screen.mjs tv` and `weak`. `opening-same.mjs` compares `src/opening` with a copy in `src/opening_before`, picture by picture.
 
+After Neon's review (9 PM), also keep these:
+- `film.js` loads in small steps with `await breath()` between them. It happens again while the end of a game is on the screen, and one long step there makes the winner's picture hang. Something heavy that you add needs its own `breath()`.
+- Drawings reach the graphics chip as `createImageBitmap`, unpacked in the background. An ordinary `Image` is unpacked on the way there, and everything stands still for up to 100 ms.
+- `arena.js` and `finale.js` have `redraw()` instead of `preserveDrawingBuffer`.
+- In `arena.js` and `spirit.js` the parts that only move have two triangles. The bending ones keep their fine grid: a coarser one shifts the ink lines.
+- Compare with `alive-same.mjs` (copy `src/alive` to `src/alive_before` first) and `hiccup-end.mjs` (the ways into the end scenes).
+
