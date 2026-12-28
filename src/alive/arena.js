@@ -132,7 +132,10 @@ export function create(canvas,options){
        float ink=smoothstep(0.,.006,k+hair), dry=smoothstep(.20,.215,k+hair*2.6);
        gl_FragColor=mix(vec4(next,smoothstep(0.,.30,k)),vec4(mix(vec3(.02),next,dry),ink),inkCut);}`}))
    endings={full:map('ready'),late:map('ready-late')};final.material.uniforms.art.value=endings.full
-   quality(0);for(const each of Object.values(endings))renderer.initTexture(each);renderer.compile(scene,camera);draw(0)
+   quality(0);for(const each of Object.values(endings))renderer.initTexture(each);renderer.compile(scene,camera)
+   // Everything is drawn once while nobody sees it: the first time takes 50 ms, and that would be the first new round.
+   for(const mesh of layers)mesh.visible=true
+   renderer.render(scene,camera);draw(0)
  }
  function performanceAt(t){
    const s=(t-since)*rate, hunt=mood==='searching',wait=mood==='faceoff',rule=mood==='rule',reset=mood==='newRound',pause=mood==='paused'

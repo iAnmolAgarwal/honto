@@ -170,7 +170,7 @@ export function create(canvas,options){
    stars()
    for(const [x,y,w,h,...data] of fingers)digits.push(layer(open,2,x,y,w,h,data[4],data.slice(0,4)))
    next=layer(runner,4,-610,-320,1640,923)
-   quality();renderer.compile(scene,camera);draw(0)
+   quality();renderer.compile(scene,camera);renderer.render(scene,camera);draw(0) // once with everything visible, so that nothing has to be sent to the graphics chip later
  }
  function draw(t){
    if(dead||still)return

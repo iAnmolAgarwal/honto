@@ -381,6 +381,9 @@ export function create(canvas,options) {
     }))
     runner.frustumCulled=false;scene.add(runner)
     chips=fragments(u);scene.add(chips);quality()
+    // One picture that nobody sees: the first one takes the graphics chip longest.
+    const nothing=new T.DataTexture(new Uint8Array(4),1,1);nothing.needsUpdate=true
+    u.art.value=nothing;renderer.render(scene,camera);u.art.value=null;nothing.dispose()
   }
   const ready=Promise.resolve().then(()=>{if(!dead)setup()}).catch(error)
   function draw(s){
@@ -419,10 +422,14 @@ export function create(canvas,options) {
     if(dead||failed||active?.file===file)return ready
     if(loading?.file===file)return loading.done
     if(queued?.file===file)return queued.done
+    queued?.art?.dispose()
     const job=queued={file,image:new Image()}
     job.image.src=options.url(file+'.webp')
     job.done=Promise.all([ready,job.image.decode()]).then(()=>{
       if(dead||failed)return
+      const art=job.art=new T.Texture(job.image)
+      art.flipY=false;art.generateMipmaps=false;art.minFilter=T.LinearFilter;art.needsUpdate=true
+      renderer.initTexture(art);job.image=null
       job.decoded=true
       if(loading===job)show(requested,job)
     }).catch(e=>{if(loading===job||queued===job)error(e)})
@@ -431,10 +438,7 @@ export function create(canvas,options) {
   function show(name,job){
     if(dead||failed)return
     if(job!==active){
-      const art=new T.Texture(job.image)
-      job.image=null
-      art.flipY=false;art.generateMipmaps=false;art.minFilter=T.LinearFilter;art.needsUpdate=true
-      u.art.value?.dispose();u.art.value=art
+      u.art.value?.dispose();u.art.value=job.art
       active=job;loading=null
     }
     active.name=name
@@ -478,7 +482,7 @@ export function create(canvas,options) {
   function dispose(){
     dead=true;stop();canvas.removeEventListener('webglcontextlost',fallback)
     u.matte.value?.dispose();u.matte.value=null
-    u.art.value?.dispose();u.art.value=active=loading=queued=null
+    u.art.value?.dispose();queued?.art?.dispose();u.art.value=active=loading=queued=null
     chips?.geometry.dispose();chips?.material.dispose()
     runner?.geometry.dispose();runner?.material.dispose()
     mesh?.geometry.dispose();mesh?.material.dispose();renderer?.dispose()
