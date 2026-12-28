@@ -1,0 +1,91 @@
+/**
+ * The living scenes of black ink: the giant on the first screen, the arena and the spirit, each drawn by one of Astra's modules (lab/title3d, lab/arena3d).
+ * A module has one canvas. It moves from scene to scene and lies over the still drawing, so the giant goes on breathing where the words change.
+ * The still drawing is what people see who asked for less motion, or whose browser can't draw it or draws it too slowly.
+ */
+import { calm } from '../shared/calm'
+import { el } from '../shared/dom'
+import { picturesOf } from '../shared/pictures'
+
+/** The modules use the game's own drawings, and a few pictures more: what lies behind the parts that move. */
+const DRAWINGS: ReadonlySet<string> = new Set(picturesOf('ink').map((name) => `${name}.webp`))
+export const urlOf = (file: string): string => `/${DRAWINGS.has(file) ? 'pictures' : 'alive'}/${file}`
+
+export interface Living {
+  readonly ready: Promise<void>
+  start(): void
+  stop(): void
+}
+export interface LivingOptions {
+  /** Where a picture of the module is. */
+  readonly url: (file: string) => string
+  /** Called when the still has to take over for good. */
+  readonly fallback: () => void
+}
+
+export class Alive<Module extends Living> {
+  private readonly open: (canvas: HTMLCanvasElement, options: LivingOptions) => Promise<Module>
+  private readonly canvas = el('canvas', 'alive')
+  private loading: Promise<void> | null = null
+  private module: Module | null = null
+  private broken = false
+  private host: HTMLElement | null = null
+  private act: (module: Module, cut: boolean) => void = () => {}
+  /** It was on the screen until now, and nobody has taken over yet. */
+  private leaving = false
+
+  constructor(open: (canvas: HTMLCanvasElement, options: LivingOptions) => Promise<Module>) { this.open = open }
+
+  /** Whether it can be seen right now, or could until a moment ago. */
+  get live(): boolean { return this.module !== null && (this.host !== null || this.leaving) }
+
+  /** Gets it ready before it is needed, so that nobody sees the still drawing first. Settles when it is, or never will be. */
+  prepare(): Promise<void> {
+    if (calm()) return Promise.resolve()
+    return this.loading ??= this.load().catch((error: unknown) => { console.error(error); this.giveUp() })
+  }
+
+  /** Lies over the drawing in `host` from now on. `act` tells it what to do, and hears whether something else was on the screen before. */
+  play(host: HTMLElement, act: (module: Module, cut: boolean) => void = () => {}): void {
+    const cut = this.host === null && !this.leaving
+    this.host = host
+    this.act = act
+    void this.prepare()
+    this.wake(cut)
+  }
+
+  /** The old scene leaves before the new one plays. Only if the new one doesn't want this too does it stop. */
+  leave(host: HTMLElement): void {
+    if (this.host !== host) return
+    this.host = null
+    this.leaving = true
+    queueMicrotask(() => {
+      this.leaving = false
+      if (this.host) return
+      this.module?.stop()
+      this.canvas.remove()
+    })
+  }
+
+  private async load(): Promise<void> {
+    const module = await this.open(this.canvas, { url: urlOf, fallback: () => this.giveUp() })
+    await module.ready
+    if (this.broken) return
+    this.module = module
+    this.wake(true)
+  }
+
+  private wake(cut: boolean): void {
+    if (!this.module || !this.host) return
+    this.act(this.module, cut)
+    if (this.canvas.parentElement !== this.host) this.host.append(this.canvas)
+    this.module.start()
+  }
+
+  private giveUp(): void {
+    this.broken = true
+    this.module?.stop()
+    this.module = null
+    this.canvas.remove()
+  }
+}

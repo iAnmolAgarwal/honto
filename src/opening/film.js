@@ -1,5 +1,5 @@
 // The opening film, drawn live. The picture depends only on the time: renderAt(4.2) is always the same frame.
-import { THREE, W, H, ASP, clamp, lerp, seg, smooth, outExpo, outCubic, inCubic, outBack, on, hash, rng, ray, floorDepth, load, card, resetCard, stones, strokes, makePost, inkSky, makeTitle, birds, roofFloor } from './engine.js';
+import { THREE, ASP, clamp, lerp, seg, smooth, outExpo, outCubic, inCubic, outBack, on, hash, rng, ray, floorDepth, load, card, resetCard, stones, strokes, makePost, inkSky, makeTitle, birds, roofFloor } from './engine.js';
 import { makeTransitions, seconds } from './transitions.js';
 import { OPENING } from './cues.ts';
 
@@ -82,7 +82,6 @@ function hood(q) { // black, then a shadow slides off a face; the eye snaps open
   look(V(lerp(-3.1, -.6, smooth(seg(q, 0, 1.6))) + .9 * snap, lerp(-2.6, -1.0, smooth(seg(q, 0, 1.6))) + .5 * snap, 3.2 - creep - 4.6 * snap), V(lerp(-1.6, -1.1, snap), lerp(.1, .15, snap) - 9 * down, -10), 40, lerp(.09, -.07, snap)); shake(q, .03 * Math.exp(-Math.max(0, q - 1.62) * 7) * eb);
   wind1.u.uT.value = q * .5; wind1.u.uBase.value.set(0, 0, -5); wind1.u.uOp.value = .75 * seg(q, .3, 1.0); post.u.uVig.value = .7;
 }
-const HANDP = V(.96, -2.62, -9.6);
 function platform(q) { // tight on the hand and the breaking stone, then up and back: a fighter on a tiny island in the air
   sky.u.uExp.value = .9; sky.u.uBack.value.set(.12, .10, -1, .6); runner(q, 1.2); mist(q, .8); const up = outExpo(seg(q, .95, 1.75)), k = seg(q, 0, 2.4);
   shadow(lerp(-34, 30, seg(q, .55, 2.5)), -4, 24, .85, 'plat', 'crouch');
@@ -93,7 +92,7 @@ function platform(q) { // tight on the hand and the breaking stone, then up and 
   show('wind1'); wind1.u.uT.value = q * .5; wind1.u.uBase.value.set(0, 1, -17); wind1.u.uOp.value = .7; post.u.uBot.value = .25; post.u.uVig.value = .55;
 }
 function tower(q, side) { // tiny and far, then we fly at it and stop low over a huge floor: the same flight, mirrored, for LEFT and RIGHT
-  const n = side < 0 ? 'towerL' : 'towerR', fl = side < 0 ? 'floorL' : 'floorR', m = C[n]; show(n, fl, 'flock', 'rush', 'ribbon', 'smA', 'smB'); sky.u.uExp.value = 1.05; sky.u.uBack.value.set(side * .42, .16, -1, .9);
+  const n = side < 0 ? 'towerL' : 'towerR', fl = side < 0 ? 'floorL' : 'floorR'; show(n, fl, 'flock', 'rush', 'ribbon', 'smA', 'smB'); sky.u.uExp.value = 1.05; sky.u.uBack.value.set(side * .42, .16, -1, .9);
   C.smA.position.set(side * 26 + q * .3, -7, -58); C.smB.position.set(side * 6 - q * .3, -7.5, -50); far(n, 'smA', 'smB');
   const e = outExpo(seg(q, .16, 1.16)), k = clamp((q + .2) / 2), p = V(side * lerp(3.5, 9.1 + .3 * k, e), lerp(-.4, -3.12 + .08 * k, e) + .5 * Math.sin(e * Math.PI), lerp(-3, -22.35 - .9 * k, e)), l = V(side * lerp(10.6, 11.6, e), lerp(-4.2, -3.62, e), -30);
   look(p.multiplyScalar(FAR), l.multiplyScalar(FAR), lerp(44, 66, e), side * lerp(.34, -.07 - .03 * k, e)); shake(q, .035 * Math.exp(-Math.max(0, q) * 5)); if (!CALM) cam.rotateY(side < 0 ? -.75 * inCubic(seg(q, 1.52, 1.99)) : .75 * Math.pow(1 - seg(q, -.19, .24), 3)); // the head turns from one tower to the other

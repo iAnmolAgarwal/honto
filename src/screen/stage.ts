@@ -1,8 +1,9 @@
 /** Draws one beat at a time: the scene at the back, the words and the score in front. The big screen and the solo page both use it. */
-import { ROUNDS, type Badge, type ScreenView, type Side } from '../game/contract'
+import { ROUNDS, type ScreenView, type Side } from '../game/contract'
 import type { Pace } from '../game/state'
 import { Bubble, type Point } from '../shared/bubble'
 import { calm } from '../shared/calm'
+import { prepareAll } from '../alive/modules'
 import { el, twoLines } from '../shared/dom'
 import { picture } from '../shared/pictures'
 import { qrCode } from '../shared/qr'
@@ -32,6 +33,7 @@ export class Stage {
   private readonly scenes = new Map<SceneName, Scene>()
   private readonly options: StageOptions
   private readonly story: Story
+  private readonly alive: Promise<void>
   private beat: Beat | null = null
   private bubble: Bubble | null = null
   private aimed = ''
@@ -42,6 +44,7 @@ export class Stage {
     this.story = new Story({ alone: options.alone, pace: options.pace, language: language(), calm, films: () => this.scenes.get('leap')?.films?.() === true, filmed: WORLDS[WORLD].films !== null, draw: (beat, now) => this.draw(beat, now) })
     // Every scene is made now, so every picture is fetched now. Nothing that loads later can give an answer away.
     for (const name of Object.keys(SCENES) as SceneName[]) this.scenes.set(name, SCENES[name]())
+    this.alive = WORLD === 'ink' ? prepareAll() : Promise.resolve()
     this.element.append(this.views, this.controls)
     this.element.classList.toggle('alone', options.alone)
     new ResizeObserver(() => this.fit()).observe(this.element)
@@ -52,7 +55,7 @@ export class Stage {
   show(view: ScreenView, elapsed = 0): void { this.story.show(view, elapsed) }
 
   /** Settles when every scene has what it needs, or never will. */
-  async ready(): Promise<void> { await Promise.all([...this.scenes.values()].map((scene) => scene.ready)) }
+  async ready(): Promise<void> { await Promise.all([...[...this.scenes.values()].map((scene) => scene.ready), this.alive]) }
 
   /** Call it while the player's first tap is being handled. */
   touch(): void { for (const scene of this.scenes.values()) scene.touch?.() }
@@ -83,7 +86,7 @@ export class Stage {
       this.front = el('div', 'front', ...this.parts(beat, before))
       this.changes.show(el('div', 'view', this.back, this.front), beat.scene, () => old?.stop(beat.scene === 'paused'))
     }
-    scene.play({ flip: beat.flip, colour: beat.colour, leap: beat.leap, at, filmAt, endingAt, fromLeap: before?.leap?.still === true && !before.leap.film && beat.leap === null, failed: () => this.story.withoutFilms() })
+    scene.play({ flip: beat.flip, colour: beat.colour, leap: beat.leap, alone: this.options.alone, at, filmAt, endingAt, fromLeap: before?.leap?.still === true && !before.leap.film && beat.leap === null, failed: () => this.story.withoutFilms() })
     this.element.dataset['scene'] = beat.scene
     if (before?.moment !== beat.moment) sound(beat.moment, { alone: this.options.alone, round: beat.round, telling }, heardFor)
     if (beat.moment === 'lobby' && before?.moment === 'lobby' && beat.people.length > before.people.length) extraSound('someone-joined')

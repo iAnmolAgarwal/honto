@@ -1,6 +1,6 @@
 /** Turns what the server says into what the big screen shows: one scene, a few words, the score. No drawing happens here. */
 import { ROUNDS, type Badge, type DayEntry, type Mark, type Outcome, type Run, type ScreenView, type Side, type Speaker, type Standing } from '../game/contract'
-import { ordinal, plural, twoLines } from '../shared/dom'
+import { plural, twoLines } from '../shared/dom'
 import type { Moment } from '../shared/plans'
 import type { Part } from '../shared/reveal'
 import type { Ending } from './films'
@@ -85,7 +85,6 @@ const headline = (title: string, text?: string, colour?: string): readonly Word[
   ...(text ? [small(text, { side: 'middle', in: 0, top: 16, size: 3.4, width: 88 })] : []),
 ]
 
-const count = (marks: readonly Mark[], mark: Mark): number => marks.filter((each) => each === mark).length
 const strip = (run: Run, marks = run.marks): Strip => ({ name: run.runner.name, marks })
 
 const EMPTY = { round: 0, flip: false, colour: null, leap: null, words: [], speech: null, towers: false, eyes: null, qr: null, people: [], crowd: null, table: null, strip: null } as const

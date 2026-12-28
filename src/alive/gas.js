@@ -1,7 +1,8 @@
 import * as T from 'three'
 
 // Domain in drawing pixels: (1360,190) bottom left. Velocity in drawing px/s.
-export function furnace(renderer,width,previous) {
+/** `lean`: 1 bends the flame to the side, as on the first screen. 0 lets it rise straight. */
+export function furnace(renderer,width,previous,lean=1) {
   const height=width*2/3, targets=[]
   function buffer(){
     const b=new T.WebGLRenderTarget(width,height,{type:T.HalfFloatType,depthBuffer:false})
@@ -52,10 +53,10 @@ export function furnace(renderer,width,previous) {
     float feed=fire*max(.08,jets)+split*(.34+.22*sin(r.x*.23-t*3.));
     vec2 g=vec2(abs(curl(v+X))-abs(curl(v-X)),abs(curl(v+Y))-abs(curl(v-Y)));
     vec2 swirl=vec2(g.y,-g.x)/max(.01,length(g))*curl(v);
-    float wind=72.+26.*sin(t*1.69)+25.*sin(t*3.31+v.y*9.);
+    float wind=${(72*lean).toFixed(1)}+26.*sin(t*1.69)+25.*sin(t*3.31+v.y*9.);
     vec2 force=vec2((wind-s.x)*2.,337.*s.a-34.*s.b+49.-s.y*.56);
     force+=vec2(414.*sin(40.*v.y-t*5.),545.*sin(69.*v.x-t*4.7))*s.b;
-    s.xy=clamp(s.xy*.976+(force+9.*swirl)/30.+feed*vec2(8.,28.+10.*sin(t*7.+r.x*.24)),vec2(-80.),vec2(205.));
+    s.xy=clamp(s.xy*.976+(force+9.*swirl)/30.+feed*vec2(${(8*lean).toFixed(1)},28.+10.*sin(t*7.+r.x*.24)),vec2(-80.),vec2(205.));
     s.ba=min(vec2(1.),s.ba*vec2(.96,.944)+feed*vec2(.42,.74));
     vec2 edge=min(v,1.-v);
     s.ba*=smoothstep(0.,.05,min(edge.x,edge.y));

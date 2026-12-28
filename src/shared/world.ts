@@ -4,7 +4,6 @@
  * This file has everything that differs, except the colours, which are in worlds.css.
  */
 import type { Films } from '../screen/films'
-import type { Point } from './bubble'
 
 export type WorldName = 'ink' | 'lantern' | 'storm'
 
@@ -33,8 +32,6 @@ export interface World {
   readonly opening: 'film' | 'shots'
   /** The moving layer over a still picture, or null. */
   readonly living: Living | null
-  /** Where the giant's mouth is on the platform. */
-  readonly giantMouth: Point
 }
 
 export const WORLDS: Readonly<Record<WorldName, World>> = {
@@ -48,14 +45,14 @@ export const WORLDS: Readonly<Record<WorldName, World>> = {
       'lie-believed': '/films/fall-lie.mp4',
       'truth-doubted': '/films/fall-truth.mp4',
     },
-    opening: 'film', living: null, giantMouth: { x: 0.5, y: 0.285 },
+    opening: 'film', living: null,
   },
   lantern: {
-    pictures: '/pictures/lantern', films: null, opening: 'shots', giantMouth: { x: 0.5, y: 0.27 },
+    pictures: '/pictures/lantern', films: null, opening: 'shots',
     living: { kind: 'lantern', texture: 0.05, sway: 0.007, wind: 0.0025, shimmer: 0.3, amount: 36, speck: ['#ffb347', '#ff7a3c'], fell: ['#ffe0a0', '#2a0610'] },
   },
   storm: {
-    pictures: '/pictures/storm', films: null, opening: 'shots', giantMouth: { x: 0.5, y: 0.27 },
+    pictures: '/pictures/storm', films: null, opening: 'shots',
     living: { kind: 'storm', texture: 0.035, sway: 0.006, wind: 0.0025, shimmer: 0.38, amount: 24, speck: ['#bfefff', '#ffe21a'], fell: ['#ffd9d9', '#19060a'], lightning: { every: 9, rise: 0.7, fall: 1.8, strength: 0.3 } },
   },
 }

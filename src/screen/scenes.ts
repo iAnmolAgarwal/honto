@@ -8,7 +8,8 @@ import { calm } from '../shared/calm'
 import { el } from '../shared/dom'
 import { LAST_PICTURES, picture, type Picture } from '../shared/pictures'
 import { WORLD, WORLDS } from '../shared/world'
-import { livingTitle } from '../alive/scene'
+import type { Alive, Living } from '../alive/alive'
+import { arena, spirit, title, type Eyes, type Mood } from '../alive/modules'
 import { BONES } from '../living/bones'
 import { LivingLayer } from '../living/layer'
 import { opening } from '../opening/scene'
@@ -29,6 +30,8 @@ export interface Cue {
   readonly filmAt: number
   /** Where in this view the film of the giant's true face begins. */
   readonly endingAt: number
+  /** One player at home, who doesn't wait for a crowd. */
+  readonly alone: boolean
   /** The leap has just ended here, so the picture starts where the leap left the eye and draws back. */
   readonly fromLeap: boolean
   /** To be called when a film won't play, so the drawings take over. */
@@ -55,35 +58,35 @@ export type SceneName =
   | 'waiting' | 'lobby' | 'opening' | 'rule' | 'searching' | 'picking' | 'secret' | 'faceoff' | 'spirit-looks-away' | 'spirit-looks-along' | 'leap' | Ending
   | 'new-round' | 'comeback' | 'came-back' | 'win' | 'ended' | 'next-player' | 'paused'
 
-const { films: FILMS, living: LIVING, giantMouth: GIANT_MOUTH } = WORLDS[WORLD]
+const { films: FILMS, living: LIVING } = WORLDS[WORLD]
 /** Moves the drawings, in a world that has it. There is one, and it goes from scene to scene. */
 const layer = LIVING && new LivingLayer(LIVING)
 const SPIRIT_MOUTH: Point = { x: 0.529, y: 0.241 }
 
 export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
-  'waiting': WORLD === 'ink' ? livingTitle : still('giant', 'at-face'),
+  'waiting': over(title, 'giant', 'at-face'),
   'lobby': still('lobby'),
   'opening': opening,
-  'rule': still('platform', 'dim'),
-  'searching': still('platform', 'dim breathe'),
+  'rule': inArena('rule', 'platform', 'dim'),
+  'searching': inArena('searching', 'platform', 'dim breathe'),
   'picking': still('pick', 'glow'),
-  'secret': still('platform', 'dim breathe'),
-  'faceoff': still('platform', 'breathe', GIANT_MOUTH),
+  'secret': inArena('secret', 'platform', 'dim breathe'),
+  'faceoff': inArena('faceoff', 'platform', 'breathe'),
   /** The drawing points right. These two differ only in where the eyes look. */
-  'spirit-looks-away': still('alone', '', SPIRIT_MOUTH),
-  'spirit-looks-along': still('alone-same', '', SPIRIT_MOUTH),
+  'spirit-looks-away': inSpirit('away', 'alone'),
+  'spirit-looks-along': inSpirit('along', 'alone-same'),
   'leap': leap,
   'lie-caught': still('safe', 'from-roof fury'),
   'truth-believed': still('safe-truth', 'from-roof calm'),
   'lie-believed': still('fallen', 'from-drop'),
   'truth-doubted': still('fallen-truth', 'from-drop'),
-  'new-round': still('reset'),
+  'new-round': inArena('newRound', 'reset'),
   'comeback': still('comeback', 'breathe'),
   'came-back': still('comeback', 'breathe'),
   'win': still('win'),
   'ended': still('end', 'breathe'),
   'next-player': still('next', 'glow keep-eye'),
-  'paused': still('platform', 'dim'),
+  'paused': inArena('paused', 'platform', 'dim'),
 }
 
 function still(name: Picture, look = '', mouth?: Point): () => Scene {
@@ -104,6 +107,34 @@ function still(name: Picture, look = '', mouth?: Point): () => Scene {
     }
   }
 }
+
+/** In black ink one of the living scenes lies over the drawing. The other worlds have their own layer. */
+function over<Module extends Living>(who: Alive<Module>, name: Picture, look: string, act?: (module: Module, how: { cut: boolean; at: number; alone: boolean }) => void, mouth?: Point): () => Scene {
+  if (WORLD !== 'ink') return still(name, look, mouth)
+  return () => {
+    const element = el('div', `scene ${look}`, picture(name))
+    return {
+      element,
+      ...(mouth && { mouth }),
+      play({ flip, at, alone }) {
+        element.classList.toggle('flip', flip)
+        const began = performance.now() - at
+        who.play(element, (module, cut) => act?.(module, { cut, alone, at: (performance.now() - began) / 1000 }))
+      },
+      stop() { who.leave(element) },
+    }
+  }
+}
+/** Alone a new round is over in 0.9 seconds, and the towers have to be up by then. */
+const QUICK = 1.9
+function inArena(mood: Mood, name: Picture, look = ''): () => Scene {
+  return over(arena, name, look, (module, { cut, at, alone }) => module.set(mood, { cut, at, speed: alone && mood === 'newRound' ? QUICK : 1 }))
+}
+function inSpirit(eyes: Eyes, name: Picture): () => Scene {
+  return over(spirit, name, '', (module, { at }) => { module.look(eyes); module.appear(at) }, SPIRIT_MOUTH)
+}
+/** How long the arena takes to become the drawing in which the leap begins. A short wind-up has only a tenth of a second. */
+const SETTLE_MS = { full: 182, short: 90 } as const
 
 const REWIND_AFTER_MS = 300
 
@@ -177,6 +208,11 @@ function leap(): Scene {
         showing(less ? jump : joined ? 'ready-late' : 'ready')
         // Both films go there now. So nothing has to jump when one of them starts, and which one it will be can't be told.
         reel?.cue(joined ? WIND_UP.short.from : 0)
+        if (!less && joins && arena.live) {
+          const ms = SETTLE_MS[joined ? 'short' : 'full']
+          arena.play(element, (module) => module.settle({ late: joined, mirrored: flip, ms }))
+          setTimeout(() => arena.leave(element), ms + 20)
+        }
         // Browsers give a video slightly other light than a still, so the film's own picture takes over as soon as it can. Then nothing changes when it starts.
         if (!less && reel?.ready) {
           if (reel.films.safe.seeking) reel.films.safe.addEventListener('seeked', prime, { once: true })
@@ -199,6 +235,7 @@ function leap(): Scene {
       primed = false
       element.classList.remove('finding')
       reel?.stop()
+      arena.leave(element)
       layer?.leave(element)
       // The films jump back before the page has drawn the next scene, and a first picture would flash up in between. So they go back a little later.
       if (!paused) setTimeout(() => { if (!up) reel?.cue(0) }, REWIND_AFTER_MS)

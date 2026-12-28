@@ -281,7 +281,7 @@ export async function openShots(canvas: HTMLCanvasElement, gl: WebGL2RenderingCo
   /** The strokes of the title land one by one, as in the film, but the white of it stands still. */
   function letter(q: number, t: number, moving: boolean): void {
     const painted = on(q, 48) - 0.1
-    const { uT, uS, uK, uTime, uShake } = title.u
+    const { uT, uS, uK, uTime } = title.u
     uTime.value = moving ? on(t, 12) : 0
     uT.value = clamp(painted / PAINTED) * 1.05
     uS.value = seg(q, 0.18 + PAINTED, 0.52 + PAINTED)

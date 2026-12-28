@@ -13,6 +13,7 @@ const inFolder = (folder: string): readonly string[] => readdirSync(`public/${fo
 const filesOf = (world: WorldName): readonly string[] => [
   ...new Set(picturesOf(world).map((name) => pictureUrl(name, world))),
   ...(WORLDS[world].films ? inFolder('films') : []),
+  ...(world === 'ink' ? inFolder('alive') : []),
   ...(WORLDS[world].opening === 'film' ? inFolder('opening') : SHARED_BY_SHOTS),
   ...inFolder('sounds'), ...['reggae-one', 'encode-sans-condensed-600', 'encode-sans-condensed-800'].map((font) => `/fonts/${font}.woff2`),
 ]
