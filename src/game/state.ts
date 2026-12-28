@@ -20,7 +20,6 @@ export interface Person {
 export type Voice =
   | { readonly kind: 'person'; readonly id: PersonId; readonly badge: Badge }
   | { readonly kind: 'spirit'; readonly index: number; readonly eyes: Side }
-  | { readonly kind: 'giant'; readonly timedOut: PersonId | null }
 
 export interface Speech {
   readonly voice: Voice
@@ -57,7 +56,9 @@ export type Pick = { readonly kind: 'person'; readonly id: PersonId } | { readon
 export type StageBody =
   | { readonly kind: 'lobby'; readonly next: PersonId | null }
   | { readonly kind: 'opening' | 'rule'; readonly run: RunState }
-  | { readonly kind: 'comeback' | 'new-round' | 'searching'; readonly run: RunState; readonly until: number }
+  | { readonly kind: 'comeback' | 'new-round'; readonly run: RunState; readonly until: number }
+  /** With `spirit` a spirit is next, because the last person let their minute run out. */
+  | { readonly kind: 'searching'; readonly run: RunState; readonly until: number; readonly spirit: boolean }
   | { readonly kind: 'spinning'; readonly run: RunState; readonly pick: Pick; readonly spin: readonly string[]; readonly until: number }
   | { readonly kind: 'called'; readonly run: RunState; readonly who: PersonId; readonly spin: readonly string[]; readonly deadline: number }
   | { readonly kind: 'secret'; readonly run: RunState; readonly who: PersonId; readonly safe: Side; readonly deadline: number }

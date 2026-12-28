@@ -1,7 +1,7 @@
 import { BOOTH_PACE, type Person, type State } from '../game/state'
 
 /** Goes up when the saved shape changes. An older save is dropped instead of being misread. */
-const SHAPE = 1
+const SHAPE = 2
 
 /** Saves only what a change touched: one guess is one row, not the whole crowd. */
 export class Store {

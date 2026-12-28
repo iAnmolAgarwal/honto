@@ -34,7 +34,6 @@ export interface Run {
 /** Who is talking to the runner. Only a spirit has eyes that can give it away. */
 export type Speaker =
   | { readonly kind: 'person'; readonly badge: Badge }
-  | { readonly kind: 'giant' }
   | { readonly kind: 'spirit'; readonly badge: Badge; readonly eyes: Side }
 
 /** Public only from REVEAL onwards. */
@@ -101,7 +100,6 @@ export type PhoneView =
   | { readonly kind: 'picked'; readonly you: Badge; readonly deadline: number }
   | { readonly kind: 'secret'; readonly you: Badge; readonly safe: Side; readonly habit: Habit | null; readonly deadline: number }
   | { readonly kind: 'said'; readonly you: Badge; readonly says: Side }
-  | { readonly kind: 'time-up'; readonly you: Badge }
   | { readonly kind: 'replaced'; readonly you: Badge }
   | { readonly kind: 'guess'; readonly you: Badge; readonly speaker: Speaker; readonly says: Side; readonly yours: Guess | null }
   | { readonly kind: 'guesses-closed'; readonly you: Badge; readonly yours: Guess | null }

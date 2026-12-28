@@ -12,7 +12,7 @@ import {
 
 const SPIRIT_LIES = 0.5
 const SPIRIT_EYES_ON_SAFE = 0.6
-/** After this many people pass or drop out in one round the giant answers, so a shy crowd can't hold up the queue. */
+/** After this many people pass or drop out in one round the giant picks a spirit, so a shy crowd can't hold up the queue. */
 const MOST_REPLACED = 5
 const REPLACED_NOTICE_MS = 4000
 const GONE_AFTER_MS = 180_000
@@ -174,7 +174,7 @@ function phone(before: State, id: PersonId, tap: Tap<PhoneMessage>, now: number,
 const isFresh = (version: number, state: State, since: { readonly from: number; readonly at: number }, now: number): boolean =>
   version >= since.from && version <= state.version && now - since.at >= SETTLE_MS
 
-const voiceId = (voice: Voice): PersonId | null => (voice.kind === 'person' ? voice.id : voice.kind === 'giant' ? voice.timedOut : null)
+const voiceId = (voice: Voice): PersonId | null => (voice.kind === 'person' ? voice.id : null)
 
 export function mayGuess(state: State, id: PersonId): boolean {
   const { stage } = state
@@ -277,33 +277,38 @@ export function playAgain(state: State, id: PersonId, now: number, random: Rando
   return { ...start(enter(state, { kind: 'lobby', next: id }, now), now, random), version: state.version + 1 }
 }
 
+interface Seat { readonly pick: Pick; readonly name: string; readonly times: number }
+
 function pickSomeone(state: State, run: RunState, now: number, random: Random): State {
   const crowd = awakeIds(state).filter((id) => id !== run.runner)
-  const seats: { pick: Pick; name: string; times: number }[] = []
+  const seats: Seat[] = []
   for (const id of crowd) if (!(id in run.replaced)) seats.push({ pick: { kind: 'person', id }, name: state.people[id]!.badge.name, times: state.people[id]!.timesPicked })
-  for (let index = 0; index < spiritCount(crowd.length); index++) seats.push({ pick: { kind: 'spirit', index }, name: SPIRITS[index]!.name, times: run.spiritPicks[index] ?? 0 })
+  seats.push(...spiritSeats(run).slice(0, spiritCount(crowd.length)))
+  return seats.length === 0 || Object.keys(run.replaced).length >= MOST_REPLACED ? pickSpirit(state, run, now, random) : pickFrom(seats, state, run, now, random)
+}
 
+const spiritSeats = (run: RunState): readonly Seat[] => SPIRITS.slice(0, CROWD_SEATS).map(({ name }, index) => ({ pick: { kind: 'spirit', index }, name, times: run.spiritPicks[index] ?? 0 }))
+
+/** Nobody in the crowd will answer. Spirits always do, however many people are playing. */
+const pickSpirit = (state: State, run: RunState, now: number, random: Random): State => pickFrom(spiritSeats(run), state, run, now, random)
+
+/** The names spin, and stop on somebody who was picked least often. */
+function pickFrom(seats: readonly Seat[], state: State, run: RunState, now: number, random: Random): State {
   const fewest = Math.min(...seats.map((seat) => seat.times))
-  const chosen = anyOf(seats.filter((seat) => seat.times === fewest), random)
-  if (!chosen || Object.keys(run.replaced).length >= MOST_REPLACED) return giantAnswers(state, run, null, now, random)
-
-  const { pick } = chosen
-  const counted = pick.kind === 'person' ? update(state, pick.id, { timesPicked: chosen.times + 1 }) : state
-  const nextRun = pick.kind === 'spirit' ? { ...run, spiritPicks: run.spiritPicks.map((times, index) => (index === pick.index ? times + 1 : times)) } : run
+  const { pick, times } = anyOf(seats.filter((seat) => seat.times === fewest), random)!
+  const counted = pick.kind === 'person' ? update(state, pick.id, { timesPicked: times + 1 }) : state
+  const nextRun = pick.kind === 'spirit' ? { ...run, spiritPicks: run.spiritPicks.map((before, index) => (index === pick.index ? before + 1 : before)) } : run
   const spin = Array.from({ length: Math.min(12, seats.length) }, () => anyOf(seats, random)!.name)
   return enter(counted, { kind: 'spinning', run: nextRun, pick, spin, until: now + state.pace.spinning }, now)
 }
 
-/** Any secret they saw dies with the old stage. The next speaker gets a fresh toss. */
-function replace(state: State, run: RunState, id: PersonId, now: number): State {
+/** Any secret they saw dies with the old stage. The next speaker gets a fresh toss. After somebody's whole minute has gone, that is a `spirit`: nobody waits twice. */
+function replace(state: State, run: RunState, id: PersonId, now: number, spirit = false): State {
   const told = state.people[id]?.away ? null : now
-  return enter(state, { kind: 'searching', run: { ...run, replaced: { ...run.replaced, [id]: told } }, until: now + state.pace.searching }, now)
+  return enter(state, { kind: 'searching', run: { ...run, replaced: { ...run.replaced, [id]: told } }, until: now + state.pace.searching, spirit }, now)
 }
 
 const faceOff = (state: State, run: RunState, speech: Speech, now: number): State => enter(state, { kind: 'faceoff', run, speech, guesses: {}, choice: null }, now)
-
-const giantAnswers = (state: State, run: RunState, timedOut: PersonId | null, now: number, random: Random): State =>
-  faceOff(state, run, { voice: { kind: 'giant', timedOut }, says: toss(random), safe: toss(random) }, now)
 
 function spiritAnswers(state: State, run: RunState, index: number, now: number, random: Random): State {
   const safe = toss(random)
@@ -396,13 +401,13 @@ function timers(state: State): readonly Timer[] {
 
   switch (live.kind) {
     case 'comeback': list.push({ at: live.until, run: (s, now) => enter(s, { kind: 'new-round', run: live.run, until: now + s.pace.newRound }, now) }); break
-    case 'new-round':
-    case 'searching': list.push({ at: live.until, run: (s, now, random) => pickSomeone(s, live.run, now, random) }); break
+    case 'new-round': list.push({ at: live.until, run: (s, now, random) => pickSomeone(s, live.run, now, random) }); break
+    case 'searching': list.push({ at: live.until, run: (s, now, random) => (live.spirit ? pickSpirit : pickSomeone)(s, live.run, now, random) }); break
     case 'spinning': list.push({ at: live.until, run: (s, now) => spinStops(s, live, now) }); break
     case 'spirit': list.push({ at: live.until, run: (s, now, random) => spiritAnswers(s, live.run, live.index, now, random) }); break
     case 'called':
     case 'secret': {
-      list.push({ at: live.deadline, run: (s, now, random) => giantAnswers(s, live.run, live.who, now, random) })
+      list.push({ at: live.deadline, run: (s, now) => replace(s, live.run, live.who, now, true) })
       const since = missingSince(live.who)
       if (since !== null) list.push({ at: since + REPLACE_AFTER_MS, run: (s, now) => replace(s, live.run, live.who, now) })
       break

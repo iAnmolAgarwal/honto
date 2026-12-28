@@ -86,7 +86,7 @@ function draw(card: Card, same: boolean): void {
     bubble = new Bubble(card.speech.says)
     const name = el('div', 'card-name big', ...twoLines(card.speech.name).map((word) => el('span', '', word)))
     name.style.setProperty('--colour', card.speech.colour)
-    parts.push(el('div', 'speech', bubble.element, name))
+    parts.push(el('div', `speech ${card.speech.says}`, bubble.element, name))
   }
   if (card.hint) parts.push(el('p', 'hint', card.hint))
   if (card.title) parts.push(el('h1', 'big', card.title))
@@ -144,7 +144,7 @@ function fit(): void {
   for (let all = 1; page.scrollHeight > page.clientHeight + 1 && all > 0.45; all -= 0.03) style.setProperty('--all', String(all))
   const name = page.querySelector('.card-name')?.getBoundingClientRect()
   const beside = page.classList.contains('has-pair')
-  if (bubble && name) bubble.pointAt(beside ? { x: name.right, y: name.y + name.height / 2 } : { x: name.x + name.width / 2, y: name.y })
+  if (bubble && name) bubble.pointAt(beside ? { x: page.querySelector('.speech.left') ? name.x : name.right, y: name.y + name.height / 2 } : { x: name.x + name.width / 2, y: name.y })
 }
 
 new ResizeObserver(fit).observe(page)

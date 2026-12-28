@@ -96,7 +96,7 @@ export class Stage {
     if (beat.people.length > 0) parts.push(people(beat.people, before?.people.length ?? 0))
     const words = el('div', 'words', ...beat.words.map((word) => wordElement(word, beat.flip)))
     this.bubble = beat.speech && new Bubble(beat.speech.says)
-    if (beat.speech && this.bubble) parts.push(speech(this.bubble, beat.speech.card, beat.flip))
+    if (beat.speech && this.bubble) parts.push(speech(this.bubble, beat.speech))
     if (beat.words.length > 0) parts.push(words)
     if (beat.eyes) parts.push(eyes(beat))
     if (beat.crowd) {
@@ -162,7 +162,7 @@ export class Stage {
 
   private speakerAt(): Point | null {
     const card = this.front.querySelector('.card-name')?.getBoundingClientRect()
-    if (card) return { x: this.beat?.flip ? card.left : card.right, y: card.top + card.height / 2 }
+    if (card) return { x: this.beat?.speech?.says === 'right' ? card.left : card.right, y: card.top + card.height / 2 }
     const mouth = this.beat && this.scenes.get(this.beat.scene)?.mouth
     if (!mouth) return null
     // The picture covers its box, so part of it may hang over the sides.
@@ -194,14 +194,15 @@ function title(): HTMLElement {
   return el('h1', 'title', painted, el('span', 'big', 'Truth or lie?'))
 }
 
-function speech(bubble: Bubble, card: Badge | null, flip: boolean): HTMLElement {
+/** It hangs on the side that it names: LEFT on the left, RIGHT on the right. */
+function speech(bubble: Bubble, { says, card }: NonNullable<Beat['speech']>): HTMLElement {
   const name = card && el('div', 'card-name big', ...twoLines(card.name).map((line) => el('span', '', line)))
   if (card && name) {
     name.style.setProperty('--colour', card.colour)
     // A long name gets smaller letters, so the bubble keeps its place.
     name.style.setProperty('--letters', String(Math.max(...twoLines(card.name).map((line) => line.length))))
   }
-  return el('div', `speech ${flipped('left', flip)} ${card ? 'with-card' : ''}`, name, bubble.element)
+  return el('div', `speech ${says} ${card ? 'with-card' : ''}`, name, bubble.element)
 }
 
 /** The spirit's eyes again, close up, because they are small in the drawing and they are the only clue. */

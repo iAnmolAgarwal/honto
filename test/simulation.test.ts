@@ -65,7 +65,8 @@ function chaos(booth: Booth, games: number, mess: number, tally: Tally, afterGam
     tally.events++
     const before = booth.state.stage.kind
     booth.wait(random() * (chance(0.02) ? 70_000 : 2500))
-    if (booth.screen.kind === 'faceoff' && before === 'secret') { const { screen } = booth; if (screen.kind === 'faceoff' && screen.speaker.kind === 'giant') tally.timeouts++ }
+    // Nobody tapped anything while waiting, so a secret that is over ran out, or its person went away.
+    if (before === 'secret' && booth.state.stage.kind !== 'secret') tally.timeouts++
     check()
 
     for (const id of booth.ids) {

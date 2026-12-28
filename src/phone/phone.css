@@ -43,7 +43,8 @@ h1 { font-size: calc(19 * var(--u) * var(--title) * var(--all)); font-weight: 40
 .speech .card-name { font-size: calc(9 * var(--u) * var(--all) * var(--speech)); text-align: center }
 .own .speech .card-name { background: var(--ink); color: var(--colour) }
 /* With two big buttons below there is less height, so the name stands beside the bubble. */
-.has-pair .speech { flex-direction: row-reverse; gap: calc(9 * var(--u) * var(--all) * var(--speech)) }
+.has-pair .speech.right { flex-direction: row-reverse }
+.has-pair .speech { flex-direction: row; gap: calc(9 * var(--u) * var(--all) * var(--speech)) }
 .has-pair .speech .bubble { font-size: calc(13 * var(--u) * var(--all) * var(--speech)) }
 .has-pair .speech .card-name { font-size: calc(6 * var(--u) * var(--all) * var(--speech)) }
 

@@ -55,7 +55,7 @@ body { display: grid; place-items: center }
 .speech.right { right: 1.5cqw; flex-direction: row-reverse }
 .speech.with-card { font-size: 5.1cqw; justify-content: space-between }
 .speech .card-name { --letters: 6; font-size: min(2.3cqw, 15cqw / var(--letters)); white-space: nowrap }
-[data-scene^='spirit'] .speech { top: 3cqw; height: 13cqw; font-size: 8cqw }
+[data-scene^='spirit'] .speech { top: 2.4cqw; height: 11cqw; width: 28cqw; font-size: 6.6cqw }
 
 .towers { position: absolute; inset: 0 }
 .tower { position: absolute; bottom: 10.5%; width: 19cqw; padding: 1.1cqw 0; display: grid; place-items: center; font-size: 4.5cqw; line-height: 1; background: var(--paper); color: var(--ink) }
@@ -68,7 +68,7 @@ body { display: grid; place-items: center }
 .tower:disabled:not(.chosen) { opacity: 1; filter: none; background: #77726b; color: #2b2926 }
 .tower.chosen:disabled { opacity: 1; filter: none }
 
-.eyes { position: absolute; top: 23.4cqw; width: 25cqw; aspect-ratio: 3.4; overflow: hidden; border: .4cqw solid var(--paper); background: var(--ink) }
+.eyes { position: absolute; top: 11.6cqw; width: 25cqw; aspect-ratio: 3.4; overflow: hidden; border: .4cqw solid var(--paper); background: var(--ink) }
 .eyes.left { left: 4% }
 .eyes.right { right: 4% }
 .eyes.flip { transform: scaleX(-1) }
@@ -126,6 +126,9 @@ body { display: grid; place-items: center }
   .title img { height: 38cqw; margin: -22cqw auto 0 }
   .title span { font-size: 10cqw }
   .speech, .speech.with-card, [data-scene^='spirit'] .speech { position: static; width: auto; height: auto; font-size: 12cqw; gap: 6cqw }
+  /* It leans towards the side that it names. */
+  .speech.left { margin-right: 22cqw }
+  .speech.right { margin-left: 22cqw }
   .speech .card-name { font-size: 5.5cqw }
   .eyes, .eyes.left, .eyes.right { position: relative; inset: auto; width: 72cqw; flex: none; border-width: .8cqw }
   .towers { position: static; width: 100% }

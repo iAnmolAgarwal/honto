@@ -88,8 +88,6 @@ const headline = (title: string, text?: string, colour?: string): readonly Word[
 const count = (marks: readonly Mark[], mark: Mark): number => marks.filter((each) => each === mark).length
 const strip = (run: Run, marks = run.marks): Strip => ({ name: run.runner.name, marks })
 
-const nameOf = (speaker: Speaker): string => (speaker.kind === 'giant' ? 'The giant' : speaker.badge.name)
-
 const EMPTY = { round: 0, flip: false, colour: null, leap: null, words: [], speech: null, towers: false, eyes: null, qr: null, people: [], crowd: null, table: null, strip: null } as const
 
 export function beatOf(view: ScreenView, options: Told): Beat {
@@ -160,15 +158,15 @@ export function spinning(beat: Beat, name: string): Beat {
 const pickedName = (name: string, colour: string): Word => big(twoLines(name), { side: 'left', in: 4, top: 14, size: 10.5, width: 41, colour })
 
 function faceoff(run: Run, speaker: Speaker, says: Side): Beat {
-  const base = { ...EMPTY, moment: `${speaker.kind === 'giant' ? 'giant-' : ''}says-${says}`, towers: true, strip: strip(run) } as const
+  const base = { ...EMPTY, moment: `says-${says}`, towers: true, strip: strip(run) } as const
   if (speaker.kind === 'spirit') {
-    // The drawing points right with its face just off the middle, so everything else goes on the other side.
+    // The drawing points right. The bubble hangs on the side it names, and the eyes on the free side.
     return {
       ...base, scene: speaker.eyes === says ? 'spirit-looks-along' : 'spirit-looks-away', flip: says === 'left', eyes: speaker.eyes, speech: { says, card: null },
-      words: [small(['Its eyes sometimes', 'show the safe tower.'], { side: 'left', in: 4, top: 16.1, size: 2.7, width: 30 })],
+      words: [small(['Its eyes sometimes', 'show the safe tower.'], { side: 'left', in: 4, top: 4, size: 2.7, width: 30 })],
     }
   }
-  return { ...base, scene: 'faceoff', speech: { says, card: speaker.kind === 'person' ? speaker.badge : null } }
+  return { ...base, scene: 'faceoff', speech: { says, card: speaker.badge } }
 }
 
 /** What is heard in each part. Until the hit it is the same for every result, and the giant's words wait for the verdict. */
@@ -197,7 +195,7 @@ function leap(run: Run, outcome: Outcome, part: Exclude<Part, 'told'>, films: bo
 
 /** The round in two lines. It stays up with the leaderboard, so nobody has to remember who said what. Where the runner went is in the picture. */
 function whatHappened({ speaker, says, truthful }: Outcome): readonly string[] {
-  return [`${nameOf(speaker)} said ${says.toUpperCase()}.`, `It was ${truthful ? 'the truth' : 'a lie'}.`]
+  return [`${speaker.badge.name} said ${says.toUpperCase()}.`, `It was ${truthful ? 'the truth' : 'a lie'}.`]
 }
 
 /** A board already counts the round. This is the score from just before. */
@@ -279,7 +277,7 @@ function landing(outcome: Outcome, films: boolean): Pick<Beat, 'scene' | 'flip' 
 function told(run: Run, outcome: Outcome, alone: boolean, films: boolean): Beat {
   const places = placesOf(outcome, films)
   const marks = [...run.marks, outcome.mark]
-  const name = nameOf(outcome.speaker)
+  const { name } = outcome.speaker.badge
   const verdict = outcome.truthful ? 'told the truth' : 'lied'
   const place = outcome.truthful ? places.truth : places.lied
   return {

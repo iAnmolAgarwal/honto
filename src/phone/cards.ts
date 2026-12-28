@@ -41,20 +41,12 @@ export interface Card {
 }
 
 const PAPER = '#f7f1e9'
-const nameOf = (speaker: Speaker): string => (speaker.kind === 'giant' ? 'The giant' : speaker.badge.name)
-const inside = (speaker: Speaker): string => (speaker.kind === 'giant' ? 'the giant' : speaker.badge.name)
 /** Keeps these words on one line. */
 const together = (words: string): string => words.replaceAll(' ', '\u00a0')
 const loudly = (guess: Guess): string => (guess === 'truth' ? 'TRUTH' : 'LIE')
 /** What the runner can go by. Only a person has a face to look at. */
-const lookFor = (speaker: Speaker): string => {
-  switch (speaker.kind) {
-    case 'person': return `Find ${together(speaker.badge.name.toUpperCase())}. ${together('Look them')} in the eye.`
-    case 'spirit': return 'Look at the big screen. Its eyes sometimes show the safe tower.'
-    case 'giant': return 'Nobody knows if this is true.'
-  }
-}
-const speechOf = (speaker: Speaker, says: Side) => ({ says, name: nameOf(speaker), colour: speaker.kind === 'giant' ? PAPER : speaker.badge.colour })
+const lookFor = ({ kind, badge }: Speaker): string => (kind === 'person' ? `Find ${together(badge.name.toUpperCase())}. ${together('Look them')} in the eye.` : 'Look at the big screen. Its eyes sometimes show the safe tower.')
+const speechOf = ({ badge }: Speaker, says: Side) => ({ says, name: badge.name, colour: badge.colour })
 
 export function cardOf(view: PhoneView): Card {
   const own = { tone: 'own', colour: view.you.colour } as const
@@ -92,11 +84,10 @@ export function cardOf(view: PhoneView): Card {
         ...(view.habit && { habit: `The runner ignored ${view.habit.ignored} of the last ${view.habit.of} tips.` }),
       }
     case 'said': return { ...own, speech: { says: view.says, name, colour: view.you.colour }, text: 'Go to the runner. Hold this phone high. Make them believe you.', glow: true }
-    case 'time-up': return { ...own, title: 'Time’s up', text: 'No point this time.' }
     case 'replaced': return { ...ink, title: 'Someone else was picked', text: 'You’re back in the crowd.' }
     case 'guess': {
       const guess = (label: Guess): Choice => ({ label, send: { kind: 'guess', guess: label }, picked: view.yours === label })
-      return { ...ink, speech: speechOf(view.speaker, view.says), hint: view.yours ? 'You can still change it.' : `Is ${inside(view.speaker)} lying?`, buttons: { kind: 'pair', choices: [guess('truth'), guess('lie')] } }
+      return { ...ink, speech: speechOf(view.speaker, view.says), hint: view.yours ? 'You can still change it.' : `Is ${view.speaker.badge.name} lying?`, buttons: { kind: 'pair', choices: [guess('truth'), guess('lie')] } }
     }
     case 'guesses-closed': return { ...ink, title: 'Guesses closed', text: view.yours ? 'Look at the big screen.' : 'You didn’t guess this time.' }
     case 'choose':
@@ -128,7 +119,7 @@ export function cardOf(view: PhoneView): Card {
   function resultCard({ role, outcome }: Extract<PhoneView, { kind: 'round-result' }>): Card {
     const { mark, truthful } = outcome
     const fell = mark === 'fell'
-    const who = nameOf(outcome.speaker)
+    const who = outcome.speaker.badge.name
     if (role.kind === 'runner') {
       if (fell) return { ...burn, title: 'You fell', text: truthful ? `${who} told the truth. You didn’t believe it.` : `${who} lied. You believed it.` }
       return { ...paper, title: 'Safe', text: truthful ? `${who} told the truth. You believed it.` : `${who} lied. You didn’t believe it.` }

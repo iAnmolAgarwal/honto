@@ -13,7 +13,6 @@ const spiritBadge = (index: number): Badge => SPIRITS[index]!
 function speakerOf(voice: Voice): Speaker {
   switch (voice.kind) {
     case 'person': return { kind: 'person', badge: voice.badge }
-    case 'giant': return { kind: 'giant' }
     case 'spirit': return { kind: 'spirit', badge: spiritBadge(voice.index), eyes: voice.eyes }
   }
 }
@@ -155,12 +154,8 @@ export function phoneView(state: State, id: PersonId): PhoneView | null {
 const runOver = (run: RunState, you: Badge, role: 'crowd' | 'runner', points: number): PhoneView =>
   ({ kind: 'run-over', you, role, ending: endingOf(run.played), survived: survivedIn(run.played), points, outOf: run.played.length })
 
-/** What the picked person sees after answering, or after the giant answered for them. */
-function spokenFor(voice: Voice, id: PersonId, says: Outcome['says'], you: Badge): PhoneView | null {
-  if (voice.kind === 'person' && voice.id === id) return { kind: 'said', you, says }
-  if (voice.kind === 'giant' && voice.timedOut === id) return { kind: 'time-up', you }
-  return null
-}
+/** What the picked person sees after answering. */
+const spokenFor = (voice: Voice, id: PersonId, says: Outcome['says'], you: Badge): PhoneView | null => (voice.kind === 'person' && voice.id === id ? { kind: 'said', you, says } : null)
 
 function resultRole(result: Result, id: PersonId, role: 'crowd' | 'runner'): ResultRole {
   if (role === 'runner') return { kind: 'runner' }

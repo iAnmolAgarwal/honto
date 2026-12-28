@@ -43,7 +43,7 @@ describe('starting', () => {
 })
 
 describe('the picked person', () => {
-  it('has 60 seconds from being picked, including finding the button, and then the giant answers', () => {
+  it('has 60 seconds from being picked, including finding the button, and then the giant picks a spirit', () => {
     const booth = new Booth(crowd)
     booth.start('p0')
     booth.wait(3000)
@@ -56,9 +56,10 @@ describe('the picked person', () => {
     booth.wait(19_999)
     expect(booth.screen.kind).toBe('secret')
     booth.wait(1)
-    expect(booth.screen).toMatchObject({ kind: 'faceoff', speaker: { kind: 'giant' } })
-    expect(booth.phone(picked).kind).toBe('time-up')
-    booth.guess(picked, 'truth')
+    expect(booth.screen.kind).toBe('searching')
+    expect(booth.phone(picked).kind).toBe('replaced')
+    booth.untilFaceoff()
+    expect(booth.screen).toMatchObject({ kind: 'faceoff', speaker: { kind: 'spirit' } })
     booth.finishRound('left')
     expect(booth.phone(picked)).toMatchObject({ kind: 'rank', points: 0 })
   })
@@ -123,7 +124,7 @@ describe('the picked person', () => {
       expect(id).not.toBe('p0')
       if (id) booth.tap(id, { kind: 'pass-pick' })
     }
-    expect(booth.screen).toMatchObject({ kind: 'faceoff', speaker: { kind: 'giant' } })
+    expect(booth.screen).toMatchObject({ kind: 'faceoff', speaker: { kind: 'spirit' } })
   })
   it('sees the runner’s habit from round 3 on', () => {
     const booth = new Booth(crowd)

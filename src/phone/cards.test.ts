@@ -23,7 +23,7 @@ const everyView: readonly PhoneView[] = [
     { kind: 'round-result', you, outcome, role: { kind: 'runner' } }, { kind: 'round-result', you, outcome, role: { kind: 'picked', point: outcome.mark === 'fell' } },
     ...(['truth', 'lie', null] as const).map((guess) => ({ kind: 'round-result', you, outcome, role: { kind: 'crowd', guess, correct: guess === (outcome.truthful ? 'truth' : 'lie') } }) as const),
   ]),
-  { kind: 'wait-for-round', you }, { kind: 'picked', you, deadline: 1 }, { kind: 'time-up', you }, { kind: 'replaced', you }, { kind: 'guesses-closed', you, yours: null }, { kind: 'guesses-closed', you, yours: 'lie' },
+  { kind: 'wait-for-round', you }, { kind: 'picked', you, deadline: 1 }, { kind: 'replaced', you }, { kind: 'guesses-closed', you, yours: null }, { kind: 'guesses-closed', you, yours: 'lie' },
   ...([{ kind: 'runner' }, { kind: 'picked', point: true }, { kind: 'crowd', guess: 'lie', correct: true }, { kind: 'crowd', guess: null, correct: false }] as const).map((last) => ({ kind: 'rank', you, place: 3, points: 4, outOf: 5, last }) as const), { kind: 'offer', you, points: 9 }, { kind: 'paused', you },
 ]
 

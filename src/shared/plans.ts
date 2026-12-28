@@ -8,7 +8,7 @@ import { FILM, SILENCE_MS, timetable, type Language, type Telling } from './reve
 export type Moment =
   | 'waiting' | 'lobby' | 'opening' | 'rule'
   | 'giant-searches' | 'giant-picks' | 'name-stops' | 'stranger-knows'
-  | 'says-left' | 'says-right' | 'giant-says-left' | 'giant-says-right'
+  | 'says-left' | 'says-right'
   | 'leap' | 'tower-holds' | 'tower-goes' | 'lands' | 'drops' | 'quiet' | 'verdict-lie' | 'verdict-truth'
   | 'lie-caught' | 'truth-believed' | 'lie-believed' | 'truth-doubted'
   | 'crowd-result' | 'new-round' | 'comeback' | 'no-more-falls'
@@ -28,7 +28,6 @@ const effect = (gain: number) => ({ gain, voice: false })
 const voice = { gain: 1, voice: true }
 export const CLIPS = {
   'giant-tower': voice, 'giant-stranger': voice, 'giant-want': voice, 'giant-another': voice, 'giant-you': voice, 'giant-believe': voice,
-  'giant-isayleft': voice, 'giant-isayright': voice,
   'giant-honto': voice, 'giant-really': voice, 'giant-lie': voice, 'giant-truth': voice, 'giant-usoda': voice, 'giant-hontoda': voice,
   'giant-live': voice, 'giant-fall': voice, 'giant-comeback': voice, 'giant-nomore': voice,
   'giant-cameback': voice, 'giant-win': voice, 'giant-legend': voice, 'giant-loss': voice, 'giant-next': voice, 'giant-pause': voice,
@@ -97,8 +96,6 @@ export function planOf(moment: Moment, { alone, round, language, telling }: List
     case 'stranger-knows': return { ...quiet([1500, 'giant-breath']), after: ['name-stops'] }
     case 'says-left':
     case 'says-right': return faceoff(alone, round)
-    case 'giant-says-left': return quiet([300, 'giant-isayleft'], [6000, 'runner-breath'])
-    case 'giant-says-right': return quiet([300, 'giant-isayright'], [6000, 'runner-breath'])
     case 'leap': return quiet([0, 'reveal'], [filmAt + FILM.takeOff - 60, 'runner-effort'], [filmAt + FILM.takeOff, 'cloth'], [filmAt + FILM.hit - FIST_LEAD, 'fist'], [filmAt + FILM.hit, 'collapse'])
     case 'tower-holds': return { ...quiet(), after: ['leap'] }
     case 'tower-goes': return { ...quiet([150, 'runner-hurt']), after: ['leap'] }
