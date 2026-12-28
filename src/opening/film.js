@@ -5,14 +5,17 @@ import { ribbon } from './ribbon.js';
 import { OPENING } from './cues.ts';
 
 const AT = Object.fromEntries(Object.entries(OPENING).map(([name, ms]) => [name, ms / 1000]));
-const breath = () => new Promise(r => setTimeout(r));
+/** Lets the page draw two pictures of its own. The film is loaded again while the end of a game is on the screen, and nobody may notice. */
+const pause = () => new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r))); setTimeout(r, 150); /* a hidden page draws nothing */ });
 
 /** Loads and prepares everything. `gl` is the canvas's own WebGL context. Resolves when the first play will be as smooth as the second. */
-export async function openFilm(canvas, gl, { width, height, shrink }) {
+export async function openFilm(canvas, gl, { width, height, shrink, hurry = () => false }) {
+const breath = () => hurry() ? new Promise(r => setTimeout(r)) : pause();
 const renderer = new THREE.WebGLRenderer({ canvas, context: gl });
 renderer.setPixelRatio(1); renderer.setSize(width, height, false); renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, ASP, .1, 4000), post = makePost(renderer, width, height), cuts = makeTransitions(renderer), V = (x, y, z) => new THREE.Vector3(x, y, z);
 await Promise.all([load(['P1', 'towerL', 'towerR', 'handL', 'handR', 'platform', 'crouch', 'hoodcut', 'eye', 'smokeA', 'smokeB', 'rocks', 'title', 'roof'], shrink), document.fonts.load('100px Big')]);
+for (const t of Object.values(tex)) { await breath(); renderer.initTexture(t); }
 
 // ---------- one world, one size ----------
 // The runner and the platform are drawn at size 1. The towers and the giant are the same drawings, 6 times farther away and 6 times bigger:
@@ -26,18 +29,24 @@ const platDepth = (px, py) => Math.min(floorDepth(py, FLOOR), 11.4) + 1.2 * smoo
 
 const C = {}; const add = (k, m) => { C[k] = m; scene.add(m); return m; };
 add('P1', card('P1', { ext: [-.75, -1.0, 1.75, 1.3], nx: 200, ny: 120, order: 0, pivot: [836, 470, 62], depth: giantDepth }));
+await breath();
 add('smA', card('smokeA', { d: 42, map: { s: 2.6, ox: -40, oy: 330 }, order: 1 })); add('smB', card('smokeB', { d: 40, map: { s: 1.9, ox: 860, oy: 440 }, order: 1 }));
 add('smC', card('smokeB', { d: 17, map: { s: 1.7, ox: -120, oy: 700 }, order: 3.5 })); add('smD', card('smokeA', { d: 16, map: { s: 2.6, ox: 1050, oy: 620 }, order: 3.5 }));
+await breath();
 add('handL', card('handL', { d: 31, puff: 4.5, pivot: [330, 200], order: 2 })); add('handR', card('handR', { d: 31, puff: 4.5, pivot: [1330, 200], order: 2 }));
+await breath();
 add('towerL', card('towerL', { d: 24, depth: towerDepth(150, 388), pivot: [310, 800], order: 3 })); add('towerR', card('towerR', { d: 24, depth: towerDepth(1245, 1530), pivot: [1375, 800], order: 3 }));
 add('plat', card('platform', { depth: platDepth, d: 9, pivot: [800, 900], order: 4 }));
+await breath();
 const columns = 136, rows = 81;
 add('crouch', card('crouch', { rect: {x:456,y:535,w:680,h:406}, d: 10.6, puff: .12, pivot: [820, 880, 10.6], order: 5, nx: columns, ny: rows }));
 const scarf = ribbon(); scene.add(scarf);
 const knot = 19 * (columns + 1) + 91;
 add('hood', card('hoodcut', { d: 10, puff: 3.4, map: { s: 3, ox: 836 - 431 * 3, oy: 470.5 - 278 * 3 }, pivot: [431, 278], order: 5, nx: 110, ny: 118 }));
+for (const t of Object.values(tex)) delete t.userData.z; // the reliefs are bent, nobody asks for the heights again
 C.crouch.userData.defaults.uStill.set(.27, .36); C.handL.userData.defaults.uGaps.set(.12, .28, .55, .84); C.handR.userData.defaults.uGaps.set(.165, .45, .725, .885);
 
+await breath();
 const sky = inkSky(); scene.add(sky);
 const rocksB = stones(130, 11); rocksB.renderOrder = 4.6; scene.add(rocksB);
 const rocksF = stones(46, 29); rocksF.renderOrder = 4.7; scene.add(rocksF);
@@ -51,6 +60,7 @@ const glow = new THREE.Sprite(new THREE.SpriteMaterial({ blending: THREE.Additiv
 const rim = pts => pts.map(([px, py]) => { const d = floorDepth(py, ROOF), p = ray(px, py, d); return [p.x, p.z]; }); // where the drawn roof edge really is
 const floorL = roofFloor(rim([[112, 671], [250, 684], [383, 692], [508, 649], [470, 641], [260, 643], [150, 650]]), -ROOF, FAR, -1), floorR = roofFloor(rim([[1556, 669], [1420, 680], [1278, 694], [1172, 646], [1215, 641], [1400, 641], [1520, 648]]), -ROOF, FAR, 1); scene.add(floorL, floorR);
 const props = { scarf, floorL, floorR, rocksB, rocksF, flock, wind1, rush, spout, glow };
+await breath();
 const words = document.createElement('canvas'); words.width = 2048; words.height = 256; { const g = words.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 2048, 256); g.fillStyle = '#fff'; g.font = '224px Big'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Truth or lie?', 1024, 136, 2000); }
 const title = makeTitle(words);
 
@@ -183,7 +193,7 @@ function renderAt(t, calm) {
   const s = SHOTS[i], h = L(s); if (h && t < s.at + h) { const p = (t - s.at + h) / (2 * h), [a, b] = seen(s.cut, p, CALM); if (a) drawShot(SHOTS[i - 1], t, picA); if (b) drawShot(s, t, picB); cuts.draw(s.cut, picA.texture, picB.texture, p, { ...s.opt, calm: CALM }); } else drawShot(s, t, null);
 }
 // A warm-up uploads every picture and compiles every shader. It takes a breath after each frame, so the page stays alive meanwhile.
-cuts.warm(); for (const s of SHOTS) for (const d of [0, .5, 1.6]) { await breath(); renderAt(s.at + d, false); }
+for (const id of cuts.ids) { await breath(); cuts.warm(id); } for (const s of SHOTS) for (const d of [0, .5, 1.6]) { await breath(); renderAt(s.at + d, false); }
 return {
   renderAt,
   resize(w, h) { renderer.setSize(w, h, false); post.resize(w, h); picA.setSize(w, h); picB.setSize(w, h); },

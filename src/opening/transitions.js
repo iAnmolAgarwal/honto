@@ -13,7 +13,7 @@ export const TRANSITIONS = {
 };
 export const CALM_FRAMES = 20;
 /** While p is below the first number only the first picture is on the screen, above the second only the second one. Calculated from the shaders below, for the 16:9 opening. */
-const ALONE = { T1: [.35, .69], T2: [.26, 1], T3: [.25, .69], T4: [.20, 1], T5: [.25, .74] };
+const ALONE = { T1: [.35, .69], T2: [.26, 1], T3: [.24, .69], T4: [.20, 1], T5: [.25, .74] };
 export const seen = (id, p, calm = false) => p <= 0 ? [true, false] : p >= 1 ? [false, true] : calm ? [true, true] : [p < ALONE[id][1], p > ALONE[id][0]];
 export const seconds = (id, calm = false) => (calm ? CALM_FRAMES : TRANSITIONS[id].frames) / 24;
 
@@ -54,17 +54,18 @@ T2: `void main(){ vec3 c=a_(v); float an=-.13; vec2 q=(v-.5)*vec2(asp,1.); q=mat
 T3: `void main(){ float sg=dir.x<0.?-1.:1.; vec2 q=(v-.5)*vec2(asp,1.); q.x*=sg; float lift=q.y+.16*q.x; float X=q.x/asp+.5; float go=-.55+p*2.95;
   float wave=.07*sin(lift*4.+p*9.+seed); float lead=go+wave-.55*lift*lift+.20*(lj(lift*4.5+3.,seed)-.5)+.09*(lj(lift*17.,seed+1.)-.5)+.03*(lj(lift*60.,seed+6.)-.5);
   float to=lj(lift*5.5+seed,2.),t2=lj(lift*21.+seed,5.),t3=lj(lift*75.,9.); float trail=go-.80+wave*1.3+.62*(to-.5)+.30*(t2-.5)+.10*(t3-.5);
-  float sh=S(lead+.10,lead,X); vec3 c=a_(v)*(1.-.75*sh); if(X<trail){ c=b_(v+vec2(sg*.05*pow(1.-p,2.),0.)); c*=1.-.75*S(trail-.10,trail,X); }
+  float sh=S(lead+.10,lead,X); vec3 c; if(X<trail){ c=b_(v+vec2(sg*.05*pow(1.-p,2.),0.)); c*=1.-.75*S(trail-.10,trail,X); }
   else if(X<lead){ float s=lead-X, k=.86; float bow=.10*sin(s*4.5+seed)+.16*(s-.3)*sin(lift*2.+seed);
     for(int n=0;n<3;n++){ float N=n==0?5.5:n==1?13.:31.; float y=(lift+bow*(1.+.25*float(n)))*N+float(n)*3.7; float id=floor(y), a=h1(vec2(id,seed+float(n))), b=h1(vec2(id,seed+9.+float(n))); float x=(s-a*.55)/(.22+.55*b); float pr=x>0.&&x<1.?pow(x,.55)*pow(1.-x,.35)*1.35:0.; float th=(n==0?.40:n==1?.27:.20)*pr*(.35+.65*b); float o=fract(y)-.5+(n==0?.20:.10)*(vn(vec2(s*(n==0?26.:14.),id*7.))-.5);
       float hat=S(.55,.45,abs(fract((s*asp+lift*.8)*58.)-.5)*2.); k=mix(k,.05,S(th,th-.04,abs(o))); if(n==0) k=min(k,mix(.86,.10,hat*S(th+.16,th+.10,abs(o-.10))*step(.02,pr))); }
     float ed=min(s,X-trail); k=mix(.02,k,S(.004,.010,ed)); c=vec3(k)*cloth; }
+  else c=a_(v)*(1.-.75*sh);
   gl_FragColor=vec4(c,1.); }`,
 T4: `float jag(float y){ return .5+.13*(lj(y*3.3,seed)-.5)+.050*(lj(y*13.,seed+2.)-.5)+.014*(lj(y*61.,seed+5.)-.5); }
-  void main(){ float grow=S(0.,.24,p); float o=clamp((p-.20)/.80,0.,1.); float d=.78*o*o*(1.6-.6*o); vec2 bq=(v-.5)*(1.-.10*pow(1.-o,2.))+.5; vec3 c=b_(bq); float shade=1.; bool hit=false; vec3 paper=vec3(0);
+  void main(){ float grow=S(0.,.24,p); float o=clamp((p-.20)/.80,0.,1.); float d=.78*o*o*(1.6-.6*o); vec2 bq=(v-.5)*(1.-.10*pow(1.-o,2.))+.5; float shade=1.; bool hit=false; vec3 paper=vec3(0);
     for(int i=0;i<2;i++){ float s=i==0?-1.:1.; float r=s*-.30*o*o; vec2 piv=vec2((.5+s*.35)*asp,-.10); vec2 q=v*vec2(asp,1.)-vec2(s*d*asp,-.10*o*o)-piv; q=mat2(cos(r),-sin(r),sin(r),cos(r))*q+piv; q.x/=asp; float e=(q.x-jag(q.y))*s; float inq=step(q.y,1.)*step(-.002,q.x)*step(q.x,1.002);
       float w=(.003+.015*lj(q.y*23.,seed+s)*lj(q.y*7.,seed+s+4.)+.004*lj(q.y*90.,seed))*S(0.,.3,p)*step(1.-q.y,grow*1.02); if(e>0.&&inq>0.){ hit=true; paper=a_(q); float fib=vn(vec2(q.y*160.,q.x*220.)); if(e<w){ paper=vec3(.80+.16*fib); paper*=1.-.5*S(w*.75,w,e); } else paper*=1.-.35*S(w+.03,w,e)*S(0.,.2,p); } else { float dist=-e; shade*=1.-.75*S(.09,.0,dist)*step(.01,o); } }
-    c*=shade; if(hit) c=paper; c=mix(c,b_(v),S(.97,1.,p)); gl_FragColor=vec4(c,1.); }`,
+    vec3 c=hit?paper:b_(bq)*shade; c=mix(c,b_(v),S(.97,1.,p)); gl_FragColor=vec4(c,1.); }`,
 T5: `void main(){ vec2 q=v-foc; float an=atan(q.y,q.x*asp)/6.28318+.5, r=length(q*vec2(asp,1.)); float za=1./(1.+6.*pow(p/.6,3.)), o=1.-S(.40,1.,p), zb=1.-.42*o*o*o; float j=h1(gl_FragCoord.xy);
   float L=.55*S(.05,.5,p)*(1.-S(.55,.95,p)); vec3 ca=vec3(0),cb=vec3(0);
   float w=ring(an,170.,seed)*.55+ring(an,47.,seed+3.)*.45; float m=S(w*.36+.30,w*.36+.36,p+.10*(r-.5)*(1.-p));
@@ -90,6 +91,8 @@ export function makeTransitions(renderer) {
       if (id === 'T1' && !calm && soft <= 0 && p > 0 && p < 1) { pass('SMALL', a, tmp); pass('BLUR', tmp.texture, As); pass('SMALL', b, tmp); pass('BLUR', tmp.texture, Bs); u.A.value = a; u.As.value = As.texture; u.Bs.value = Bs.texture; }
       quad.material = mat(p <= 0 || p >= 1 ? 'PLAIN' : calm ? 'CALM' : id); renderer.setRenderTarget(target); renderer.render(scene, cam); renderer.setRenderTarget(null);
     },
-    warm() { for (const id of Object.keys(BODY)) { quad.material = mat(id); renderer.compile(scene, cam); } },
+    ids: Object.keys(BODY),
+    /** Builds the shader of one cut, or of all. */
+    warm(only) { for (const id of only ? [only] : Object.keys(BODY)) { quad.material = mat(id); renderer.compile(scene, cam); } },
   };
 }

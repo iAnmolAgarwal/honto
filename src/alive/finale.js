@@ -223,7 +223,7 @@ void main(){
     c=mix(c,c*(.23+hue*.8),sky*wet*skyWave*(.23+.57*big));
     c+=pigment*(.18*pulse+.044*wet*sin(.043*radius-2.6*t+angle*4.));
     c+=pulse*sky*.13*(hue-.5);
-    if(big>0.){
+    if(big>0.&&t>1.75&&x>474.&&sky>0.){
       // Ten long strokes remain in the white sky when the colour wave recedes.
       // Leave the halo clear around the hood and keep the black linework.
       vec2 sun=p-vec2(685,149);
@@ -365,7 +365,7 @@ export function create(canvas,options) {
   function error(e){console.error(e);fallback()}
   function setup(){
     if(options.webgl===false)return fallback()
-    const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,depth:false,preserveDrawingBuffer:true})
+    const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,depth:false})
     if(!gl)return fallback()
     renderer=new T.WebGLRenderer({canvas,context:gl})
     gl.disable(gl.DITHER)
@@ -415,6 +415,12 @@ export function create(canvas,options) {
   }
   function start(){running=true;return ready.then(wake)}
 
+  // All of them are fetched at the start, packed, so that nothing is asked for when the end is known.
+  // Unpacking happens in the background: an ordinary image would be unpacked on its way to the graphics chip, and everything would stand still for 50 ms.
+  const packed=new Map([...new Set(Object.values(files))].map(file=>[file,
+    fetch(options.url(file+'.webp')).then(got=>got.ok?got.blob():Promise.reject(Error(file+' '+got.status)))]))
+  for(const each of packed.values())each.catch(()=>{}) // told when it is needed
+  const unpack=async file=>createImageBitmap(await packed.get(file),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
   // Preparation may overlap a still-loading entrance. Only an explicit
   // change of act can take ownership of the canvas away from that entrance.
   function prepare(name){
@@ -423,13 +429,12 @@ export function create(canvas,options) {
     if(loading?.file===file)return loading.done
     if(queued?.file===file)return queued.done
     queued?.art?.dispose()
-    const job=queued={file,image:new Image()}
-    job.image.src=options.url(file+'.webp')
-    job.done=Promise.all([ready,job.image.decode()]).then(()=>{
-      if(dead||failed)return
-      const art=job.art=new T.Texture(job.image)
+    const job=queued={file}
+    job.done=Promise.all([ready,unpack(file)]).then(([,image])=>{
+      if(dead||failed||queued!==job&&loading!==job)return image.close() // something else is wanted by now
+      const art=job.art=new T.Texture(image)
       art.flipY=false;art.generateMipmaps=false;art.minFilter=T.LinearFilter;art.needsUpdate=true
-      renderer.initTexture(art);job.image=null
+      renderer.initTexture(art);image.close()
       job.decoded=true
       if(loading===job)show(requested,job)
     }).catch(e=>{if(loading===job||queued===job)error(e)})
@@ -487,7 +492,9 @@ export function create(canvas,options) {
     runner?.geometry.dispose();runner?.material.dispose()
     mesh?.geometry.dispose();mesh?.material.dispose();renderer?.dispose()
   }
-  const api={ready,start,stop,seek,dispose,prepare,after:act}
+  /** The same picture once more, for whoever wants to copy it: a canvas is empty again after the browser has shown it. */
+  function redraw(){if(active&&!dead&&!failed)draw(time)}
+  const api={ready,start,stop,seek,redraw,dispose,prepare,after:act}
   for(const name of acts.slice(4))api[name]=()=>act(name)
   return api
 }

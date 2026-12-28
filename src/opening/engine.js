@@ -66,8 +66,7 @@ void main(){
   }
   if(uReveal.w>=0.){ vec3 q=vW-uReveal.xyz; float an=atan(q.y,q.x); a*=smoothstep(0.,.25,uReveal.w*(.55+.9*vn(vec2(an*14.,1.)))-length(q.xy)); }
   // the giant's hand shadow, projected through the whole set, with a screentone edge
-  vec3 w3=vW/uWS; vec2 sq=vec2(w3.x-uSh.x,(w3.y-uSh.y)*.9+(w3.z+26.)*.42)/uSh.z+.5; vec2 sb=step(vec2(0.),sq)*step(sq,vec2(1.)); float shade=texture2D(uShTex,sq,2.5).a*sb.x*sb.y;
-  if(uSh.w>0.){ float d=dots(gl_FragCoord.xy,7.); float s=smoothstep(.0,.18,shade-d*.9+.12)*smoothstep(.02,.10,shade); if(!org)k*=1.-s*uSh.w; }
+  if(uSh.w>0.){ vec3 w3=vW/uWS; vec2 sq=vec2(w3.x-uSh.x,(w3.y-uSh.y)*.9+(w3.z+26.)*.42)/uSh.z+.5; vec2 sb=step(vec2(0.),sq)*step(sq,vec2(1.)); float shade=texture2D(uShTex,sq,2.5).a*sb.x*sb.y; float d=dots(gl_FragCoord.xy,7.); float s=smoothstep(.0,.18,shade-d*.9+.12)*smoothstep(.02,.10,shade); if(!org)k*=1.-s*uSh.w; }
   if(uLit>0.){ vec3 n=normalize(vN); float l=dot(n,normalize(uL)); float d2=dots(gl_FragCoord.xy,6.); float sh=smoothstep(-.12,.12,l+.22-d2*.35);
   k*=mix(1.,.30+.70*sh,uLit); }
   k=org?k*mix(1.,uExp,.4):clamp((k-.02)*uExp,0.,1.);
@@ -99,12 +98,20 @@ const meta = {
   smokeA: { x: 0, y: 0, w: 215, h: 113 },
   smokeB: { x: 0, y: 0, w: 275, h: 124 },
 };
+/** The packed drawings stay, about 5 MB: after a game the film is made again, and the network may be gone by then. */
+const packed = new Map();
+const file = async src => { if (!packed.has(src)) { const got = await fetch(src); if (!got.ok) throw new Error(`${src}: ${got.status}`); packed.set(src, await got.blob()); } return packed.get(src); };
 /** `shrink` makes the textures half as wide and high, for phones. */
 export async function load(names, shrink) {
   await Promise.all(names.map(async n => {
-    const im = new Image(); im.src = `/opening/${n}.${n === 'title' ? 'png' : 'webp'}`; await im.decode();
-    const t = new THREE.Texture(shrink ? half(im) : im); t.premultiplyAlpha = true; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; tex[n] = t;
-    if (['title', 'roof', 'rocks', 'eye'].includes(n)) return; const z = new Image(); z.src = `/opening/${n}.z.png`; await z.decode(); const c = document.createElement('canvas'); c.width = z.width; c.height = z.height; const g = c.getContext('2d'); g.drawImage(z, 0, 0); const d = g.getImageData(0, 0, z.width, z.height).data;
+    const src = `/opening/${n}.${n === 'title' ? 'png' : 'webp'}`; let t;
+    if (shrink) { const im = new Image(); im.src = src; await im.decode(); t = new THREE.Texture(half(im)); t.premultiplyAlpha = true; }
+    else { // unpacked in the background, ready for the graphics chip. An ordinary image would be unpacked once more on the way there, and everything would stand still meanwhile
+      const im = await createImageBitmap(await file(src), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
+      t = new THREE.Texture(im); t.flipY = false; t.onUpdate = () => { t.onUpdate = null; im.close(); };
+    }
+    t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; tex[n] = t;
+    if (['title', 'roof', 'rocks', 'eye'].includes(n)) return; const z = await createImageBitmap(await file(`/opening/${n}.z.png`), { colorSpaceConversion: 'none' }); const c = document.createElement('canvas'); c.width = z.width; c.height = z.height; const g = c.getContext('2d'); g.drawImage(z, 0, 0); const d = g.getImageData(0, 0, z.width, z.height).data;
     t.userData.z = (u, v) => { const x = clamp(u * (z.width - 1), 0, z.width - 1.001), y = clamp(v * (z.height - 1), 0, z.height - 1.001), i = x | 0, j = y | 0, a = x - i, b = y - j, q = (I, J) => d[(Math.min(J, z.height - 1) * z.width + Math.min(I, z.width - 1)) * 4] / 255; return lerp(lerp(q(i, j), q(i + 1, j), a), lerp(q(i, j + 1), q(i + 1, j + 1), a), b); };
   }));
 }
@@ -173,10 +180,11 @@ export function makePost(renderer, width, height) {
 export function inkSky() {
   const u = { map: { value: tex.P1 }, uTime: { value: 0 }, uExp: { value: 1 }, uBack: { value: new THREE.Vector4(0, .1, -1, 0) }, uSh: { value: 0 } };
   const m = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); }', fragmentShader: `varying vec3 d; uniform sampler2D map; uniform float uTime,uExp,uSh; uniform vec4 uBack; ${NOISE}
-    vec3 c1(vec2 q){ q=1.-abs(1.-mod(q,2.)); return texture2D(map,vec2(q.x,.015+.29*q.y)).rgb; }
-    vec3 cl(vec2 q){ vec2 f=abs(fract(q+.5)-.5); vec2 w=smoothstep(vec2(.26),vec2(.10),f+.05*(vn(q*9.)-.5)); vec3 a=c1(q), b=c1(q+vec2(.5,.13)), c=c1(q+vec2(.23,.5)), d=c1(q+vec2(.73,.5)); return mix(mix(a,b,w.x),mix(c,d,w.x),w.y); }
+    // Four copies of the clouds, blended at their seams. Most pixels lie in one or two of them. The size of the detail comes from outside, because a pixel can't work it out inside a branch.
+    float c1(vec2 q,vec2 dx,vec2 dy){ q=1.-abs(1.-mod(q,2.)); return textureGrad(map,vec2(q.x,.015+.29*q.y),dx,dy).g; }
+    float cl(vec2 q){ vec2 dx=dFdx(q)*vec2(1.,.29), dy=dFdy(q)*vec2(1.,.29); vec2 f=abs(fract(q+.5)-.5); vec2 w=smoothstep(vec2(.26),vec2(.10),f+.05*(vn(q*9.)-.5)); float a=0.,b=0.,c=0.,d=0.; if(w.y<1.){ if(w.x<1.) a=c1(q,dx,dy); if(w.x>0.) b=c1(q+vec2(.5,.13),dx,dy); } if(w.y>0.){ if(w.x<1.) c=c1(q+vec2(.23,.5),dx,dy); if(w.x>0.) d=c1(q+vec2(.73,.5),dx,dy); } return mix(mix(a,b,w.x),mix(c,d,w.x),w.y); }
     void main(){ vec3 n=normalize(d); float az=atan(n.x,-n.z), el=asin(clamp(n.y,-1.,1.)); vec2 w=vec2(vn(vec2(az*3.,el*4.)),vn(vec2(az*3.+9.,el*4.)))*.15;
-      float a=cl(vec2(az*.62+.31+uTime*.012,el*1.5+.62)+w).g, b=cl(vec2(az*1.05-uTime*.02,el*2.3+.1)-w).g; float c=max(a*.75,b*.95*smoothstep(.35,.7,fbm(vec2(az*2.+4.,el*3.))));
+      float a=cl(vec2(az*.62+.31+uTime*.012,el*1.5+.62)+w), b=cl(vec2(az*1.05-uTime*.02,el*2.3+.1)-w); float c=max(a*.75,b*.95*smoothstep(.35,.7,fbm(vec2(az*2.+4.,el*3.))));
       float bk=max(0.,dot(n,normalize(uBack.xyz))); float g=uBack.w*(pow(bk,9.)*.75+pow(bk,60.)*.5); vec3 t=normalize(cross(normalize(uBack.xyz),vec3(0,1,0))), up=cross(t,normalize(uBack.xyz)); float an=atan(dot(n,up),dot(n,t)); float r=1.-bk;
       float dt=dots(gl_FragCoord.xy,9.); float cb=fbm(vec2(az*5.+uTime*.05,el*11.)+w*8.); float lite=g*smoothstep(.22,.70,cb+.35*pow(bk,30.)); float tone=smoothstep(-.10,.12,lite-dt*.60); c=c*(1.+1.1*g)+lite*(.10+.42*tone);
       c*=mix(1.,.25,smoothstep(.02,-.35,n.y)); gl_FragColor=vec4(vec3(clamp(c*uExp,0.,.92)),1.); }` }));

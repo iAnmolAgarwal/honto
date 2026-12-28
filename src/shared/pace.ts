@@ -15,10 +15,12 @@ const SLACK = 1.26
 /** So many beats without drawing, and the first ones don't count: the computer is still busy with what it had to do before. */
 const PAUSE = 7, BUSY = 2
 const ASK_AGAIN = 20, SMOOTH = 2, TRY_AGAIN = 60
+/** A gap this long is a hidden page or a closed lid. It says nothing about speed. */
+const AWAY = 1
 
 /** What all scenes have learned about this screen: its beat if that is slower than usual, and when somebody last looked. */
-const screen = { beat: 0, asked: -Infinity, quick: 0 }
-export const forgetTheScreen = (): void => { screen.beat = 0; screen.asked = -Infinity; screen.quick = 0 }
+const screen = { beat: 0, asked: -Infinity, quick: 0, answers: 0 }
+export const forgetTheScreen = (): void => { Object.assign(screen, { beat: 0, asked: -Infinity, quick: 0, answers: 0 }) }
 
 /** `skip`: draw nothing this time. `resize`: the size has changed, then draw. `still`: it is hopeless, show the still. */
 export type Step = 'draw' | 'skip' | 'resize' | 'still'
@@ -26,7 +28,6 @@ export type Step = 'draw' | 'skip' | 'resize' | 'still'
 export class Pace {
   private last = 0
   private late = 0
-  private interval = 0
   private pause: number[] | null = null
   private smooth = 0
   private rose = -Infinity
@@ -40,20 +41,20 @@ export class Pace {
     const time = now / 1000
     const passed = this.last ? time - this.last : 0
     this.last = time
-    if (this.pause) return this.look(time, passed)
+    if (passed > AWAY) return this.pause ? 'skip' : 'draw'
+    if (this.pause) return this.look(passed)
     // The page has moved to a faster screen.
     screen.quick = screen.beat && passed && passed < screen.beat * .8 ? screen.quick + 1 : 0
-    if (screen.quick > 10) screen.beat = 0
-    const isLate = passed > (this.level === SMALLEST ? Math.max(BROKEN, screen.beat * SLACK) : Math.max(LATE, screen.beat * SLACK))
+    if (screen.quick > 10) screen.beat = screen.quick = screen.answers = 0
+    const allowed = Math.max(LATE, screen.beat * SLACK)
+    this.smooth = passed > allowed ? 0 : this.smooth + passed
+    const isLate = passed > (this.level === SMALLEST ? Math.max(BROKEN, allowed) : allowed)
     this.late = Math.max(0, this.late + (isLate ? 2 : -1))
-    this.smooth = isLate ? 0 : this.smooth + passed
-    if (isLate) this.interval = passed
     if (this.level === SMALLEST) return this.late >= 24 ? 'still' : 'draw'
+    // A busy moment can look like a slow screen. So the first answer is checked once more, in a quiet one.
+    if (screen.answers === 1 && this.smooth > SMOOTH && time - screen.asked > ASK_AGAIN) return this.ask(time)
     if (this.late < 8) return 'draw'
-    if (time - screen.asked < ASK_AGAIN) return this.smaller(time)
-    screen.asked = time
-    this.pause = []
-    return 'skip'
+    return time - screen.asked < ASK_AGAIN ? this.smaller(time) : this.ask(time)
   }
 
   /** The scene comes onto the screen. After a smooth while it tries the next larger size, where nobody sees the change. True if the size is new. */
@@ -69,18 +70,27 @@ export class Pace {
     return true
   }
 
-  private look(time: number, passed: number): Step {
+  private ask(time: number): Step {
+    screen.asked = time
+    this.pause = []
+    return 'skip'
+  }
+
+  /** Now it knows the screen's beat. If pictures still come later than that, the next few late ones make it draw smaller. One busy moment doesn't. */
+  private look(passed: number): Step {
     this.pause!.push(passed)
     if (this.pause!.length < PAUSE) return 'skip'
     const beat = Math.min(...this.pause!.slice(BUSY))
     this.pause = null
     this.late = 0
     screen.beat = beat > LATE ? beat : 0
-    return screen.beat * SLACK >= this.interval ? 'draw' : this.smaller(time)
+    screen.answers = screen.beat ? screen.answers + 1 : 0
+    return 'draw'
   }
 
   private smaller(time: number): Step {
-    if (time - this.rose < 10) this.failures++
+    // It has tried the larger size, and it was too much. Every time that happens, it waits longer before the next try.
+    if (time - this.rose < 300) this.failures++
     this.level++
     this.late = 0
     this.smooth = 0

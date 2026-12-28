@@ -47,7 +47,7 @@ export function create(canvas,options){
    if(dead)return
    if(calm||options.webgl===false)return fallback()
    // The game takes a last picture of it when a cut goes from one act to another.
-   const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,preserveDrawingBuffer:true})
+   const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false})
    if(!gl?.getExtension('EXT_color_buffer_float'))return fallback()
    renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true})
    renderer.debug.onShaderError=(_,program,v,f)=>{throw Error(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f))}
@@ -73,7 +73,8 @@ export function create(canvas,options){
    function layer(file,kind,x,y,w,h){
      const art=map(file)
      for(const side of kind<2?[0]:[-1,1]){
-       const geo=new T.PlaneGeometry(w,h,Math.ceil(w/6),Math.ceil(h/6))
+       // From kind 3 on nothing bends, so two triangles are enough.
+       const geo=kind>2?new T.PlaneGeometry(w,h):new T.PlaneGeometry(w,h,Math.ceil(w/6),Math.ceil(h/6))
        geo.translate(x+w/2,y+h/2,0)
        add(geo,new T.ShaderMaterial({uniforms:{...u,art:{value:art},kind:{value:kind},side:{value:side},
          rect:{value:new T.Vector4(x,y,w,h)},opacity:{value:1}},
@@ -184,7 +185,7 @@ export function create(canvas,options){
    }
    for(const key in v)if(u[key])u[key].value=v[key]
    u.t.value=t
-   const alpha=[1,v.reset,1-v.reset,v.reset,v.cloud,v.reset,v.shards]
+   const alpha=[v.reset<1?1:0,v.reset,1-v.reset,v.reset,v.cloud,v.reset,v.shards]
    for(const mesh of layers){
      if(mesh===final)continue
      const m=mesh.material.uniforms
@@ -204,7 +205,7 @@ export function create(canvas,options){
      const step=pace.step(now)
      if(step==='skip'){seconds+=dt;frame=requestAnimationFrame(loop);return}
      if(step==='resize')quality(seconds)
-     else if(step==='still')fallback()
+     else if(step==='still'){fallback();if(!running)return}
    }
    draw(seconds+dt)
    if(landing!==null&&performance.now()-landing>=landingMs){draw(seconds);stop();return}
@@ -239,5 +240,7 @@ export function create(canvas,options){
    dead=true;stop();canvas.removeEventListener('webglcontextlost',fallback)
    fire?.dispose();resources.forEach(x=>x.dispose());renderer?.dispose()
  }
- return {ready,start,stop,seek,set,settle,dispose}
+ /** The same picture once more, for whoever wants to copy it: a canvas is empty again after the browser has shown it. */
+ function redraw(){if(renderer&&!still&&!dead)draw(seconds)}
+ return {ready,start,stop,seek,set,settle,redraw,dispose}
 }

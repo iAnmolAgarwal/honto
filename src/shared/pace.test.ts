@@ -21,8 +21,8 @@ beforeEach(forgetTheScreen)
 it.each([24, 25, 30, 48, 50, 60, 75, 120, 144])('stays sharp on a screen with %i pictures a second when the computer is fast', (hertz) => {
   expect(play(new Pace(), { hertz, ms: 5, seconds: 60 })).toMatchObject({ level: 0, stills: 0, resized: 0 })
 })
-it('looks only once whether the screen is slow, for all scenes together', () => {
-  expect(play(new Pace(), { hertz: 30, ms: 5, seconds: 60 }).skipped).toBe(7)
+it('looks twice whether the screen is slow, for all scenes together, and never again', () => {
+  expect(play(new Pace(), { hertz: 30, ms: 5, seconds: 60 }).skipped).toBe(14)
   expect(play(new Pace(), { hertz: 30, ms: 5, seconds: 60, start: 60_000 }).skipped).toBe(0)
 })
 it.each([[20, 1], [30, 2], [50, 3], [60, 3]])('a computer that needs %i ms gets size %i, and then it is smooth', (ms, level) => {
@@ -49,6 +49,29 @@ it('does not go up and down forever on a slow computer', () => {
   let now = 0, resized = 0
   for (let scene = 0; scene < 60; scene++) { if (pace.begin(now)) resized++; const played = play(pace, { hertz: 60, ms: 20, seconds: 5, start: now }); now = played.now; resized += played.resized }
   expect(resized).toBeLessThan(10)
+})
+it('a computer that struggles even at the smallest size is not asked for more', () => {
+  const pace = new Pace()
+  let now = 0
+  for (let scene = 0; scene < 20; scene++) { now = play(pace, { hertz: 60, ms: 130, seconds: 4, start: now }).now; pace.begin(now); expect(pace.level === 3 || scene === 0).toBe(true) }
+})
+it('one long hiccup on a slow screen does not make the picture smaller', () => {
+  const pace = new Pace()
+  let now = 0
+  for (const beats of [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]) { now += beats * 33.4; expect(pace.step(now)).not.toBe('resize') }
+})
+it('a wrong first answer is put right when the computer was only busy', () => {
+  const pace = new Pace()
+  // Busy without a break, so that the pause looks like a screen with 30 pictures a second. Later the same computer is only too slow for the full size.
+  let { now } = play(pace, { hertz: 30, ms: 5, seconds: 1 })
+  now = play(pace, { hertz: 60, ms: 30, seconds: 60, start: now }).now
+  expect(pace.level).toBe(2)
+})
+it('one busy moment does not make the picture smaller', () => {
+  const pace = new Pace()
+  let { now } = play(pace, { hertz: 60, ms: 5, seconds: 1 })
+  now = play(pace, { hertz: 60, ms: 40, seconds: 0.25, start: now }).now
+  expect(play(pace, { hertz: 60, ms: 5, seconds: 10, start: now })).toMatchObject({ level: 0, resized: 0 })
 })
 it('a page that was hidden for a while does not count as late', () => {
   const pace = new Pace()

@@ -13,10 +13,17 @@ const WIDTHS = [1920, 1600, 1280, 960] as const
 
 /** The film and its canvas hold about 500 MB, for 15 seconds of a whole game. So they go once the cut to the next scene is over, and come back when the game has ended. */
 const LET_GO_MS = 3000
+/** The end of a game has its big entrance first. Then the opening loads, in small steps. */
+const COME_BACK_MS = 4000
 
 export function opening(): Scene {
-  let canvas = el('canvas')
-  canvas.hidden = true
+  const fresh = (): HTMLCanvasElement => {
+    const made = el('canvas')
+    made.hidden = true
+    made.addEventListener('webglcontextlost', () => { if (made === canvas) giveUp() })
+    return made
+  }
+  let canvas = fresh()
   const element = el('div', 'scene opening', picture('platform'), canvas)
   let film: (OpeningFilm & { width: number }) | null = null
   let loading: Promise<void> | null = null
@@ -27,25 +34,26 @@ export function opening(): Scene {
   /** Lives as long as the page: what one opening has learned about this computer, the next one starts with. */
   const pace = new Pace()
   let leaving: ReturnType<typeof setTimeout> | undefined
+  let coming: ReturnType<typeof setTimeout> | undefined
 
   const letGo = () => {
     cancelAnimationFrame(frame)
     clearTimeout(leaving)
-    if (!film) return
-    film.dispose?.()
+    if (!loading) return
+    film?.dispose?.()
     film = null
     loading = null
     const old = canvas
-    canvas = el('canvas')
-    canvas.hidden = true
+    canvas = fresh()
     old.replaceWith(canvas)
     old.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
     old.width = old.height = 1
   }
   const giveUp = () => { broken = true; letGo() }
   const resize = () => {
-    const width = Math.min(film!.width, WIDTHS[pace.level] ?? 960)
-    film!.resize?.(width, width * 9 / 16)
+    const width = WIDTHS[pace.level] ?? 960
+    if (!film || canvas.width === width || film.width < width) return
+    film.resize?.(width, width * 9 / 16)
   }
 
   const draw = (now: number) => {
@@ -64,38 +72,49 @@ export function opening(): Scene {
     cancelAnimationFrame(frame)
     canvas.hidden = false
     pace.begin(performance.now())
-    if (pace.level) resize()
+    resize()
     // The first picture is drawn now, or the last one of the time before would flash up.
     draw(performance.now())
   }
   const get = (): Promise<void> => {
     if (broken) return Promise.resolve()
     const mine = canvas
-    mine.addEventListener('webglcontextlost', () => { if (mine === canvas) giveUp() })
-    return loading ??= load(mine).then((loaded) => { film = loaded; if (loaded) roll(); else broken = true }, () => { broken = true /* the still tells it instead */ })
+    // While it loads, the game may have let go of it already. Then what arrives belongs to nobody.
+    return loading ??= load(mine, WIDTHS[pace.level] ?? 960, () => zero !== null).then((loaded) => {
+      if (mine !== canvas) { loaded?.dispose?.(); return }
+      film = loaded
+      if (loaded) roll(); else broken = true
+    }, () => { if (mine === canvas) broken = true /* the still tells it instead */ })
   }
 
   return {
     element,
     ready: get(),
-    play({ at }: Cue) { clearTimeout(leaving); zero = performance.now() - at; void get(); roll() },
+    play({ at }: Cue) { clearTimeout(leaving); clearTimeout(coming); zero = performance.now() - at; void get(); roll() },
     stop(paused) {
       zero = null
       cancelAnimationFrame(frame)
       clearTimeout(leaving)
       if (!paused) leaving = setTimeout(letGo, LET_GO_MS)
     },
-    soon() { clearTimeout(leaving); void get() },
+    soon() {
+      clearTimeout(leaving)
+      clearTimeout(coming)
+      if (!loading) coming = setTimeout(() => void get(), COME_BACK_MS)
+    },
   }
 }
 
-async function load(canvas: HTMLCanvasElement): Promise<(OpeningFilm & { width: number }) | null> {
+async function load(canvas: HTMLCanvasElement, most: number, hurry: () => boolean): Promise<(OpeningFilm & { width: number }) | null> {
   const size = Math.max(screen.width, screen.height, innerWidth) * devicePixelRatio >= 1400 && !matchMedia('(pointer: coarse)').matches ? LARGE : SMALL
-  canvas.width = size.width
-  canvas.height = size.height
+  const width = Math.min(size.width, most), now = { ...size, width, height: width * 9 / 16, hurry }
+  // What it is made for. On a computer that was too slow for that last time, it starts smaller.
+  canvas.width = now.width
+  canvas.height = now.height
   // A browser without a graphics chip says no here.
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance' })
   if (!gl) return null
-  const film = WORLD === 'ink' ? await (await import('./film.js')).openFilm(canvas, gl, size) : await (await import('./shots')).openShots(canvas, gl, size, WORLD)
+  const film = WORLD === 'ink' ? await (await import('./film.js')).openFilm(canvas, gl, now) : await (await import('./shots')).openShots(canvas, gl, now, WORLD)
+  if (now.width < size.width) film.resize?.(now.width, now.height)
   return { ...film, width: size.width }
 }

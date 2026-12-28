@@ -152,7 +152,8 @@ export function create(canvas,options){
    canvas.addEventListener('webglcontextlost',fallback)
    cues=[false,true].map(flag=>texture(eyes(images.alone,images.glance,flag)))
    function layer(name,k,x,y,w,h,box=[x,y,w,h]){
-     const geo=keep(new T.PlaneGeometry(w,h,Math.ceil(w/5),Math.ceil(h/5)))
+     // From kind 3 on nothing bends, so two triangles are enough.
+     const geo=keep(k>2?new T.PlaneGeometry(w,h):new T.PlaneGeometry(w,h,Math.ceil(w/5),Math.ceil(h/5)))
      geo.translate(x+w/2,y+h/2,0)
      const mat=keep(new T.ShaderMaterial({vertexShader,fragmentShader,transparent:true,depthTest:false,side:T.DoubleSide,forceSinglePass:true,
        uniforms:{...u,art:{value:maps[name]??=texture(images[name])},kind:{value:k},box:{value:box}}}))
@@ -189,7 +190,7 @@ export function create(canvas,options){
      const step=pace.step(now)
      if(step==='skip'){time+=dt;frame=requestAnimationFrame(loop);return}
      if(step==='resize')quality()
-     else if(step==='still')fallback()
+     else if(step==='still'){fallback();if(!running)return}
    }
    draw(time+dt);frame=requestAnimationFrame(loop)
  }

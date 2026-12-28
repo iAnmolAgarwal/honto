@@ -88,9 +88,11 @@ void main(){
  q.y-=q.x*.26;
  float lid=1.-smoothstep(1.,4.,abs(q.y+q.x*q.x*.006-4.));
  vec2 uv=(q+vec2(41,20))/vec2(140,-93)+vec2(0,.44);
- float gas=mix(texture2D(last,uv).a,texture2D(hot,uv).a,mixTime);
- float glow=exp(-dot(q/vec2(46,26),q/vec2(46,26)));
- ink+=vec3(1.,.2,.05)*glow*(.12+.7*notice)*(gas+lid*1.8+.17);
+ float far=dot(q/vec2(46,26),q/vec2(46,26));
+ if(far<9.){ // the light of the eye reaches no further
+  float gas=mix(texture2D(last,uv).a,texture2D(hot,uv).a,mixTime);
+  ink+=vec3(1.,.2,.05)*exp(-far)*(.12+.7*notice)*(gas+lid*1.8+.17);
+ }
  gl_FragColor=vec4(ink,1);
 }`
 const lights=`

@@ -18,6 +18,8 @@ export interface Living {
   readonly ready: Promise<void>
   start(): void
   stop(): void
+  /** Draws its last picture again, at once. */
+  redraw?(): void
 }
 export interface LivingOptions {
   /** Where a picture of the module is. */
@@ -55,7 +57,7 @@ export class Alive<Module extends Living> {
   /** Gets it ready before it is needed, so that nobody sees the still drawing first. Settles when it is, or never will be. */
   prepare(): Promise<void> {
     if (calm()) return Promise.resolve()
-    return this.loading ??= this.load().catch((error: unknown) => { console.error(error); this.giveUp() })
+    return this.loading ??= this.load().then(() => this.restSoon(), (error: unknown) => { console.error(error); this.giveUp() })
   }
 
   /** Lets it get something ready that will be on the screen soon. */
@@ -81,9 +83,13 @@ export class Alive<Module extends Living> {
       if (this.host) return
       this.module?.stop()
       this.canvas.remove()
-      clearTimeout(this.resting)
-      this.resting = setTimeout(() => this.rest(), REST_MS)
+      this.restSoon()
     })
+  }
+
+  private restSoon(): void {
+    clearTimeout(this.resting)
+    this.resting = setTimeout(() => this.rest(), REST_MS)
   }
 
   /** Off the screen it needs its pictures, but no canvas to draw on. */
@@ -127,6 +133,7 @@ export class Alive<Module extends Living> {
     const last = el('canvas', 'alive')
     last.width = this.canvas.width
     last.height = this.canvas.height
+    this.module?.redraw?.()
     last.getContext('2d')?.drawImage(this.canvas, 0, 0)
     this.last = last
     old.append(last)
