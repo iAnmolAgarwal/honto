@@ -2,14 +2,14 @@
 import type { Cue, Scene } from '../screen/scenes'
 import { calm } from '../shared/calm'
 import { el } from '../shared/dom'
+import { Pace } from '../shared/pace'
 import { picture } from '../shared/pictures'
 import { WORLD } from '../shared/world'
 import type { OpeningFilm } from './film.js'
 
 const LARGE = { width: 1920, height: 1080, shrink: false } as const
 const SMALL = { width: 1280, height: 720, shrink: true } as const
-/** Below this many pictures in a second it looks broken, and the still looks better. */
-const FEWEST = 14
+const WIDTHS = [1920, 1600, 1280, 960] as const
 
 /** The film and its canvas hold about 500 MB, for 15 seconds of a whole game. So they go once the cut to the next scene is over, and come back when the game has ended. */
 const LET_GO_MS = 3000
@@ -18,19 +18,21 @@ export function opening(): Scene {
   let canvas = el('canvas')
   canvas.hidden = true
   const element = el('div', 'scene opening', picture('platform'), canvas)
-  let film: OpeningFilm | null = null
+  let film: (OpeningFilm & { width: number }) | null = null
   let loading: Promise<void> | null = null
   /** It can't be drawn here, or not fast enough. The still tells it from now on. */
   let broken = false
   let zero: number | null = null
   let frame = 0
-  let counted = { from: 0, frames: 0 }
+  /** Lives as long as the page: what one opening has learned about this computer, the next one starts with. */
+  const pace = new Pace()
   let leaving: ReturnType<typeof setTimeout> | undefined
 
   const letGo = () => {
     cancelAnimationFrame(frame)
     clearTimeout(leaving)
     if (!film) return
+    film.dispose?.()
     film = null
     loading = null
     const old = canvas
@@ -41,26 +43,30 @@ export function opening(): Scene {
     old.width = old.height = 1
   }
   const giveUp = () => { broken = true; letGo() }
-  document.addEventListener('visibilitychange', () => { counted = { from: performance.now(), frames: 0 } })
+  const resize = () => {
+    const width = Math.min(film!.width, WIDTHS[pace.level] ?? 960)
+    film!.resize?.(width, width * 9 / 16)
+  }
 
-  const draw = () => {
+  const draw = (now: number) => {
     if (!film || zero === null) return
-    const now = performance.now()
-    counted.frames++
-    if (now - counted.from >= 1000) {
-      if (counted.frames < FEWEST) { giveUp(); return }
-      counted = { from: now, frames: 0 }
-    }
-    try { film.renderAt((now - zero) / 1000, calm()) } catch (error) { console.error(error); giveUp(); return }
     frame = requestAnimationFrame(draw)
+    const step = pace.step(now)
+    if (step === 'skip') return
+    if (step === 'still') { giveUp(); return }
+    try {
+      if (step === 'resize') resize()
+      film.renderAt((performance.now() - zero) / 1000, calm())
+    } catch (error) { console.error(error); giveUp() }
   }
   const roll = () => {
     if (!film || zero === null) return
     cancelAnimationFrame(frame)
     canvas.hidden = false
-    counted = { from: performance.now(), frames: 0 }
+    pace.begin(performance.now())
+    if (pace.level) resize()
     // The first picture is drawn now, or the last one of the time before would flash up.
-    draw()
+    draw(performance.now())
   }
   const get = (): Promise<void> => {
     if (broken) return Promise.resolve()
@@ -83,12 +89,13 @@ export function opening(): Scene {
   }
 }
 
-async function load(canvas: HTMLCanvasElement): Promise<OpeningFilm | null> {
+async function load(canvas: HTMLCanvasElement): Promise<(OpeningFilm & { width: number }) | null> {
   const size = Math.max(screen.width, screen.height, innerWidth) * devicePixelRatio >= 1400 && !matchMedia('(pointer: coarse)').matches ? LARGE : SMALL
   canvas.width = size.width
   canvas.height = size.height
   // A browser without a graphics chip says no here.
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance' })
   if (!gl) return null
-  return WORLD === 'ink' ? (await import('./film.js')).openFilm(canvas, gl, size) : (await import('./shots')).openShots(canvas, gl, size, WORLD)
+  const film = WORLD === 'ink' ? await (await import('./film.js')).openFilm(canvas, gl, size) : await (await import('./shots')).openShots(canvas, gl, size, WORLD)
+  return { ...film, width: size.width }
 }

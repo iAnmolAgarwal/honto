@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {furnace} from './gas.js'
 import {vertex,fragment} from './arena-paint.js'
+import { Pace } from '../shared/pace.ts'
 
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 const act=(x,rise,hold,fall)=>ease(x/rise)-ease((x-rise-hold)/fall)
@@ -20,14 +21,15 @@ export function create(canvas,options){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(360/Math.PI*Math.atan(470.5/1260),16/9,1,110)
  const calm=options.calm||matchMedia('(prefers-reduced-motion: reduce)').matches||new URLSearchParams(location.search).has('calm')
  const u={},resources=[],layers=[]
- let renderer,fire,final,frame,previous,seconds=0,slow=0,level=options.level??0,dead=false,still=false
+ let renderer,fire,final,frame,previous,seconds=0,dead=false,still=false
  let running=false
+ const pace=new Pace(options.level??0)
  let mood=moods.includes(options.mood)?options.mood:'faceoff',since=0,rate=1,from=null,current,landing=null,landingMs=182,endings
  for(const k of 't breath lean jaw blink hot last mixTime gaze crack grip drop rise dust dim motion shock press curl0 curl1 curl2 curl3 curl4'.split(' '))u[k]={value:0}
  function quality(t){
    if(!t)fire?.dispose()
-   renderer.setSize([1920,1600,1280,960][level],[1080,900,720,540][level],false)
-   fire=furnace(renderer,[270,192,144,96][level],t?fire:null,0)
+   renderer.setSize([1920,1600,1280,960][pace.level],[1080,900,720,540][pace.level],false)
+   fire=furnace(renderer,[270,192,144,96][pace.level],t?fire:null,0)
  }
  function fallback(){
    still=true
@@ -196,9 +198,10 @@ export function create(canvas,options){
    const dt=previous?Math.min(.06,(now-previous)/1000):0
    previous=now
    if(!still&&landing===null){
-     slow=Math.max(0,slow+(dt>=(level===3 ? .06:.021)?2:-1))
-     if(slow>=8&&level<3){level++;quality(seconds);slow=0}
-     else if(slow>=24)fallback()
+     const step=pace.step(now)
+     if(step==='skip'){seconds+=dt;frame=requestAnimationFrame(loop);return}
+     if(step==='resize')quality(seconds)
+     else if(step==='still')fallback()
    }
    draw(seconds+dt)
    if(landing!==null&&performance.now()-landing>=landingMs){draw(seconds);stop();return}
@@ -208,17 +211,17 @@ export function create(canvas,options){
  function stop(){running=false;cancelAnimationFrame(frame);frame=previous=0}
  function start(){
    running=true
-   return ready.then(()=>{if(running&&!dead&&!frame)frame=requestAnimationFrame(loop)})
+   return ready.then(()=>{if(running&&!dead&&!frame){if(!still&&landing===null&&pace.begin(performance.now()))quality(seconds);frame=requestAnimationFrame(loop)}})
  }
  async function seek(t){
    await ready;stop();since=0;landing=from=null
-   if(!still&&level){level=0;quality(0)}
+   if(!still&&pace.level){pace.level=0;quality(0)}
    draw(Math.max(0,t))
  }
  /** `cut`: something else was on the screen, so nothing blends into it. `at`: how many seconds of it are over already. */
  function set(next,{cut=false,at=0,speed=1}={}){
    if(!moods.includes(next))return
-   if(landing!==null){landing=null;if(level&&!still)quality(seconds)}
+   if(landing!==null){landing=null;if(pace.level&&!still)quality(seconds)}
    since=seconds-at;from=cut?null:current;mood=next;rate=speed
  }
  /** Becomes the drawing in which the leap begins. `mirrored`: that drawing is turned over, and this scene isn't. */

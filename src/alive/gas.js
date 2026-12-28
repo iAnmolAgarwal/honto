@@ -64,7 +64,7 @@ export function furnace(renderer,width,previous,lean=1) {
   const measure=pass('gl_FragColor=vec4(.5*(S(v+X).x-S(v-X).x+S(v+Y).y-S(v-Y).y));')
   const relax=pass('gl_FragColor=vec4(.25*(P(v+X)+P(v-X)+P(v+Y)+P(v-Y)-texture2D(divergence,v).x));')
   const project=pass('vec4 s=S(v);s.xy-=.5*vec2(P(v+X)-P(v-X),P(v+Y)-P(v-Y));gl_FragColor=s;')
-  let tick=0
+  let tick=0,former=null
   function reset(){
     renderer.setClearColor(0,0)
     for(const target of targets){renderer.setRenderTarget(target);renderer.clear()}
@@ -79,7 +79,7 @@ export function furnace(renderer,width,previous,lean=1) {
     copy(a,old.a);copy(b,old.b)
     tick=old.tick
     renderer.setRenderTarget(null)
-    previous.dispose()
+    former=previous
   }
   return {
     snapshot(){return {a,b,tick}},
@@ -92,10 +92,11 @@ export function furnace(renderer,width,previous,lean=1) {
         measure(div,temp)
         for(let i=0;i<6;i++){relax(q,temp);[p,q]=[q,p]}
         project(b,temp);[a,b]=[b,a]
+        former?.dispose();former=null
       }
       renderer.setRenderTarget(null)
       u.hot.value=a.texture;u.last.value=b.texture;u.mixTime.value=t*30-n
     },
-    dispose(){for(const x of [...materials,...targets,quad.geometry])x.dispose()}
+    dispose(){former?.dispose();for(const x of [...materials,...targets,quad.geometry])x.dispose()}
   }
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { Pace } from '../shared/pace.ts'
 
 const files = {
   'lie-caught':'last-safe-lie', 'truth-believed':'last-safe-truth',
@@ -347,11 +348,12 @@ export function create(canvas,options) {
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(42,16/9,1,100)
   const u={matte:{value:null},layer:{value:0},size:{value:new T.Vector2()},art:{value:null}}
   for(const key of ['t','mode','live','enter','breath','gust','resolution'])u[key]={value:0}
-  let renderer,mesh,runner,chips,active,queued,loading,requested,frame=0,last=0,time=0,slow=0
-  let running=false,failed=false,dead=false,level=options.level??0
+  let renderer,mesh,runner,chips,active,queued,loading,requested,frame=0,last=0,time=0
+  const pace=new Pace(options.level??0)
+  let running=false,failed=false,dead=false
   const ease=x=>{x=T.MathUtils.clamp(x,0,1);return x*x*(3-2*x)}
   function quality(){
-    const width=[1920,1600,1280,960][level]
+    const width=[1920,1600,1280,960][pace.level]
     renderer.setSize(width,width*9/16,false)
     u.resolution.value=width
   }
@@ -398,9 +400,10 @@ export function create(canvas,options) {
     frame=0
     if(!running||dead||failed||!active)return
     const dt=last?(now-last)/1000:0;last=now
-    slow=Math.max(0,slow+(dt>(level===3?1/17:.021)?2:-1))
-    if(level<3&&slow>=8){level++;quality();slow=0}
-    else if(slow>=24)return fallback()
+    const step=pace.step(now)
+    if(step==='skip'){time+=Math.min(.1,dt);frame=requestAnimationFrame(loop);return}
+    if(step==='resize')quality()
+    else if(step==='still')return fallback()
     try{draw(time+Math.min(.1,dt))}catch(e){error(e);return}
     frame=requestAnimationFrame(loop)
   }
@@ -444,7 +447,8 @@ export function create(canvas,options) {
     u.mode.value=m;u.size.value.set(m<4?960:836,m<4?540:470.25)
     camera.fov=360/Math.PI*Math.atan(u.size.value.y/1440)
     camera.updateProjectionMatrix()
-    last=slow=0
+    last=0
+    if(pace.begin(performance.now()))quality()
     canvas.style.visibility=''
     draw(0);wake()
   }

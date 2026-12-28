@@ -1,6 +1,7 @@
 // Made by Astra in lab/arena3d. This copy leads now.
 
 import * as T from 'three'
+import { Pace } from '../shared/pace.ts'
 
 // Both eyes are clipped once in source space. The cue never enters the motion rig.
 export function eyes(art,glance,along){
@@ -113,7 +114,8 @@ void main(){
 export function create(canvas,options){
  const calm=options.calm||matchMedia('(prefers-reduced-motion: reduce)').matches||new URLSearchParams(location.search).has('calm')
  let still=calm||options.webgl===false,along=options.look==='along'
- let renderer,frame,previous,time=0,dead=false,running=false,level=options.level??0,slow=0
+ const pace=new Pace(options.level??0)
+ let renderer,frame,previous,time=0,dead=false,running=false
  const maps={},images={},resources=[],scene=new T.Scene()
  const camera=new T.PerspectiveCamera(360/Math.PI*Math.atan(470.5/1260),16/9,1,110)
  const u={t:{value:0},blink:{value:0},reach:{value:0},entry:{value:0},cue:{value:null}}
@@ -137,7 +139,7 @@ export function create(canvas,options){
    })
    canvas.style.background='url('+stills[+along]+') center/cover'
  }
- function quality(){renderer.setSize([1920,1600,1280,960][level],[1080,900,720,540][level],false)}
+ function quality(){renderer.setSize([1920,1600,1280,960][pace.level],[1080,900,720,540][pace.level],false)}
  async function setup(){
    await Promise.all((still?['alone','glance']:['alone','glance','hollow','wraith','witness','smokeA']).map(async name=>{
      const im=new Image();im.src=options.url(name+'.webp');await im.decode();images[name]=im
@@ -184,16 +186,17 @@ export function create(canvas,options){
  function loop(now){
    const dt=previous?Math.min(.06,(now-previous)/1000):0;previous=now
    if(!still){
-     slow=Math.max(0,slow+(dt>=(level===3 ? .06 : .021)?2:-1))
-     if(slow>=8&&level<3){level++;quality();slow=0}
-     else if(slow>=24)fallback()
+     const step=pace.step(now)
+     if(step==='skip'){time+=dt;frame=requestAnimationFrame(loop);return}
+     if(step==='resize')quality()
+     else if(step==='still')fallback()
    }
    draw(time+dt);frame=requestAnimationFrame(loop)
  }
  const ready=setup().catch(e=>{console.error(e);fallback()})
  function stop(){running=false;cancelAnimationFrame(frame);frame=previous=0}
- function start(){running=true;return ready.then(()=>{if(running&&!dead&&!frame)frame=requestAnimationFrame(loop)})}
- async function seek(t){await ready;stop();if(!still&&level){level=0;quality()}draw(Math.max(0,t))}
+ function start(){running=true;return ready.then(()=>{if(running&&!dead&&!frame){if(!still&&pace.begin(performance.now()))quality();frame=requestAnimationFrame(loop)}})}
+ async function seek(t){await ready;stop();if(!still&&pace.level){pace.level=0;quality()}draw(Math.max(0,t))}
  function look(dir){along=dir==='along';if(stills)fallback();else if(cues)draw(time)}
  /** Comes out of the smoke again. `at`: how many seconds of it are over already. */
  function appear(at){time=at}

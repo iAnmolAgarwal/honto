@@ -1,6 +1,7 @@
 // Made by Astra. `speed` is for one player, whose giant picks somebody in one second instead of three.
 import * as T from 'three'
 import {furnace} from './gas.js'
+import { Pace } from '../shared/pace.ts'
 
 const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
 // Trace in a 1000 x 600 window starting at (610,320). The last arc of
@@ -111,11 +112,12 @@ export function create(canvas,options){
  for(const name of 't show lit shade reach turn breath lift hot last mixTime'.split(' '))u[name]={value:0}
  u.tint={value:new T.Color()};u.drift={value:new T.Vector2()}
  let renderer,fire,next,lights,frame,previous,dead=false,still=false,running=false
- let gasOrigin=0,time=0,level=options.level??0,slow=0,mode='search',since=0,rate=1,phase=3
+ const pace=new Pace(options.level??0)
+ let gasOrigin=0,time=0,mode='search',since=0,rate=1,phase=3
  function quality(reset=false){
-   renderer.setSize([1920,1600,1280,960][level],[1080,900,720,540][level],false)
+   renderer.setSize([1920,1600,1280,960][pace.level],[1080,900,720,540][pace.level],false)
    if(reset)fire?.dispose()
-   fire=furnace(renderer,[270,192,144,96][level],reset?null:fire,0)
+   fire=furnace(renderer,[270,192,144,96][pace.level],reset?null:fire,0)
  }
  function layer(image,kind,x,y,w,h,path,joint){
    const sheet=document.createElement('canvas')
@@ -210,16 +212,17 @@ export function create(canvas,options){
  function loop(now){
    frame=0
    const dt=previous?(now-previous)/1000:0;previous=now
-   slow=Math.max(0,slow+(dt>(level===3?1/17:.021)?2:-1))
-   if(level<3&&slow>=8){level++;quality();slow=0}
-   else if(slow>=24)return fallback()
+   const step=pace.step(now)
+   if(step==='skip'){time+=Math.min(dt,.1);if(running)frame=requestAnimationFrame(loop);return}
+   if(step==='resize')quality()
+   else if(step==='still')return fallback()
    draw(time+Math.min(dt,.1))
    if(running)frame=requestAnimationFrame(loop)
  }
  const ready=setup().catch(e=>{console.error(e);fallback()})
  function stop(){running=false;cancelAnimationFrame(frame);frame=previous=0}
- function start(){running=true;return ready.then(()=>{if(running&&!dead&&!still&&!frame)frame=requestAnimationFrame(loop)})}
- async function seek(t){await ready;stop();if(!still&&!dead&&level){level=0;quality(true)}draw(Math.max(0,t))}
+ function start(){running=true;return ready.then(()=>{if(running&&!dead&&!still&&!frame){if(pace.begin(performance.now()))quality();frame=requestAnimationFrame(loop)}})}
+ async function seek(t){await ready;stop();if(!still&&!dead&&pace.level){pace.level=0;quality(true)}draw(Math.max(0,t))}
  function act(name,colour,speed=1){
    if(mode==='raise')gasOrigin+=time-since
    phase=mode==='search'&&time>since?(time-since)*rate:3

@@ -1,5 +1,5 @@
 // The opening film, drawn live. The picture depends only on the time: renderAt(4.2) is always the same frame.
-import { THREE, ASP, clamp, lerp, seg, smooth, outExpo, outCubic, inCubic, outBack, on, hash, rng, ray, floorDepth, load, card, resetCard, stones, strokes, makePost, inkSky, makeTitle, birds, roofFloor } from './engine.js';
+import { THREE, ASP, clamp, lerp, seg, smooth, outExpo, outCubic, inCubic, outBack, on, hash, rng, ray, floorDepth, load, card, resetCard, stones, strokes, makePost, inkSky, makeTitle, birds, roofFloor, tex } from './engine.js';
 import { makeTransitions, seconds, seen } from './transitions.js';
 import { ribbon } from './ribbon.js';
 import { OPENING } from './cues.ts';
@@ -81,7 +81,7 @@ const EYE = ray(925, 158, giantDepth(925, 158) - 1), EYEL = EYE.clone().sub(ray(
 /** The giant. rise: 0 = out of sight below, 1 = the drawing exactly. */
 const giant = (t, rise, handUp = rise, over = 0) => {
   show('P1', 'handL', 'handR'); const b = Math.sin(t * 2.4 - .6), g = C.P1; g.u.uBreath.value = b * 1.7; wind(g, t, .50, .505, .17, .16, .45, 9, 3.2); g.u.uTime.value = t; g.position.y += -40 * (1 - rise) + over;
-  if (rise < 1) g.u.uRise.value.set(lerp(.8, 1.15, rise) + 2.4 * smooth(seg(rise, .55, .97)), 1, 0, 1);
+  if (rise < 1) g.u.uRise.value.set(lerp(.8, 1.15, rise) + 2.4 * smooth(seg(rise, .55, .97)), 1, 0, 1); else sky.visible = false; // the whole giant covers it
   for (const [k, s] of [['handL', 0], ['handR', 1.4]]) { const m = C[k]; m.u.uTime.value = t + s; m.u.uFinger.value = .28; m.position.y += .35 * Math.sin(t * 2.4 - .9 - s * .3) - 26 * (1 - handUp) + over * .6; m.u.uLit.value = .35; m.u.uL.value.set(0, .8, .7); }
   far('P1', 'handL', 'handR');
 };
@@ -173,7 +173,7 @@ function exposure(t) {
 function drawShot(s, t, target) {
   if (CALM) t = s.at;
   for (const m of Object.values(C)) { m.visible = false; resetCard(m); m.quaternion.identity(); } for (const p of Object.values(props)) p.visible = false; floorL.u.uExp.value = floorR.u.uExp.value = 1; for (const s2 of [wind1, rush, spout]) s2.u.uOp.value = 1;
-  sky.u.uExp.value = 1; sky.u.uBack.value.set(0, .1, -1, 0); sky.u.uTime.value = on(t, 12); post.reset(); post.u.uTime.value = on(t, 12); title.u.uTime.value = on(t, 12);
+  sky.visible = true; sky.u.uExp.value = 1; sky.u.uBack.value.set(0, .1, -1, 0); sky.u.uTime.value = on(t, 12); post.reset(); post.u.uTime.value = on(t, 12); title.u.uTime.value = on(t, 12);
   sink = 1; const q = t - s.at, over = s.run(CALM ? s.calm : q);
   if (!CALM) post.u.uFade.value = exposure(t) * sink;
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); post.draw(scene, cam, target, over || null);
@@ -184,5 +184,9 @@ function renderAt(t, calm) {
 }
 // A warm-up uploads every picture and compiles every shader. It takes a breath after each frame, so the page stays alive meanwhile.
 cuts.warm(); for (const s of SHOTS) for (const d of [0, .5, 1.6]) { await breath(); renderAt(s.at + d, false); }
-return { renderAt };
+return {
+  renderAt,
+  resize(w, h) { renderer.setSize(w, h, false); post.resize(w, h); picA.setSize(w, h); picB.setSize(w, h); },
+  dispose() { for (const name of Object.keys(tex)) delete tex[name]; },
+};
 }

@@ -1,6 +1,7 @@
 // Made by Astra.
 import * as T from 'three'
 import {furnace} from './gas.js'
+import { Pace } from '../shared/pace.ts'
 
 // Positions in the 1280-wide study. First fill the existing outstretched hands.
 const hands=[[619,289],[291,86],[1053,331],[298,240],[735,99],[751,350],[136,127],[956,257],[526,80],[485,193],[920,400],[915,163],[114,242],[776,196],[1065,230]]
@@ -135,14 +136,15 @@ export function create(canvas,options){
  const u={focus:{value:new T.Vector2()},art:{value:null}}
  for(const key of ['t','breath','notice','last','hot','mixTime'])u[key]={value:0}
  const geo=new T.InstancedBufferGeometry(),pool=[],groups=[]
- let renderer,fire,level=options.level??0,slow=0,time=0,previous=0,frame,running=false,dead=false,broken=false
+ const pace=new Pace(options.level??0)
+ let renderer,fire,time=0,previous=0,frame,running=false,dead=false,broken=false
  const entries=[]
  let firstCall=true
  const keep=x=>{pool.push(x);return x}
  function quality(reset=false){
    if(reset){fire?.dispose();fire=null}
-   renderer.setSize([1920,1600,1280,960][level],[1080,900,720,540][level],false)
-   fire=furnace(renderer,[270,192,144,96][level],fire,0)
+   renderer.setSize([1920,1600,1280,960][pace.level],[1080,900,720,540][pace.level],false)
+   fire=furnace(renderer,[270,192,144,96][pace.level],fire,0)
  }
  function fallback(){
    if(dead||broken)return
@@ -257,21 +259,22 @@ export function create(canvas,options){
  function loop(now){
    const dt=previous?Math.min(.06,(now-previous)/1000):0
    previous=now
-   slow=Math.max(0,slow+(dt>(level===3?1/17:.021)?2:-1))
-   if(slow>=8&&level<3){level++;quality();slow=0}
-   else if(slow>=24)return fallback()
+   const step=pace.step(now)
+   if(step==='skip'){time+=dt;frame=requestAnimationFrame(loop);return}
+   if(step==='resize')quality()
+   else if(step==='still')return fallback()
    draw(time+dt)
    if(running)frame=requestAnimationFrame(loop)
  }
  const ready=setup().catch(e=>{console.error(e);fallback()})
  function start(){
    running=true
-   return ready.then(()=>{if(running&&!frame&&!dead&&!broken)frame=requestAnimationFrame(loop)})
+   return ready.then(()=>{if(running&&!frame&&!dead&&!broken){if(pace.begin(performance.now()))quality();frame=requestAnimationFrame(loop)}})
  }
  function stop(){running=false;cancelAnimationFrame(frame);frame=previous=0}
  async function seek(t){
    await ready;stop()
-   if(level&&!broken&&!dead){level=0;quality(true)}
+   if(pace.level&&!broken&&!dead){pace.level=0;quality(true)}
    draw(Math.max(0,t))
  }
  function dispose(){

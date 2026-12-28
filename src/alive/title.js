@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {furnace} from './gas.js'
 import {face,people,vertex,fragment} from './paint.js'
+import { Pace } from '../shared/pace.ts'
 
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 const act=(x,rise,hold,fall)=>ease(x/rise)-ease((x-rise-hold)/fall)
@@ -22,7 +23,7 @@ function surface(){
 export function create(canvas,options={}){
   // The game passes its own addresses, and hears when the still has to take over.
   const url=options.url??(file=>new URL(file,import.meta.url).href)
-  let renderer,fire,frame,seconds=0,previous=0,slow=0,tired=0,level=options.level??0,joined=-10,dead=false,still=false
+  let renderer,fire,frame,seconds=0,previous=0,joined=-10,dead=false,still=false
   const calm=options.calm||matchMedia('(prefers-reduced-motion: reduce)').matches||new URLSearchParams(location.search).has('calm')
   const resources=[],scene=new T.Scene()
   const camera=new T.PerspectiveCamera(360/Math.PI*Math.atan(311/840),16/9,1,100)
@@ -55,10 +56,11 @@ export function create(canvas,options={}){
     mesh.renderOrder=scene.children.length;mesh.frustumCulled=false
     scene.add(mesh);resources.push(map,geometry,mat)
   }
+  const pace=new Pace(options.level??0)
   function quality(t){
     if(!t)fire?.dispose()
-    renderer.setSize([1920,1600,1280,960][level],[1080,900,720,540][level],false)
-    fire=furnace(renderer,[270,192,144,96][level],t?fire:null)
+    renderer.setSize([1920,1600,1280,960][pace.level],[1080,900,720,540][pace.level],false)
+    fire=furnace(renderer,[270,192,144,96][pace.level],t?fire:null)
   }
   function fallback(){
     still=true
@@ -129,23 +131,21 @@ export function create(canvas,options={}){
   function loop(now){
     const dt=previous?Math.min(.06,(now-previous)/1000):0
     previous=now
-    if(!still&&level<3){
-      slow=Math.max(0,slow+(dt>.021?2:-1))
-      if(slow>=8){level++;quality(seconds);slow=0}
-    }else if(!still){
-      // Under 17 pictures a second at the smallest size: the still looks better.
-      tired=Math.max(0,tired+(dt>=.06?1:-1))
-      if(tired>=20)fallback()
+    if(!still){
+      const step=pace.step(now)
+      if(step==='skip'){seconds+=dt;frame=requestAnimationFrame(loop);return}
+      if(step==='resize')quality(seconds)
+      else if(step==='still')fallback()
     }
     draw(seconds+dt)
     if(!still||calm)frame=requestAnimationFrame(loop)
   }
   const ready=setup().catch(e=>{console.error(e);fallback()})
   function stop(){cancelAnimationFrame(frame);frame=previous=0}
-  function start(){ready.then(()=>{if(!dead&&!frame)frame=requestAnimationFrame(loop)})}
+  function start(){ready.then(()=>{if(!dead&&!frame){if(!still&&pace.begin(performance.now()))quality(seconds);frame=requestAnimationFrame(loop)}})}
   async function seek(t){
     await ready;stop();joined=-10
-    if(!still&&level){level=0;quality(0)}
+    if(!still&&pace.level){pace.level=0;quality(0)}
     draw(Math.max(0,t))
   }
   function join(colour){if(seconds-joined>.95){joined=seconds;u.tint.value.set(colour).convertLinearToSRGB()}}
