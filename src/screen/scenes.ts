@@ -8,6 +8,7 @@ import { calm } from '../shared/calm'
 import { el } from '../shared/dom'
 import { LAST_PICTURES, picture, type Picture } from '../shared/pictures'
 import { WORLD, WORLDS } from '../shared/world'
+import { livingTitle } from '../alive/scene'
 import { BONES } from '../living/bones'
 import { LivingLayer } from '../living/layer'
 import { opening } from '../opening/scene'
@@ -60,7 +61,7 @@ const layer = LIVING && new LivingLayer(LIVING)
 const SPIRIT_MOUTH: Point = { x: 0.529, y: 0.241 }
 
 export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
-  'waiting': still('giant', 'at-face'),
+  'waiting': WORLD === 'ink' ? livingTitle : still('giant', 'at-face'),
   'lobby': still('lobby'),
   'opening': opening,
   'rule': still('platform', 'dim'),

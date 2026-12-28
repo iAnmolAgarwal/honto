@@ -91,7 +91,7 @@ async function main(): Promise<void> {
 
   signal('SIGSTOP'); await sleep(14_000); signal('SIGCONT')
   await until('the pause after the sleep', () => screen.view?.kind === 'paused')
-  assert.match(host.view!.now, /asleep/)
+  await until('the host to be told why', () => /asleep/.test(host.view!.now))
   await press()
   await until('the same secret again', () => picked.view?.kind === 'secret' && picked.view.safe === secret.safe)
   console.log('Fourteen seconds of sleep: the game pauses, and the picked person keeps the secret and the time')
