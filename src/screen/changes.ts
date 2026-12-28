@@ -1,8 +1,6 @@
 /**
- * The one place where the big screen and the solo page go from one view to the next. For now every change is a plain cut.
- * To use a transition, write it as a `Transition` and name it in `TRANSITIONS`, under the scene that it leads to.
+ * The one place where the big screen and the solo page go from one view to the next. Which change gets which cut is in `cuts.ts`; the others are plain.
  */
-import { calm } from '../shared/calm'
 import { el } from '../shared/dom'
 import type { SceneName } from './scenes'
 
@@ -20,29 +18,32 @@ export interface Transition {
   readonly draw: (at: number, pictures: Pictures) => void
 }
 
-const TRANSITIONS: Partial<Record<SceneName, Transition>> = {}
+export type CutFor = (from: SceneName, to: SceneName) => Transition | undefined
 
 /** Browsers stop drawing a page that nobody sees. After this much extra time the change is finished anyway. */
 const SPARE_MS = 150
 
 export class Changes {
   private readonly place: HTMLElement
-  private readonly transitions: Partial<Record<SceneName, Transition>>
+  private readonly cutFor: CutFor
   private current: HTMLElement | null = null
+  private showing: SceneName | null = null
   private end: (() => void) | null = null
 
-  constructor(place: HTMLElement, transitions = TRANSITIONS) {
+  constructor(place: HTMLElement, cutFor: CutFor) {
     this.place = place
-    this.transitions = transitions
+    this.cutFor = cutFor
   }
 
   /** Shows `to` from now on. If an earlier change is still playing it ends at once: the newest view always wins. `gone` is called when the old view has left. */
   show(to: HTMLElement, scene: SceneName, gone: () => void = () => {}): void {
     this.finish()
     const from = this.current
+    const before = this.showing
     this.current = to
+    this.showing = scene
     this.place.append(to)
-    if (!from) return
+    if (!from || !before) return
     from.inert = true
 
     const over = el('div', 'over')
@@ -59,7 +60,7 @@ export class Changes {
       gone()
     }
 
-    const transition = calm() ? undefined : this.transitions[scene]
+    const transition = this.cutFor(before, scene)
     if (!transition) { this.end(); return }
     this.place.append(over)
     const start = performance.now()

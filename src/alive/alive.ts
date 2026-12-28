@@ -33,6 +33,8 @@ export class Alive<Module extends Living> {
   private act: (module: Module, cut: boolean) => void = () => {}
   /** It was on the screen until now, and nobody has taken over yet. */
   private leaving = false
+  /** The last picture of a scene that is still leaving in a cut, while the canvas is in the next one already. */
+  private last: HTMLCanvasElement | null = null
 
   constructor(open: (canvas: HTMLCanvasElement, options: LivingOptions) => Promise<Module>) { this.open = open }
 
@@ -56,6 +58,7 @@ export class Alive<Module extends Living> {
 
   /** The old scene leaves before the new one plays. Only if the new one doesn't want this too does it stop. */
   leave(host: HTMLElement): void {
+    if (this.last?.parentElement === host) { this.last.remove(); this.last = null }
     if (this.host !== host) return
     this.host = null
     this.leaving = true
@@ -77,9 +80,25 @@ export class Alive<Module extends Living> {
 
   private wake(cut: boolean): void {
     if (!this.module || !this.host) return
+    if (this.canvas.parentElement !== this.host) {
+      this.leavePicture()
+      this.host.append(this.canvas)
+    }
     this.act(this.module, cut)
-    if (this.canvas.parentElement !== this.host) this.host.append(this.canvas)
     this.module.start()
+  }
+
+  private leavePicture(): void {
+    this.last?.remove()
+    this.last = null
+    const old = this.canvas.parentElement
+    if (!old?.isConnected) return
+    const last = el('canvas', 'alive')
+    last.width = this.canvas.width
+    last.height = this.canvas.height
+    last.getContext('2d')?.drawImage(this.canvas, 0, 0)
+    this.last = last
+    old.append(last)
   }
 
   private giveUp(): void {

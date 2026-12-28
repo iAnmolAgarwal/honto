@@ -44,7 +44,8 @@ export function create(canvas,options){
    }))
    if(dead)return
    if(calm||options.webgl===false)return fallback()
-   const gl=canvas.getContext('webgl2',{alpha:true,antialias:false})
+   // The game takes a last picture of it when a cut goes from one act to another.
+   const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,preserveDrawingBuffer:true})
    if(!gl?.getExtension('EXT_color_buffer_float'))return fallback()
    renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true})
    renderer.debug.onShaderError=(_,program,v,f)=>{throw Error(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f))}

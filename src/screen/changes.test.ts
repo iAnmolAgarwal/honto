@@ -15,7 +15,7 @@ class Box {
 const view = (): HTMLElement => new Box() as unknown as HTMLElement
 const wipe = (draw: Transition['draw'] = () => {}): Transition => ({ ms: 400, draw })
 let place: Box
-const start = (transition: Transition) => new Changes(place as unknown as HTMLElement, { 'faceoff': transition, 'leap': transition })
+const start = (transition: Transition) => new Changes(place as unknown as HTMLElement, (_from, to) => to === 'faceoff' || to === 'leap' ? transition : undefined)
 
 beforeEach(() => {
   place = new Box()

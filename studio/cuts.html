@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Honto · Cuts</title>
+<style>
+@font-face{font-family:ink;src:url(/fonts/reggae-one.woff2)}
+body{margin:0;background:#090909;display:grid;place-items:center;height:100dvh}
+main{position:relative;width:min(100vw,177.7778dvh);aspect-ratio:16/9;overflow:hidden;container-type:inline-size}
+section,div,img,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+section{background:#080808}
+button{position:absolute;bottom:4%;left:4%;color:#fff9ee;text-shadow:0 0 1cqw #000,0 0 2cqw #000;font:5.6cqw/1.08 ink;text-transform:uppercase;text-align:left;background:none;border:0}
+</style>
+<main>
+<section inert><img alt=""><button>本当</button></section>
+<section><img alt=""><canvas></canvas><button>52 people are<br>inside the giant</button></section>
+<div></div>
+</main>
+<script type="module">
+import {makeCut,dissolve} from '../src/screen/cuts.ts'
+import {create} from '../src/alive/lobby.js'
+import {calm} from '../src/shared/calm.ts'
+const q=new URLSearchParams(location.search)
+const [from,to,over]=document.querySelector('main').children
+const pictures={from,to,over}
+const id=q.get('cut')==='T2short'?'short':q.get('cut')||'T2'
+const seed=Number(q.get('seed')??12)
+const less=calm()
+const effectFor=type=>less?dissolve:makeCut(type,seed,q.has('alone')&&['T1','T4'].includes(type))
+const cut=effectFor(id)
+const win=q.has('win')
+const canvas=to.querySelector('canvas')
+const lobby=less||win?null:create(canvas,{url:f=>'/pictures/'+f,fallback:()=>canvas.hidden=true})
+lobby?.people(Array.from({length:52},(_,i)=>['#ffc763','#54c9fc','#ff70a6'][i%3]))
+const button=to.querySelector('button')
+if(win){
+  from.querySelector('button').textContent='Leaderboard'
+  button.textContent='Legend'
+  button.style.background='#100f10'
+}
+let frame=0
+function draw(effect,p){
+  effect.draw(p,pictures)
+  const rect=button.getBoundingClientRect()
+  if(document.elementFromPoint(rect.x+10,rect.y+10)!==button) throw Error('New view blocked')
+}
+function seek(seconds){
+  cancelAnimationFrame(frame)
+  draw(cut,Math.max(0,Math.min(1,seconds*1000/cut.ms)))
+  return lobby?.seek(seconds)
+}
+const ready=Promise.all([...Array.from(document.images,(img,i)=>{
+  img.src='/pictures/'+(win?['safe','win']:['giant','lobby'])[i]+'.webp'
+  return img.decode()
+}),document.fonts.ready,lobby?.ready]).then(async()=>{
+  if(q.has('at'))return seek(Number(q.get('at'))*cut.ms/1000)
+  await lobby?.start()
+  const start=performance.now()
+  const reel=['T2','short','T1','T3','T4','T5'].map(effectFor)
+  function play(now){
+    const elapsed=Math.max(0,now-start)
+    const effect=q.has('audit')?reel[Math.floor(elapsed/1800)%reel.length]:cut
+    const time=q.has('audit')||q.has('repeat')?elapsed%1800:elapsed
+    const p=Math.min(1,time/effect.ms)
+    if(time>1300)from.style.opacity=String(Math.min(1,(time-1300)/450))
+    else draw(effect,p)
+    if(q.has('audit')||q.has('repeat')||p<1)frame=requestAnimationFrame(play)
+  }
+  frame=requestAnimationFrame(play)
+})
+window.honto={ready,seek}
+</script>

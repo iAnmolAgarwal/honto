@@ -11,6 +11,7 @@ import { extraSound, language, sound } from '../shared/sound'
 import { WORLD, WORLDS } from '../shared/world'
 import type { Beat, Word } from './beats'
 import { Changes } from './changes'
+import { cutFor } from './cuts'
 import { SCENES, type Scene, type SceneName } from './scenes'
 import { Story, type Now } from './story'
 
@@ -26,7 +27,7 @@ export class Stage {
   /** Where a page can add its own buttons. */
   readonly controls = el('div', 'controls')
   private readonly views = el('div', 'views')
-  private readonly changes = new Changes(this.views)
+  private readonly changes = new Changes(this.views, (from, to) => cutFor(from, to, this.options.alone))
   /** The two halves of the view that is up: the scene, and the words over it. */
   private back = el('div', 'back')
   private front = el('div', 'front')
