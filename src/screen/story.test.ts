@@ -4,6 +4,7 @@ import { BOOTH_PACE } from '../game/state'
 import { OPENING } from '../opening/cues'
 import { tellingOf, timetable } from '../shared/reveal'
 import type { Beat } from './beats'
+import { framesOf } from './films'
 import { Story, type Now } from './story'
 
 const badge = { name: 'Copper Fox', colour: '#4cc9f0' }
@@ -23,12 +24,15 @@ const LENGTH = SHORT.over
 let drawn: { at: number; beat: Beat; now: Now }[]
 let zero: number
 let story: Story
+/** Whether the page has all six films. */
+let films: boolean
 
 beforeEach(() => {
   vi.useFakeTimers()
   zero = Date.now()
   drawn = []
-  story = new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => false, draw: (beat, now) => drawn.push({ at: Date.now() - zero, beat, now }) })
+  films = true
+  story = new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => false, films: () => films, draw: (beat, now) => drawn.push({ at: Date.now() - zero, beat, now }) })
 })
 afterEach(() => vi.useRealTimers())
 const moments = (): (readonly [number, string])[] => drawn.map(({ at, beat }) => [at, beat.moment])
@@ -47,7 +51,7 @@ it.each([
     vi.advanceTimersByTime(20_000)
     expect(moments(), length).toEqual(parts.map(([, at], i) => [at, i < 2 ? 'leap' : rest[i - 2]]))
     for (const { beat } of drawn.slice(0, -1)) {
-      expect(beat.scene).toBe(`leap-${result.choice}`)
+      expect(beat).toMatchObject({ scene: 'leap', flip: result.choice === 'left' })
       expect(beat.strip?.marks).toEqual(told.marks)
     }
     for (const { beat } of drawn.slice(2, -1)) expect(beat.words).toEqual([])
@@ -77,7 +81,7 @@ it('a page that opens in the middle of the opening joins in there, and a late on
   vi.advanceTimersByTime(60_000)
   expect(drawn.map(({ at, now }) => [at, now.at])).toEqual([[0, 6000], [OPENING.ends - 6000, OPENING.ends]])
   const late: typeof drawn = []
-  new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => false, draw: (beat, now) => late.push({ at: 0, beat, now }) }).show({ kind: 'opening', run }, 40_000)
+  new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => false, films: () => films, draw: (beat, now) => late.push({ at: 0, beat, now }) }).show({ kind: 'opening', run }, 40_000)
   expect(late).toHaveLength(1)
   expect(late[0]!.now.at).toBe(40_000)
   expect(late[0]!.beat.strip?.name).toBe('Night Wolf')
@@ -152,4 +156,82 @@ it('says how long the solo page has to wait for the giant', () => {
   expect(story.left()).toBe(0)
   story.show(newRound)
   expect(story.left()).toBe(0)
+})
+
+/** What the films show at each change, as the scene works it out. */
+const frames = () => drawn.map(({ beat, now }) => (beat.leap?.film ? framesOf(beat.leap, now) : null))
+
+it.each(rounds)('a safe round and a fall show the same scene, words and place in the film up to the hit (%s)', (_length, told) => {
+  const seen = [lie, outcome('left', 'right', 'left')].map((result) => {
+    zero = Date.now()
+    drawn = []
+    story.show(reveal(result, told))
+    vi.advanceTimersByTime(timesOf(told, result).parts[2]![1] - 1)
+    const until = drawn.map(({ at, beat, now }) => ({ at, now: { ...now, telling: null }, beat: { ...beat, leap: beat.leap && { ...beat.leap, how: null } } }))
+    const places = frames().map((each) => each?.map(({ at }) => at))
+    story.show(newRound)
+    return { until, places }
+  })
+  expect(seen[0]).toEqual(seen[1])
+  expect(seen[0]!.places).toHaveLength(2)
+})
+
+it.each(rounds)('a page that joins in the middle of an ending is as far into it as the others, over the last picture of the leap (%s)', (_length, told) => {
+  const times = timesOf(told, lie)
+  for (const late of [0, 400, 1200, 5000]) {
+    story.show(newRound)
+    drawn = []
+    story.show(reveal(lie, told), times.endingAt + late)
+    const [leap, ending] = frames()[0]!
+    expect(leap).toMatchObject({ film: 'safe' })
+    expect(leap!.at).toBeGreaterThan(4458)
+    expect(ending!.film).toBe('lie-caught')
+    if (late < 1300) expect(ending!.at).toBe(late)
+    else expect(ending!.at).toBeGreaterThan(1291)
+  }
+})
+
+it('a pause in the middle of an ending goes on from the same picture', () => {
+  story.show(reveal(lie))
+  vi.advanceTimersByTime(SHORT.endingAt + 500)
+  story.show(paused)
+  vi.advanceTimersByTime(30_000)
+  story.show(reveal(lie))
+  expect(frames().at(-1)![1]).toEqual({ film: 'lie-caught', at: 500 })
+})
+
+it('a board whose leap this page never saw stands on the last picture', () => {
+  story.show(board(outcome('left', 'left', 'right')))
+  const [leap, ending] = frames()[0]!
+  expect([leap!.film, ending!.film]).toEqual(['fell', 'lie-believed'])
+  expect(ending!.at).toBeGreaterThan(1291)
+})
+
+it('with a film missing the drawings tell the whole round, and films that arrive meanwhile wait for the next one', () => {
+  films = false
+  story.show(reveal(lie))
+  vi.advanceTimersByTime(1000)
+  films = true
+  vi.advanceTimersByTime(20_000)
+  story.show(board(lie))
+  expect(frames().every((each) => each === null)).toBe(true)
+  expect(drawn.at(-1)!.beat.scene).toBe('lie-caught')
+  story.show(newRound)
+  story.show(reveal(lie))
+  vi.advanceTimersByTime(20_000)
+  expect(frames().at(-1)).not.toBeNull()
+})
+
+it('when a film won’t play the drawings take over at once, and nothing is told twice', () => {
+  story.show(reveal(lie))
+  vi.advanceTimersByTime(300)
+  story.withoutFilms()
+  expect(drawn.at(-1)).toMatchObject({ at: 300, beat: { moment: 'leap', leap: { film: false } } })
+  vi.advanceTimersByTime(20_000)
+  expect(drawn.at(-1)!.beat.scene).toBe('lie-caught')
+  expect(moments().filter(([, moment]) => moment === 'verdict-lie')).toHaveLength(1)
+  story.show(newRound)
+  const before = drawn.length
+  story.withoutFilms()
+  expect(drawn).toHaveLength(before)
 })

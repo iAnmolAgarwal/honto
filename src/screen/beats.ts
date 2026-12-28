@@ -3,6 +3,7 @@ import { ROUNDS, type Badge, type DayEntry, type Mark, type Outcome, type Run, t
 import { ordinal, plural, twoLines } from '../shared/dom'
 import type { Moment } from '../shared/plans'
 import type { Part } from '../shared/reveal'
+import type { Ending } from './films'
 import type { SceneName } from './scenes'
 
 export interface Word {
@@ -18,6 +19,8 @@ export interface Word {
   /** The widest it may be. Longer words are made smaller to fit. */
   readonly width: number
   readonly look?: 'ink' | 'paper'
+  /** One word under the other, for a narrow corner. Held upright there is room beside each other. */
+  readonly stacked?: true
   readonly colour?: string
 }
 
@@ -45,13 +48,20 @@ export interface Beat {
   readonly eyes: Side | null
   readonly qr: string | null
   readonly people: readonly string[]
-  readonly crowd: { readonly correct: number; readonly wrong: number; readonly leaders: readonly Standing[]; readonly side: Side } | null
+  readonly crowd: { readonly correct: number; readonly wrong: number; readonly leaders: readonly Standing[]; readonly side: Side; readonly look: CrowdLook } | null
   readonly table: { readonly entries: readonly DayEntry[]; readonly yours: number } | null
   readonly strip: Strip | null
 }
 
+/** `low` hangs from the bottom edge. */
+export type CrowdLook = 'wide' | 'narrow' | 'narrow low'
+
 export interface Leap {
-  readonly how: 'safe' | 'fell'
+  readonly how: Mark
+  /** Told by the films, all the way to the crowd's board. Otherwise by the drawings. */
+  readonly film: boolean
+  /** The giant's true face, from the first sound of the verdict. */
+  readonly ending: Ending | null
   /** Without a film: the drawing has moved on from the jump to where it ended. */
   readonly over: boolean
   /** Nothing moves but dust. */
@@ -63,6 +73,8 @@ export interface Told {
   readonly alone: boolean
   /** How far a reveal has been told. */
   readonly part: Part
+  /** Whether the films tell this round. It is settled before the leap, and never depends on how the leap goes. */
+  readonly films: boolean
 }
 
 const big = (lines: string | readonly string[], word: Omit<Word, 'lines' | 'big'>): Word => ({ lines: typeof lines === 'string' ? [lines] : lines, big: true, ...word })
@@ -87,7 +99,7 @@ export function beatOf(view: ScreenView, options: Told): Beat {
   return { ...tell({ ...view, run }, options), round: run.round }
 }
 
-function tell(view: ScreenView, { alone, part }: Told): Beat {
+function tell(view: ScreenView, { alone, part, films }: Told): Beat {
   switch (view.kind) {
     case 'title': return { ...EMPTY, scene: 'waiting', moment: 'waiting', qr: view.joinUrl || null }
     case 'lobby': {
@@ -106,16 +118,14 @@ function tell(view: ScreenView, { alone, part }: Told): Beat {
     case 'secret':
       return { ...EMPTY, scene: 'secret', moment: 'stranger-knows', words: headline(`${view.picked.name} knows`, 'and is choosing what to tell you', view.picked.colour), strip: strip(view.run) }
     case 'faceoff': return faceoff(view.run, view.speaker, view.says)
-    case 'reveal': return part === 'told' ? told(view.run, view.outcome, alone) : leap(view.run, view.outcome, part)
+    case 'reveal': return part === 'told' ? told(view.run, view.outcome, alone, films) : leap(view.run, view.outcome, part, films)
     case 'board': {
-      if (alone) return told(beforeResult(view.run), view.outcome, alone)
-      const { scene, flip } = landing(view.outcome)
+      if (alone) return told(beforeResult(view.run), view.outcome, alone, films)
       const { correct, wrong, leaders } = view
-      // The giant's face is on the far side after a fall, so the list hangs over the hand instead.
-      const side = view.outcome.mark === 'fell' ? 'left' : 'right'
+      const places = placesOf(view.outcome, films)
       return {
-        ...EMPTY, scene, flip, moment: 'crowd-result', qr: view.joinUrl, crowd: { correct, wrong, leaders, side }, strip: strip(view.run, tally(view.run.marks)),
-        words: [...whatHappened(view.run, view.outcome), big('Best guesser plays next', { side: 'left', in: 3, bottom: 6, size: 4, width: 66, look: 'ink' })],
+        ...EMPTY, ...landing(view.outcome, films), moment: 'crowd-result', qr: view.joinUrl, crowd: { correct, wrong, leaders, ...places.crowd }, strip: strip(view.run, tally(view.run.marks)),
+        words: [small(whatHappened(view.run, view.outcome), places.happened), big('Best guesser plays next', places.next)],
       }
     }
     case 'comeback': {
@@ -175,45 +185,112 @@ function heard(part: Exclude<Part, 'told'>, { mark, truthful }: Outcome): Moment
   }
 }
 
-function leap(run: Run, outcome: Outcome, part: Exclude<Part, 'told'>): Beat {
+function leap(run: Run, outcome: Outcome, part: Exclude<Part, 'told'>, films: boolean): Beat {
   const { choice, mark } = outcome
   const flying = part === 'ready' || part === 'leap'
   const still = part === 'quiet' || part === 'verdict'
   return {
-    ...EMPTY, scene: `leap-${choice}`, moment: heard(part, outcome), strip: strip(run),
-    leap: part === 'ready' ? null : { how: mark, over: still || part === 'landed' || (part === 'hit' && mark === 'fell'), still },
+    ...EMPTY, scene: 'leap', flip: choice === 'left', moment: heard(part, outcome), strip: strip(run),
+    leap: part === 'ready' ? null : { how: mark, film: films, ending: films && part === 'verdict' ? endingOf(outcome) : null, over: still || part === 'landed' || (part === 'hit' && mark === 'fell'), still },
     // On the side they are leaving, as in the drawing. Gone at the hit: from there the picture is alone until the giant has spoken.
-    words: flying ? [big(choice, { side: choice === 'left' ? 'right' : 'left', in: 4, top: 3.5, size: 9, width: 36 })] : [],
+    words: flying ? [big(choice, { side: 'left', in: 4, top: 3.5, size: 9, width: 36 })] : [],
   }
 }
 
 /** The whole round in three lines. It stays up with the crowd's board, so nobody has to remember who said what. */
-function whatHappened(run: Run, { speaker, says, choice, truthful, mark }: Outcome): readonly Word[] {
+function whatHappened(run: Run, { speaker, says, choice, truthful }: Outcome): readonly string[] {
   const name = nameOf(speaker)
-  // After a fall the crowd's list is on this side, so the lines hang under it.
-  return [small([`${name} said ${says.toUpperCase()}.`, `${run.runner.name} chose ${choice.toUpperCase()}.`, `${name} ${truthful ? 'told the truth' : 'lied'}.`], { side: 'left', in: 3, top: mark === 'fell' ? 27 : 2.8, size: 2.9, width: 36, look: 'ink' })]
+  return [`${name} said ${says.toUpperCase()}.`, `${run.runner.name} chose ${choice.toUpperCase()}.`, `${name} ${truthful ? 'told the truth' : 'lied'}.`]
 }
 
 /** A board already counts the round. This is the score from just before. */
 export const beforeResult = (run: Run): Run => ({ ...run, marks: run.marks.slice(0, -1) })
 
-/** The drawings show the runner safe on the right tower, and fooled by the left one. */
-function landing({ mark, truthful, choice }: Outcome): { scene: SceneName & Moment; flip: boolean } {
-  if (mark === 'safe') return { scene: truthful ? 'truth-believed' : 'lie-caught', flip: choice === 'left' }
-  return { scene: truthful ? 'truth-doubted' : 'lie-believed', flip: choice === 'right' }
+type Place = Omit<Word, 'lines' | 'big'>
+/** Where everything hangs once the giant has spoken. The face, the runner and the QR code stay free. */
+interface Places {
+  /** Who it was and whether they lied. A lie is one short word, so it may be larger. */
+  readonly lied: Place
+  readonly truth: Place
+  /** Alone there is no board after this, so the round is summed up here. */
+  readonly alone: Place
+  readonly result: Place
+  readonly happened: Place
+  readonly next: Place
+  readonly crowd: { readonly side: Side; readonly look: CrowdLook }
 }
 
-function told(run: Run, outcome: Outcome, alone: boolean): Beat {
-  const { scene, flip } = landing(outcome)
+/** For the last pictures of the films, as they are for a leap to the right. */
+const ON_FILM: Readonly<Record<Mark, Places>> = {
+  // The face is in the middle and the runner to the left below it, which leaves two narrow corners at the top.
+  safe: {
+    lied: { side: 'left', in: 2.5, top: 2.8, size: 5.4, width: 26, look: 'ink', stacked: true },
+    truth: { side: 'left', in: 2.5, top: 2.8, size: 4.8, width: 26, look: 'ink', stacked: true },
+    alone: { side: 'left', in: 2.5, top: 26.5, size: 2.6, width: 24, look: 'ink' },
+    result: { side: 'right', in: 3, bottom: 5.5, size: 9, width: 40, look: 'ink' },
+    happened: { side: 'left', in: 2.5, top: 2.8, size: 2.9, width: 26, look: 'ink' },
+    next: { side: 'left', in: 2.5, bottom: 3.6, size: 4, width: 66, look: 'ink' },
+    crowd: { side: 'right', look: 'narrow' },
+  },
+  // The face is at the top left, the runner in the middle and the hand on the right.
+  fell: {
+    lied: { side: 'right', in: 3, top: 2.8, size: 5.8, width: 50, look: 'ink' },
+    truth: { side: 'right', in: 3, top: 2.8, size: 4.6, width: 50, look: 'ink' },
+    alone: { side: 'right', in: 3, top: 18, size: 2.6, width: 50, look: 'ink' },
+    result: { side: 'left', in: 3, bottom: 5.5, size: 8, width: 40, look: 'ink' },
+    happened: { side: 'right', in: 3, top: 2.8, size: 2.9, width: 40, look: 'ink' },
+    next: { side: 'right', in: 3, top: 14.5, size: 3.4, width: 50, look: 'ink' },
+    crowd: { side: 'left', look: 'narrow low' },
+  },
+}
+
+/** For the drawings: safe on the right tower, and fooled by the left one. */
+const ON_DRAWINGS: Readonly<Record<Mark, Places>> = {
+  safe: {
+    lied: { side: 'left', in: 3, top: 2.8, size: 5.8, width: 34, look: 'ink' },
+    truth: { side: 'left', in: 3, top: 2.8, size: 4.6, width: 34, look: 'ink' },
+    alone: { side: 'left', in: 3, top: 17.5, size: 2.6, width: 36, look: 'ink' },
+    result: { side: 'left', in: 36, bottom: 5.5, size: 10, width: 34 },
+    happened: { side: 'left', in: 3, top: 2.8, size: 2.9, width: 36, look: 'ink' },
+    next: { side: 'left', in: 3, bottom: 6, size: 4, width: 66, look: 'ink' },
+    crowd: { side: 'right', look: 'wide' },
+  },
+  fell: {
+    lied: { side: 'left', in: 3, top: 2.8, size: 5.8, width: 48, look: 'ink' },
+    truth: { side: 'left', in: 3, top: 2.8, size: 4.6, width: 48, look: 'ink' },
+    alone: { side: 'left', in: 3, top: 17.5, size: 2.6, width: 36, look: 'ink' },
+    result: { side: 'right', in: 3, bottom: 6, size: 8.4, width: 46 },
+    // The giant's face is on the far side after a fall, so the crowd's list hangs over the hand, and these lines under it.
+    happened: { side: 'left', in: 3, top: 27, size: 2.9, width: 36, look: 'ink' },
+    next: { side: 'left', in: 3, bottom: 6, size: 4, width: 66, look: 'ink' },
+    crowd: { side: 'left', look: 'wide' },
+  },
+}
+
+const placesOf = ({ mark }: Outcome, films: boolean): Places => (films ? ON_FILM : ON_DRAWINGS)[mark]
+
+const endingOf = ({ mark, truthful }: Outcome): Ending => (mark === 'safe' ? (truthful ? 'truth-believed' : 'lie-caught') : truthful ? 'truth-doubted' : 'lie-believed')
+
+/** What stands behind the result and the board. The films stay on their last picture, and without them it is a drawing of its own. */
+function landing(outcome: Outcome, films: boolean): Pick<Beat, 'scene' | 'flip' | 'leap'> {
+  const { mark, choice } = outcome
+  const ending = endingOf(outcome)
+  if (films) return { scene: 'leap', flip: choice === 'left', leap: { how: mark, film: true, ending, over: true, still: true } }
+  return { scene: ending, flip: choice === (mark === 'safe' ? 'left' : 'right'), leap: null }
+}
+
+function told(run: Run, outcome: Outcome, alone: boolean, films: boolean): Beat {
+  const places = placesOf(outcome, films)
   const marks = [...run.marks, outcome.mark]
-  const safe = outcome.mark === 'safe'
+  const name = nameOf(outcome.speaker)
+  const verdict = outcome.truthful ? 'told the truth' : 'lied'
+  const place = outcome.truthful ? places.truth : places.lied
   return {
-    ...EMPTY, scene, flip, moment: scene, strip: strip(run, tally(marks), marks),
+    ...EMPTY, ...landing(outcome, films), moment: endingOf(outcome), strip: strip(run, tally(marks), marks),
     words: [
-      big([nameOf(outcome.speaker), outcome.truthful ? 'told the truth' : 'lied'], { side: 'left', in: 3, top: 2.8, size: outcome.truthful ? 4.6 : 5.8, width: safe ? 34 : 48, look: 'ink' }),
-      // Alone there is no board after this, so the round is summed up here.
-      ...(alone ? [small(`It said ${outcome.says.toUpperCase()}. You chose ${outcome.choice.toUpperCase()}.`, { side: 'left', in: 3, top: 17.5, size: 2.6, width: 36, look: 'ink' })] : []),
-      safe ? big('Safe', { side: 'left', in: 36, bottom: 5.5, size: 10, width: 34 }) : big('You fell', { side: 'right', in: 3, bottom: 6, size: 8.4, width: 46 }),
+      big(place.stacked ? [...twoLines(name), ...(outcome.truthful ? ['told the', 'truth'] : [verdict])] : [name, verdict], place),
+      ...(alone ? [small(place.stacked ? [`It said ${outcome.says.toUpperCase()}.`, `You chose ${outcome.choice.toUpperCase()}.`] : `It said ${outcome.says.toUpperCase()}. You chose ${outcome.choice.toUpperCase()}.`, places.alone)] : []),
+      big(outcome.mark === 'safe' ? 'Safe' : 'You fell', places.result),
     ],
   }
 }

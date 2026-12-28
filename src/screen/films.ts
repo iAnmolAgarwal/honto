@@ -1,0 +1,133 @@
+/** The films of the big moment: which files they are, which one is on screen when, and how they are played. */
+import type { Mark } from '../game/contract'
+import { FILM } from '../shared/reveal'
+import type { Leap } from './beats'
+
+/** The four ways a round can end. */
+export type Ending = 'lie-caught' | 'truth-believed' | 'lie-believed' | 'truth-doubted'
+export type FilmName = Mark | Ending
+
+/**
+ * The one place that says which films tell the big moment. Another world replaces these six.
+ * They are made for a leap to the right and shown mirrored for the left. Up to the hit, `safe` and `fell` must be the same, picture for picture.
+ * They hit and end when FILM in reveal.ts says. Each ending starts on the last picture of the film before it and lasts ENDING_MS.
+ */
+const FILMS: Readonly<Record<FilmName, string>> = {
+  'safe': '/films/safe.mp4',
+  'fell': '/films/fall.mp4',
+  'lie-caught': '/films/safe-lie.mp4',
+  'truth-believed': '/films/safe-truth.mp4',
+  'lie-believed': '/films/fall-lie.mp4',
+  'truth-doubted': '/films/fall-truth.mp4',
+}
+export const FILM_NAMES = Object.keys(FILMS) as FilmName[]
+
+const PICTURE_MS = 1000 / 24
+export const ENDING_MS = 32 * PICTURE_MS
+/** The middle of a film's last picture, where it stays. */
+const lastOf = (film: FilmName): number => (film === 'safe' || film === 'fell' ? FILM.ends : ENDING_MS) - PICTURE_MS / 2
+
+/** One film, and how many milliseconds into it. */
+export interface Frame { readonly film: FilmName; readonly at: number }
+
+/** What is on screen, from the bottom up. */
+export function framesOf({ how, ending }: Leap, { at, filmAt, endingAt }: { readonly at: number; readonly filmAt: number; readonly endingAt: number }): readonly Frame[] {
+  const frame = (film: FilmName, from: number): Frame => ({ film, at: Math.max(0, Math.min(at - from, lastOf(film))) })
+  return [frame(how, filmAt), ...(ending ? [frame(ending, endingAt)] : [])]
+}
+
+/** The part of a video element that the reel uses. */
+export type Film = Pick<HTMLVideoElement, 'src' | 'currentTime' | 'readyState' | 'paused' | 'ended' | 'play' | 'pause' | 'addEventListener' | 'removeEventListener'>
+
+/** A film this close to where it should be is left alone, because moving it would show. */
+const CLOSE_MS = 100
+const HAVE_CURRENT_DATA = 2
+
+/** Holds all the films from the start of the page, and plays them one on top of the other. */
+export class Reel<Each extends Film = HTMLVideoElement> {
+  readonly films: Readonly<Record<FilmName, Each>>
+  private readonly started = new Set<FilmName>()
+  /** Starts an ending that is waiting for the film before it. */
+  private waiting: (() => void) | null = null
+  private broken = false
+
+  constructor(make: () => Each, fetchOne: (url: string) => Promise<string> = fetchFilm) {
+    this.films = Object.fromEntries(FILM_NAMES.map((name) => {
+      const film = make()
+      fetchOne(FILMS[name]).then((address) => { film.src = address }, () => { /* the drawings tell it instead */ })
+      return [name, film]
+    })) as Record<FilmName, Each>
+  }
+
+  /** All or none: if only some rounds had a film, its absence would tell the result before the hit. */
+  get ready(): boolean { return !this.broken && FILM_NAMES.every((name) => this.films[name].readyState >= HAVE_CURRENT_DATA) }
+
+  /** Puts the leap at `from`, the same for both results, and every ending at its beginning. */
+  cue(from: number): void {
+    this.stop()
+    for (const name of FILM_NAMES) {
+      const wanted = name === 'safe' || name === 'fell' ? from / 1000 : 0
+      if (this.films[name].currentTime !== wanted) this.films[name].currentTime = wanted
+    }
+  }
+
+  /** Can be called again at any time. A film that has been started is left to run and stays on its last picture. */
+  play(frames: readonly Frame[], failed: () => void): void {
+    // An ending is up that isn't part of this: a new leap has begun, and this page missed what was in between.
+    if ([...this.started].some((name) => !frames.some(({ film }) => film === name))) this.stop()
+    this.waiting?.()
+    for (const [i, frame] of frames.entries()) {
+      if (this.started.has(frame.film)) continue
+      this.started.add(frame.film)
+      const before = i > 0 ? this.films[frames[i - 1]!.film] : null
+      // A slow computer may still be on the last pictures of the leap, so the ending lets it finish.
+      if (before && !before.paused && !before.ended) this.wait(before, frame, failed)
+      else this.roll(frame, failed)
+    }
+  }
+
+  stop(): void {
+    this.waiting = null
+    this.started.clear()
+    for (const film of Object.values(this.films)) film.pause()
+  }
+
+  private wait(before: Each, frame: Frame, failed: () => void): void {
+    const start = () => {
+      before.removeEventListener('ended', start)
+      if (this.waiting !== start) return
+      this.waiting = null
+      this.roll(frame, failed)
+    }
+    this.waiting = start
+    before.addEventListener('ended', start)
+  }
+
+  private roll({ film: name, at }: Frame, failed: () => void): void {
+    const film = this.films[name]
+    if (Math.abs(at - film.currentTime * 1000) > CLOSE_MS) film.currentTime = at / 1000
+    // Playing a film that has ended would start it again.
+    if (at >= lastOf(name) || film.ended) return
+    film.play().catch((error: unknown) => {
+      // `stop` interrupts `play`, which isn't a failure.
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      this.broken = true
+      failed()
+    })
+  }
+}
+
+const fetched = new Map<string, Promise<string>>()
+
+/** Every film is fetched whole at the start and played from memory, so nothing is loaded while the game is on. */
+function fetchFilm(url: string): Promise<string> {
+  const known = fetched.get(url) ?? fetch(url).then(async (answer) => {
+    if (!answer.ok) throw new Error(`${url}: ${answer.status}`)
+    return URL.createObjectURL(await answer.blob())
+  })
+  fetched.set(url, known)
+  return known
+}
+
+/** Settles when every film has arrived or failed to. */
+export const fetchFilms = (): Promise<unknown> => Promise.allSettled(Object.values(FILMS).map(fetchFilm))

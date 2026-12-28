@@ -7,8 +7,8 @@ import { beatOf, beforeResult, spinning, type Beat } from './beats'
 
 type Reveal = Extract<ScreenView, { kind: 'reveal' }>
 
-/** `at` is how long this view has been told, and `heardFor` how much of the beat's sound has already gone by. In milliseconds. `telling` and `filmAt` are how a reveal is told. */
-export interface Now { readonly at: number; readonly heardFor: number; readonly telling: Telling; readonly filmAt: number }
+/** `at` is how long this view has been told, and `heardFor` how much of the beat's sound has already gone by. In milliseconds. `telling`, `filmAt` and `endingAt` are how a reveal is told. */
+export interface Now { readonly at: number; readonly heardFor: number; readonly telling: Telling; readonly filmAt: number; readonly endingAt: number }
 
 export interface StoryOptions {
   readonly alone: boolean
@@ -16,6 +16,8 @@ export interface StoryOptions {
   readonly language: Language
   /** Whether this person asked for less motion. */
   readonly calm: () => boolean
+  /** Whether all the films are here. Asked once a round, before the leap, so nobody can tell from the answer how it goes. */
+  readonly films: () => boolean
   readonly draw: (beat: Beat, now: Now) => void
 }
 
@@ -30,6 +32,9 @@ export class Story {
   private stoppedAt: number | null = null
   private telling: Telling = FULL
   private times: Timetable | null = null
+  private films = false
+  /** Tells the reveal that is up once more, from where it is. */
+  private again: (() => void) | null = null
 
   constructor(options: StoryOptions) { this.options = options }
 
@@ -52,36 +57,48 @@ export class Story {
     const revealKey = reveal && keyOf(reveal)
     const story = view.kind === 'reveal' || (reveal && revealKey === this.key) ? reveal : null
     const key = story ? keyOf(story) : last
-    if (key !== this.key) { this.key = key; this.began = now - (story || opened ? elapsed : 0) }
+    if (key !== this.key) { this.key = key; this.began = now - (story || opened ? elapsed : 0); this.films = this.options.films() }
     else if (this.stoppedAt !== null) this.began += now - this.stoppedAt
     this.stoppedAt = null
 
     this.times = null
+    this.again = null
     if (story) {
       const { mark } = story.outcome
       this.telling = tellingOf(story.run.marks, mark)
       this.times = timetable(this.telling, mark, this.options.alone, this.options.language)
-      this.reveal(story, view, this.times)
+      const { times } = this
+      this.again = () => this.reveal(story, view, times)
+      this.again()
     } else if (view.kind === 'picking' && view.spin.length > 0 && !this.options.calm()) this.spin(this.beat(view), view.spin)
     else if (view.kind === 'opening') this.open(view)
     else this.draw(this.beat(view), this.at(), this.at())
+  }
+
+  /** A film wouldn't play. The drawings tell the rest of this round. */
+  withoutFilms(): void {
+    if (!this.films || !this.again || this.stoppedAt !== null) return
+    this.films = false
+    clearTimeout(this.timer)
+    this.again()
   }
 
   /** How many milliseconds are left of the reveal that is being told. */
   left(): number { return this.times ? Math.max(0, this.times.over - this.at()) : 0 }
 
   private at(): number { return Date.now() - this.began }
-  private beat(view: ScreenView): Beat { return beatOf(view, { alone: this.options.alone, part: 'ready' }) }
+  private beat(view: ScreenView): Beat { return beatOf(view, { alone: this.options.alone, part: 'ready', films: this.films }) }
 
+  /** A board whose leap this page never saw has films that ended long ago. */
   private draw(beat: Beat, at: number, heardFor: number): void {
-    this.options.draw(beat, { at, heardFor, telling: this.telling, filmAt: this.times?.filmAt ?? 0 })
+    this.options.draw(beat, { at, heardFor, telling: this.telling, filmAt: this.times?.filmAt ?? -Infinity, endingAt: this.times?.endingAt ?? -Infinity })
   }
 
   /** Nothing lies over the film. The runner's name comes when the last picture stands. */
   private open(view: ScreenView): void {
     const at = this.at()
     const film = at < OPENING.ends
-    this.draw(beatOf(view, { alone: this.options.alone, part: film ? 'ready' : 'told' }), at, at)
+    this.draw(beatOf(view, { alone: this.options.alone, part: film ? 'ready' : 'told', films: false }), at, at)
     if (film) this.timer = setTimeout(() => this.open(view), OPENING.ends - at)
   }
 
@@ -92,7 +109,7 @@ export class Story {
     const i = parts.findLastIndex(([, from]) => from <= at)
     const [part, from] = parts[Math.max(0, i)]!
     // The leap's sounds start with `ready`.
-    this.draw(beatOf(story, { alone, part }), at, part === 'leap' ? at : at - from)
+    this.draw(beatOf(story, { alone, part, films: this.films }), at, part === 'leap' ? at : at - from)
     const next = parts[i + 1]?.[1] ?? (view.kind === 'board' ? over : null)
     if (next !== null) this.timer = setTimeout(() => { if (this.times) this.reveal(story, view, this.times) }, next - at)
   }

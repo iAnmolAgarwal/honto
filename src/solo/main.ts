@@ -5,7 +5,7 @@ import './solo.css'
 import type { Side } from '../game/contract'
 import { newSolo, soloChoice, soloChoose, soloPlayAgain, soloSkip, soloTick, soloView, soloWake } from '../game/solo'
 import { SOLO_PACE, type State } from '../game/state'
-import { fetchFilm, FILM_URLS } from '../screen/scenes'
+import { fetchFilms } from '../screen/films'
 import { Stage } from '../screen/stage'
 import { keepAwake } from '../shared/awake'
 import { button, el } from '../shared/dom'
@@ -32,7 +32,7 @@ const skip = button('skip', next, 'Skip')
 const keys = el('p', 'keys', matchMedia('(pointer: coarse)').matches ? 'Tap LEFT or RIGHT' : 'Arrow keys or mouse')
 stage.controls.append(play, again, skip, keys)
 document.body.append(stage.element, muteButton())
-const loaded = Promise.allSettled([loadSounds({ quietWhenHidden: true }), ...FILM_URLS.map(fetchFilm)])
+const loaded = Promise.allSettled([loadSounds({ quietWhenHidden: true }), fetchFilms()])
 stage.show({ kind: 'title', joinUrl: '' })
 showControls()
 

@@ -84,6 +84,11 @@ body { display: grid; place-items: center }
 .crowd li { counter-increment: place; display: flex; gap: .8cqw; font-size: 2.6cqw; line-height: 1.4; font-weight: 800 }
 .crowd li::before { content: counter(place) '.' }
 .crowd li b { margin-left: auto }
+/* Beside the face of the films there is less room. */
+.crowd.narrow { width: 28cqw; padding: 1.4cqw 1.8cqw }
+.crowd.narrow p { font-size: 3.3cqw }
+.crowd.narrow li { font-size: 2.4cqw }
+.crowd.low { top: auto; bottom: 5.2cqw }
 
 .table { position: absolute; right: 5%; top: 29cqw; list-style: none; padding: 0; text-align: right; font-size: 3cqw; line-height: 1.35; text-shadow: 0 0 .5cqw var(--ink), 0 0 1.6cqw var(--ink) }
 .table .yours { font-weight: 800; color: var(--warn) }
@@ -131,18 +136,22 @@ body { display: grid; place-items: center }
   .marks i { flex: 1; height: 4.4cqw; border-width: .5cqw }
   .qr { position: static; width: 44cqw }
   .qr b { font-size: 5cqw }
-  .crowd { position: static; width: 90cqw }
-  .crowd p { font-size: 8cqw }
-  .crowd li { font-size: 5.6cqw }
+  .crowd, .crowd.narrow { position: static; width: 90cqw }
+  .crowd p, .crowd.narrow p { font-size: 8cqw }
+  .crowd li, .crowd.narrow li { font-size: 5.6cqw }
+  .word.stacked { text-align: center }
+  .word.stacked span { display: inline; padding: 0 }
+  /* Upright, only the middle of a film fits. After a fall that would cut the giant's face in half, so from the hit on it shows more of that side. It waits a moment, because a film may lag behind and nothing may be told early. */
+  .leap.fallen .film video { object-position: 17% 0; transition: object-position 0s .1s }
 }
 
 /* The leap: one picture at a time, and a film on top when there is one. */
 .leap .shot { position: absolute; inset: 0; overflow: hidden; visibility: hidden }
 .leap .turned { scale: -1 1 }
 .leap video { width: 100%; height: 100%; object-fit: cover; display: block }
-/* The first picture stays under the film, so there is no gap while the film's own first picture is being decoded. */
-.leap .ready, .leap[data-shows='jump'] .jump, .leap[data-shows='on-roof'] .on-roof, .leap[data-shows='in-drop'] .in-drop,
-.leap[data-shows='film-safe'] .film-safe, .leap[data-shows='film-fell'] .film-fell { visibility: visible }
+/* The first picture stays under the films, so there is no gap while a film's own first picture is being decoded. */
+.leap .ready, .leap .shot.on, .leap[data-shows='ready-late'] .ready-late, .leap[data-shows='jump-left'] .jump-left, .leap[data-shows='jump-right'] .jump-right,
+.leap[data-shows='on-roof'] .on-roof, .leap[data-shows='in-drop'] .in-drop { visibility: visible }
 
 /* Where a landing starts: exactly where the leap left the eye. Then it draws back to the whole drawing. */
 .on-roof { --start: translate(-137%, -111.9%) scale(2.37) }
@@ -154,8 +163,8 @@ body { display: grid; place-items: center }
 .draw-back img { transform-origin: 0 0; animation: draw-back .9s cubic-bezier(.3, 0, .1, 1) both }
 @keyframes draw-back { from { transform: var(--start) } to { transform: none } }
 
-.dust { position: absolute; inset: 0; visibility: hidden }
-.dusty .dust { visibility: visible }
+.dust { position: absolute; inset: 0; opacity: 0 }
+.dusty .dust { opacity: 1; transition: opacity .6s }
 .dust i { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: #e6e6e2; box-shadow: 0 0 .15cqw .05cqw #0d0d0e99; opacity: 0; animation: drift 6s linear infinite }
 @keyframes drift { 0% { opacity: 0; transform: translate(0, -3cqw) } 25%, 70% { opacity: .75 } 100% { opacity: 0; transform: translate(2.5cqw, 7cqw) } }
 @media (prefers-reduced-motion: reduce) { .dust { display: none } .draw-back img { animation: none } }

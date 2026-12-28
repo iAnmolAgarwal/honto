@@ -37,7 +37,7 @@ export class Stage {
 
   constructor(options: StageOptions) {
     this.options = options
-    this.story = new Story({ alone: options.alone, pace: options.pace, language: language(), calm, draw: (beat, now) => this.draw(beat, now) })
+    this.story = new Story({ alone: options.alone, pace: options.pace, language: language(), calm, films: () => !calm() && this.scenes.get('leap')?.films?.() === true, draw: (beat, now) => this.draw(beat, now) })
     // Every scene is made now, so every picture is fetched now. Nothing that loads later can give an answer away.
     for (const name of Object.keys(SCENES) as SceneName[]) this.scenes.set(name, SCENES[name]())
     this.element.append(this.views, this.controls)
@@ -63,7 +63,7 @@ export class Stage {
     }
   }
 
-  private draw(beat: Beat, { at, heardFor, telling, filmAt }: Now): void {
+  private draw(beat: Beat, { at, heardFor, telling, filmAt, endingAt }: Now): void {
     const before = this.beat
     if (before && JSON.stringify(before) === JSON.stringify(beat)) return
     this.beat = beat
@@ -76,9 +76,9 @@ export class Stage {
       this.changes.finish()
       this.back = el('div', 'back', scene.element)
       this.front = el('div', 'front', ...this.parts(beat, before))
-      this.changes.show(el('div', 'view', this.back, this.front), beat.scene, () => old?.stop())
+      this.changes.show(el('div', 'view', this.back, this.front), beat.scene, () => old?.stop(beat.scene === 'paused'))
     }
-    scene.play({ flip: beat.flip, colour: beat.colour, leap: beat.leap, at, filmAt, fromLeap: before?.leap?.still === true && beat.leap === null })
+    scene.play({ flip: beat.flip, colour: beat.colour, leap: beat.leap, at, filmAt, endingAt, fromLeap: before?.leap?.still === true && !before.leap.film && beat.leap === null, failed: () => this.story.withoutFilms() })
     this.element.dataset['scene'] = beat.scene
     if (before?.moment !== beat.moment) sound(beat.moment, { alone: this.options.alone, round: beat.round, telling }, heardFor)
     if (beat.moment === 'lobby' && before?.moment === 'lobby' && beat.people.length > before.people.length) extraSound('someone-joined')
@@ -95,9 +95,9 @@ export class Stage {
     if (beat.words.length > 0) parts.push(words)
     if (beat.eyes) parts.push(eyes(beat))
     if (beat.crowd) {
-      const { correct, wrong, leaders, side } = beat.crowd
+      const { correct, wrong, leaders, side, look } = beat.crowd
       const list = leaders.map(({ badge, points }) => { const name = el('span', '', badge.name); name.style.color = badge.colour; return el('li', '', name, el('b', '', String(points))) })
-      parts.push(el('div', `crowd ${flipped(side, beat.flip)}`, ...(correct + wrong > 0 ? [el('p', 'big', `${correct} correct`), el('p', 'big', `${wrong} wrong`)] : [el('p', 'big', 'No guesses')]), el('ol', '', ...list)))
+      parts.push(el('div', `crowd ${flipped(side, beat.flip)} ${look}`, ...(correct + wrong > 0 ? [el('p', 'big', `${correct} correct`), el('p', 'big', `${wrong} wrong`)] : [el('p', 'big', 'No guesses')]), el('ol', '', ...list)))
     }
     if (beat.table) {
       parts.push(el('ol', 'table', ...beat.table.entries.map(({ badge, survived, rank }) => el('li', rank === beat.table!.yours ? 'yours' : '', `${rank}. ${badge.name} ${survived}`))))
@@ -173,7 +173,7 @@ const flipped = (side: Side, flip: boolean): Side => (flip ? (side === 'left' ? 
 
 function wordElement(word: Word, flip: boolean): HTMLElement {
   const side = word.side === 'middle' ? 'middle' : flipped(word.side, flip)
-  const node = el('div', `word ${word.big ? 'big' : ''} ${side} ${word.look ?? ''}`, ...word.lines.map((line) => el('span', '', line)))
+  const node = el('div', `word ${word.big ? 'big' : ''} ${side} ${word.look ?? ''} ${word.stacked ? 'stacked' : ''}`, ...word.lines.flatMap((line) => [el('span', '', line), ' ']))
   node.style.setProperty('--size', String(word.size))
   node.style.setProperty('--width', String(word.width))
   node.style.setProperty('--in', String(word.in))

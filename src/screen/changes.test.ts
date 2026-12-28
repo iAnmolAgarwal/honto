@@ -15,7 +15,7 @@ class Box {
 const view = (): HTMLElement => new Box() as unknown as HTMLElement
 const wipe = (draw: Transition['draw'] = () => {}): Transition => ({ ms: 400, draw })
 let place: Box
-const start = (transition: Transition) => new Changes(place as unknown as HTMLElement, { 'faceoff': transition, 'leap-left': transition })
+const start = (transition: Transition) => new Changes(place as unknown as HTMLElement, { 'faceoff': transition, 'leap': transition })
 
 beforeEach(() => {
   place = new Box()
@@ -48,7 +48,7 @@ it('lets the newest view win while a change is still playing', () => {
   changes.show(a, 'waiting')
   changes.show(b, 'faceoff')
   vi.advanceTimersByTime(100)
-  changes.show(c, 'leap-left')
+  changes.show(c, 'leap')
   expect(place.children.slice(0, 2)).toEqual([b, c])
   vi.advanceTimersByTime(1000)
   expect(place.children).toEqual([c])

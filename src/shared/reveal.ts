@@ -11,7 +11,7 @@ export const VERDICT_LANGUAGE: Language = 'A'
 /** `ready` and `leap` say nothing about the result to the ear. To the eye, `ready` is the same picture for everybody and the film starts with `leap`. */
 export type Part = 'ready' | 'leap' | 'hit' | 'landed' | 'quiet' | 'verdict' | 'told'
 
-/** Moments inside the film. A film for the falls has to hit and end at the same times. */
+/** Moments inside the films of the leap. Every world's films have to hit and end at these times. */
 export const FILM = { takeOff: 1170, hit: 2000, landed: 3375, ends: 4500 } as const
 
 export type Length = 'full' | 'short'
@@ -45,6 +45,8 @@ export interface Timetable {
   readonly parts: readonly (readonly [part: Part, at: number])[]
   /** Where the film's own beginning lies. Before zero if the film is joined in the middle. */
   readonly filmAt: number
+  /** Where the giant's true face begins: with the first sound of the verdict. */
+  readonly endingAt: number
   /** How long the landing rings. */
   readonly rings: number
   /** The end of the verdict's words. Nothing may show the result anywhere before. */
@@ -63,6 +65,6 @@ export function timetable(telling: Telling, mark: Mark, alone: boolean, language
   const result = alone ? RESULT_ALONE_MS[telling.ending] : RESULT_MS
   return {
     parts: [['ready', 0], ['leap', at], ['hit', filmAt + FILM.hit], ['landed', filmAt + FILM.landed], ['quiet', quiet], ['verdict', verdict], ['told', told]],
-    filmAt, rings, told, over: told + result[mark],
+    filmAt, endingAt: verdict, rings, told, over: told + result[mark],
   }
 }
