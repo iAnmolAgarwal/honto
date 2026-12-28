@@ -35,7 +35,7 @@ connect({
     if (ended) {
       fresh = ended
       clearTimeout(forget)
-      forget = setTimeout(() => { fresh = null; draw(view) }, FRESH_MS)
+      forget = setTimeout(() => { fresh = null; draw(last!) }, FRESH_MS)
     }
     draw(view, ended !== null)
   },

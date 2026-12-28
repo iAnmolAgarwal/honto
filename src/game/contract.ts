@@ -164,6 +164,8 @@ export interface Envelope<View> {
   readonly version: number
   /** The server's clock, so a phone with a wrong clock still counts down correctly. */
   readonly serverNow: number
+  /** How long ago the story on the big screen began, in milliseconds. A page that opens in the middle joins in there. */
+  readonly elapsed: number
   readonly view: View
 }
 

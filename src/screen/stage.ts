@@ -46,7 +46,8 @@ export class Stage {
     void document.fonts.ready.then(() => this.fit())
   }
 
-  show(view: ScreenView): void { this.story.show(view) }
+  /** `elapsed`: how long this has been told already, for a page that opens in the middle. */
+  show(view: ScreenView, elapsed = 0): void { this.story.show(view, elapsed) }
 
   /** How many milliseconds the picture still needs for what it is telling. */
   busyFor(): number { return this.story.left() }

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/server",
     "test": "vitest run",
     "booth": "node src/server/start-booth.mjs",
-    "live": "node test/live.ts"
+    "live": "node test/live.ts",
+    "trouble": "node test/trouble.ts"
   },
   "dependencies": {
     "qrcode": "^1.5.4",

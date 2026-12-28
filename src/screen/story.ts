@@ -34,9 +34,11 @@ export class Story {
 
   constructor(options: StoryOptions) { this.options = options }
 
-  show(view: ScreenView): void {
+  /** `elapsed` is how long the server has been telling it. It counts for a page that has just opened, and for the big moment, which every screen tells at the same time. */
+  show(view: ScreenView, elapsed = 0): void {
     const last = JSON.stringify(view)
     if (last === this.last) return
+    const opened = this.last === ''
     this.last = last
     clearTimeout(this.timer)
     const now = Date.now()
@@ -51,7 +53,7 @@ export class Story {
     const revealKey = reveal && keyOf(reveal)
     const story = view.kind === 'reveal' || (reveal && revealKey === this.key) ? reveal : null
     const key = story ? keyOf(story) : last
-    if (key !== this.key) { this.key = key; this.began = now }
+    if (key !== this.key) { this.key = key; this.began = now - (story || opened ? elapsed : 0) }
     else if (this.stoppedAt !== null) this.began += now - this.stoppedAt
     this.stoppedAt = null
 

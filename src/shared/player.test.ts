@@ -70,6 +70,19 @@ it('can be interrupted anywhere: only the new moment is heard, and never two cop
   }
 })
 
+it('a voice that a pause cut off goes on from the same word', () => {
+  start('quiet'); wait(1800)
+  expect(clock.playing()).toEqual(['giant-honto'])
+  start('paused'); wait(5000)
+  start('quiet', 1800); wait(100)
+  expect(clock.playing()).toEqual(['giant-honto'])
+  // The question starts at 0.8 s, so one second of it was said before the pause and two are left.
+  wait(1700)
+  expect(clock.playing()).toEqual(['giant-honto'])
+  wait(400)
+  expect(clock.playing()).toEqual([])
+})
+
 it('still plays the first sound of a moment when the page was a little late', () => {
   start('lands', 7); wait(100)
   expect(clock.playing()).toEqual(expect.arrayContaining(['land', 'burst']))
@@ -79,7 +92,7 @@ it('goes on after a pause without saying anything twice', () => {
   start('paused'); wait(1000)
   start('quiet', 1000)
   wait(200)
-  expect(clock.playing()).toEqual([])
+  expect(clock.sources.filter((source) => source.to && source.buffer.name === 'giant-honto')).toHaveLength(1)
   start('verdict-truth'); wait(100)
   expect(clock.playing()).toContain('giant-truth')
 })

@@ -217,6 +217,7 @@ function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
     const runner = 'run' in stage ? stage.run : null
     if (runner && reconnecting(runner.runner)) return press('RESUME', `${runner.badge.name} dropped out`, 'Nothing is lost. Gone for good? Hold HELP to hand over.')
     if (state.paused.why === 'runner') return press('RESUME', `${runner?.badge.name} is back`, 'Nothing is lost')
+    if (state.paused.why === 'slept') return press('RESUME', 'This computer was asleep', `Nothing is lost. ${awake(state)} awake now.`)
     if (state.paused.why === 'network') return press('RESUME', 'Many phones dropped out together', `${awake(state)} awake now. Check the network, then go on.`)
     return press('RESUME', 'Paused', 'Nothing is lost')
   }
@@ -268,4 +269,10 @@ function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
     case 'ending': return press('NEXT', `${stage.run.badge.name} survived ${survivedIn(stage.run.played)} of ${ROUNDS}`, 'Offers the next game to the best guesser')
     case 'handover': return press('WAIT', `Waiting for ${badgeOf(state, stage.who).name}`, 'They haven’t answered yet')
   }
+}
+
+/** How long the big screen has been telling what it shows. The leap, the fall and the board are one story, and it begins at REVEAL. */
+export function elapsed({ stage, paused, pace }: State, now: number): number {
+  const before = stage.kind === 'fall' ? pace.leap : stage.kind === 'board' ? pace.leap + pace.fall : 0
+  return before + Math.max(0, (paused?.at ?? now) - stage.at)
 }

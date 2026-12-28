@@ -53,28 +53,34 @@ export class Player {
     if (wanted) this.setMusic(wanted, this.ctx.currentTime + 0.012)
   }
 
-  /** `at`: how many milliseconds of the moment have already gone by, after a pause or when sound is turned on late. What should have started by then is left out. */
+  /** `at`: how many milliseconds of the moment have already gone by, after a pause or when sound is turned on late. A voice that was speaking goes on from the same word; other sounds that should have started by then are left out. */
   start(moment: Moment, plan: Plan, at = 0): void {
     const now = this.ctx.currentTime + 0.012
     if (!this.moment || !plan.after?.includes(this.moment)) this.cut(now)
     this.moment = moment
     const zero = now - at / 1000
-    for (const [after, clip] of plan.clips) if (after > at - LATE_MS) this.clip(clip, Math.max(now, zero + after / 1000))
+    for (const [after, clip] of plan.clips) {
+      const missed = (at - after) / 1000
+      if (after > at - LATE_MS) this.clip(clip, Math.max(now, zero + after / 1000))
+      else if (CLIPS[clip].voice && missed < (this.clips.get(clip)?.duration ?? 0) - ECHO) this.clip(clip, now, missed)
+    }
     if (plan.quietBy !== undefined) this.fadeOutBy(zero + plan.quietBy / 1000, now)
     this.steps = plan.music.filter(([after], i) => after > at || i === plan.music.findLastIndex(([each]) => each <= at)).map(([after, music]) => ({ at: Math.max(now, zero + after / 1000), music }))
     this.tick()
   }
 
-  clip(clip: Clip, at = this.ctx.currentTime + 0.012): void {
+  /** `missed`: how many seconds of it to leave out at the front. */
+  clip(clip: Clip, at = this.ctx.currentTime + 0.012, missed = 0): void {
     const buffer = this.clips.get(clip)
     if (!buffer) return
     const src = this.ctx.createBufferSource()
     const gain = this.ctx.createGain()
     src.buffer = buffer
-    gain.gain.setValueAtTime(CLIPS[clip].gain, at)
+    gain.gain.setValueAtTime(missed > 0 ? 0 : CLIPS[clip].gain, at)
+    if (missed > 0) gain.gain.linearRampToValueAtTime(CLIPS[clip].gain, at + CUT)
     src.connect(gain).connect(this.out)
-    src.start(at)
-    this.live.push({ clip, src, gain, from: at, to: at + buffer.duration, heard: false })
+    src.start(at, missed)
+    this.live.push({ clip, src, gain, from: at, to: at + buffer.duration - missed, heard: false })
   }
 
   /** Call every TICK_MS. */

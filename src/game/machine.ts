@@ -31,7 +31,8 @@ export function newBooth(now: number, pace: Pace = BOOTH_PACE): State {
 }
 
 export function step(state: State, command: Command, now: number, random: Random): State {
-  const onTime = runTimers(state, now, random)
+  // After a sleep every deadline looks long past, so the pause has to come before the timers.
+  const onTime = command.kind === 'slept' ? state : runTimers(state, now, random)
   const after = runTimers(obey(onTime, command, now, random), now, random)
   return after === state ? state : { ...after, version: state.version + 1 }
 }
@@ -44,6 +45,7 @@ function obey(state: State, command: Command, now: number, random: Random): Stat
     case 'phone': return state.people[command.id] ? phone(state, command.id, command.tap, now, random) : state
     case 'host': return host(state, command.tap, now, random)
     case 'restarted': return restarted(state, command.connected, now)
+    case 'slept': return slept(state, command.since, now)
     case 'tick': return state
   }
 }
@@ -97,6 +99,8 @@ function makeRoom(state: State): State {
   const busy = new Set<PersonId | null>([
     'run' in stage ? stage.run.runner : null,
     'who' in stage ? stage.who : null,
+    stage.kind === 'spinning' && stage.pick.kind === 'person' ? stage.pick.id : null,
+    stage.kind === 'faceoff' ? voiceId(stage.speech.voice) : null,
     stage.kind === 'lobby' ? stage.next : null,
   ])
   const [longestGone] = entries.filter(([id, person]) => person.away && !busy.has(id)).sort(([, a], [, b]) => a.away!.since - b.away!.since)
@@ -123,6 +127,13 @@ function restarted(state: State, connected: readonly PersonId[], now: number): S
   const marked = missing.reduce((next, id) => lost(next, id, now, true), { ...state, grace: now + RESTART_GRACE_MS })
   const { stage } = marked
   return 'deadline' in stage ? { ...marked, stage: { ...stage, deadline: Math.max(stage.deadline, now + RESTART_ANSWER_MS) } } : marked
+}
+
+/** Pauses from the moment the computer fell asleep, so RESUME gives everybody the time they had left. */
+function slept(state: State, since: number, now: number): State {
+  if (state.paused) return state
+  if (!isLive(state)) return { ...state, grace: now + RESTART_GRACE_MS }
+  return pause(state, 'slept', now, Math.max(since, state.stage.at))
 }
 
 // ---------------------------------------------------------------- what phones may do
@@ -218,7 +229,7 @@ function help(state: State, action: HelpAction, now: number): State {
   }
 }
 
-const pause = (state: State, why: 'host' | 'runner' | 'network', now: number): State => ({ ...state, paused: { why, at: now, from: state.version + 1 } })
+const pause = (state: State, why: NonNullable<State['paused']>['why'], now: number, at = now): State => ({ ...state, paused: { why, at, from: state.version + 1 } })
 
 /** The clocks stood still during the pause, so every deadline moves by as long as it lasted. */
 function resume(state: State, now: number): State {
@@ -380,7 +391,7 @@ function timers(state: State): readonly Timer[] {
     const runnerMissing = missingSince(live.run.runner)
     if (runnerMissing !== null && !decided) list.push({ at: runnerMissing + REPLACE_AFTER_MS, run: (s, now) => pause(s, 'runner', now) })
     const dropped = manyDropped(state)
-    if (dropped !== null && !decided) list.push({ at: dropped + PAUSE_AFTER_DROP_MS, run: (s, now) => pause(s, 'network', now) })
+    if (dropped !== null) list.push({ at: dropped + PAUSE_AFTER_DROP_MS, run: (s, now) => pause(s, 'network', now) })
   }
 
   switch (live.kind) {

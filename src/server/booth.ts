@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers'
 import type { Envelope } from '../game/contract'
 import { newBooth, nextTimer, step } from '../game/machine'
 import type { Command, State } from '../game/state'
-import { hostView, leaderboardView, nextWarning, phoneView, screenView } from '../game/views'
+import { elapsed, hostView, leaderboardView, nextWarning, phoneView, screenView } from '../game/views'
 import { hostTap, OPENED_ELSEWHERE, parseMessage, phoneTap, PING, PONG, WENT_SILENT, type Role } from '../shared/wire'
 import { Store } from './store'
 import type { Env } from './worker'
@@ -23,8 +23,12 @@ interface Line extends Caller {
 
 const RECONNECTING_MS = 3000
 const DEAD_LINE_MS = 60_000
-/** More than any crowd here. It only stops one visitor from opening sockets without end. */
-const MOST_LINES = 1000
+/** An alarm this late means the computer was asleep, not just busy. */
+const OVERSLEPT_MS = 8000
+/** More than any booth needs. It stops one visitor from opening lines without end, and a full hall can never shut out the host or the big screen. */
+const MOST_LINES: Readonly<Record<Role, number>> = { phone: 900, screen: 20, leaderboard: 20, host: 5 }
+/** Phone messages are filled up to a multiple of this, so their length says nothing about a secret. */
+const EVEN_LENGTH = 512
 
 const random = (): number => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32
 
@@ -44,22 +48,29 @@ export class Booth extends DurableObject<Env> {
     if (!saved) this.store.save(null, this.state)
     for (const socket of ctx.getWebSockets()) this.lines.set(socket, { ...(socket.deserializeAttachment() as Caller), heard: Date.now(), sent: null })
     // Waking from hibernation keeps the sockets, so nobody is missing. After a real restart everybody is, and gets time to come back.
-    this.apply({ kind: 'restarted', connected: this.phones().map(([, line]) => line.id) })
+    this.apply({ kind: 'restarted', connected: this.linesOf('phone').map(([, line]) => line.id) })
     this.schedule()
   }
 
   override async fetch(request: Request): Promise<Response> {
-    if (this.lines.size >= MOST_LINES) return new Response('This booth is full', { status: 503 })
     const url = new URL(request.url)
     const [, , booth, role] = url.pathname.split('/')
     const origin = this.env.JOIN_ORIGIN ?? url.origin
     const caller: Caller = { role: role as Role, id: url.searchParams.get('token') ?? '', joinUrl: `${origin}/phone?booth=${booth}` }
+    this.wakeUp()
+    this.dropDeadLines()
+    const same = this.linesOf(caller.role)
+    if (same.length >= MOST_LINES[caller.role]) {
+      // The host has shown the key, so the newest tablet wins.
+      if (caller.role !== 'host') return new Response('This booth is full', { status: 503 })
+      this.hangUp(same[0]![0], OPENED_ELSEWHERE)
+    }
 
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
     server.serializeAttachment(caller)
     if (caller.role === 'phone') {
-      for (const [socket, line] of this.phones()) {
+      for (const [socket, line] of this.linesOf('phone')) {
         if (line.id === caller.id) { this.lines.delete(socket); socket.close(OPENED_ELSEWHERE, 'Opened somewhere else') }
       }
     }
@@ -72,6 +83,7 @@ export class Booth extends DurableObject<Env> {
   override async webSocketMessage(socket: WebSocket, raw: string | ArrayBuffer): Promise<void> {
     const line = this.lines.get(socket)
     if (!line) return
+    this.wakeUp()
     line.heard = Date.now()
     const command = readCommand(line, raw)
     if (!command) return
@@ -80,33 +92,57 @@ export class Booth extends DurableObject<Env> {
     this.announce()
   }
 
-  override async webSocketClose(socket: WebSocket): Promise<void> { this.hangUp(socket) }
-  override async webSocketError(socket: WebSocket): Promise<void> { this.hangUp(socket) }
+  override async webSocketClose(socket: WebSocket): Promise<void> { this.wakeUp(); this.hangUp(socket) }
+  override async webSocketError(socket: WebSocket): Promise<void> { this.wakeUp(); this.hangUp(socket) }
 
   override async alarm(): Promise<void> {
+    this.wakeUp()
     this.alarmAt = null
+    this.dropDeadLines()
     this.checkPhones()
     this.apply({ kind: 'tick' })
     this.announce()
   }
 
-  private phones(): [WebSocket, Line][] { return [...this.lines].filter(([, line]) => line.role === 'phone') }
+  private linesOf(role: Role): [WebSocket, Line][] { return [...this.lines].filter(([, line]) => line.role === role) }
 
-  private hangUp(socket: WebSocket): void {
+  /** When this line last gave a sign of life. The runtime answers PINGs by itself and remembers when. */
+  private heardFrom(socket: WebSocket, line: Line): number {
+    return Math.max(line.heard, this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0)
+  }
+
+  /** `code` is given when the booth ends the line, and left out when it has already ended. */
+  private hangUp(socket: WebSocket, code?: number): void {
     const line = this.lines.get(socket)
     if (!line) return
     this.lines.delete(socket)
+    if (code !== undefined) socket.close(code)
     if (line.role === 'phone') this.apply({ kind: 'lost', id: line.id, since: Date.now() })
     this.announce()
+  }
+
+  /** The laptop's lid was closed: the alarm is far too late. The time in between must not count for anybody. */
+  private wakeUp(): void {
+    const { alarmAt } = this
+    const now = Date.now()
+    if (alarmAt === null || now - alarmAt < OVERSLEPT_MS) return
+    this.alarmAt = null
+    for (const line of this.lines.values()) line.heard = now
+    this.apply({ kind: 'slept', since: alarmAt })
+  }
+
+  /** A device can vanish without closing its line. What is left of it would fill the booth up. */
+  private dropDeadLines(): void {
+    const now = Date.now()
+    for (const [socket, line] of [...this.lines]) if (now - this.heardFrom(socket, line) > DEAD_LINE_MS) this.hangUp(socket, WENT_SILENT)
   }
 
   /** A phone can vanish without closing its line, so the last PING decides. */
   private checkPhones(): void {
     const now = Date.now()
-    for (const [socket, line] of this.phones()) {
-      const heard = Math.max(line.heard, this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0)
+    for (const [socket, line] of this.linesOf('phone')) {
+      const heard = this.heardFrom(socket, line)
       const away = this.state.people[line.id]?.away
-      if (now - heard > DEAD_LINE_MS) { this.lines.delete(socket); socket.close(WENT_SILENT, 'No answer') }
       if (now - heard > RECONNECTING_MS) this.apply({ kind: 'lost', id: line.id, since: heard })
       else if (away?.silent) this.apply({ kind: 'seen', id: line.id })
     }
@@ -131,9 +167,10 @@ export class Booth extends DurableObject<Env> {
       const view = JSON.stringify(viewFor(state, line, now))
       if (line.sent && line.sent.view === view && line.sent.version >= stageFrom) continue
       line.sent = { view, version: state.version }
-      const envelope: Omit<Envelope<never>, 'view'> = { version: state.version, serverNow: now }
+      const envelope: Omit<Envelope<never>, 'view'> = { version: state.version, serverNow: now, elapsed: elapsed(state, now) }
+      const message = `${JSON.stringify(envelope).slice(0, -1)},"view":${view}}`
       try {
-        socket.send(`${JSON.stringify(envelope).slice(0, -1)},"view":${view}}`)
+        socket.send(line.role === 'phone' ? message.padEnd(Math.ceil(message.length / EVEN_LENGTH) * EVEN_LENGTH) : message)
       } catch {
         // The line is already dead. Its close event does the rest.
       }
@@ -146,7 +183,7 @@ export class Booth extends DurableObject<Env> {
     const now = Date.now()
     const { stage, paused } = this.state
     const relaxed = paused !== null || stage.kind === 'lobby' || stage.kind === 'ending'
-    const check = this.phones().length > 0 ? now + (relaxed ? 5000 : 1000) : null
+    const check = this.linesOf('phone').length > 0 ? now + (relaxed ? 5000 : 1000) : this.lines.size > 0 ? now + DEAD_LINE_MS : null
     const times = [nextTimer(this.state), nextWarning(this.state, now), check].filter((at) => at !== null)
     if (times.length === 0) return
     const at = Math.min(...times)

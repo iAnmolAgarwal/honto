@@ -66,6 +66,23 @@ it('a page that opens on the board shows the board', () => {
   expect(moments()).toEqual([[0, 'crowd-result']])
 })
 
+it('a page that opens in the middle of the big moment joins in there, and ends with the others', () => {
+  for (let elapsed = 0; elapsed < toldAt('A'); elapsed += 173) {
+    story.show(newRound)
+    zero = Date.now()
+    drawn = []
+    story.show(reveal(lie), elapsed)
+    expect(drawn[0]!.now.at).toBe(elapsed)
+    vi.advanceTimersByTime(20_000)
+    expect(moments().at(-1)).toEqual([toldAt('A') - elapsed, 'lie-caught'])
+  }
+})
+
+it('a page that opens late does not start sounds that are long over', () => {
+  story.show({ kind: 'faceoff', run, speaker: { kind: 'person', badge }, says: 'left' }, 14_000)
+  expect(drawn[0]!.now.heardFor).toBe(14_000)
+})
+
 it('the newest view wins at any point of the big moment, and nothing comes after it', () => {
   for (let stop = 0; stop <= LENGTH; stop += 97) {
     story.show(reveal(lie))

@@ -35,6 +35,6 @@ function say(): void {
 connect({
   role: 'screen',
   booth: booth(),
-  onView: (view) => { waiting = view.kind === 'title' || view.kind === 'lobby'; stage.show(view); say() },
+  onView: (view, _clock, elapsed) => { waiting = view.kind === 'title' || view.kind === 'lobby'; stage.show(view, elapsed); say() },
   onStatus: (status) => { live = status === 'live'; say() },
 })

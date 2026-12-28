@@ -97,7 +97,7 @@ export interface State {
   readonly recent: readonly PersonId[]
   readonly today: readonly DayRun[]
   readonly stage: Stage
-  readonly paused: { readonly why: 'host' | 'runner' | 'network'; readonly at: number; readonly from: number } | null
+  readonly paused: { readonly why: 'host' | 'runner' | 'network' | 'slept'; readonly at: number; readonly from: number } | null
   /** Nobody counts as missing for longer than since this moment. Moves forward on RESUME, and a little into the future when the server restarts. */
   readonly grace: number
 }
@@ -109,6 +109,8 @@ export type Command =
   | { readonly kind: 'phone'; readonly id: PersonId; readonly tap: Tap<PhoneMessage> }
   | { readonly kind: 'host'; readonly tap: Tap<HostMessage> }
   | { readonly kind: 'restarted'; readonly connected: readonly PersonId[] }
+  /** The computer was asleep since then, so the clocks should have stood still. */
+  | { readonly kind: 'slept'; readonly since: number }
   | { readonly kind: 'tick' }
 
 export const BOOTH_PACE: Pace = { comeback: 4000, newRound: 3000, searching: 2500, spinning: 3000, spirit: 2500, leap: 8700, fall: 3400, newDayAfter: 8 * 3_600_000 }

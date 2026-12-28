@@ -1,4 +1,4 @@
-import type { Person, State } from '../game/state'
+import { BOOTH_PACE, type Person, type State } from '../game/state'
 
 /** Goes up when the saved shape changes. An older save is dropped instead of being misread. */
 const SHAPE = 1
@@ -15,7 +15,8 @@ export class Store {
     const parts = Object.fromEntries(sql.exec<{ name: string; value: string }>('SELECT name, value FROM part').toArray().map(({ name, value }) => [name, JSON.parse(value)]))
     if (parts['shape'] !== SHAPE) return null
     const people = Object.fromEntries(sql.exec<{ id: string; value: string }>('SELECT id, value FROM person').toArray().map(({ id, value }) => [id, JSON.parse(value) as Person]))
-    return { ...parts['rest'], today: parts['today'], people } as State
+    // The timing belongs to the program, not to the day: a save from before an update would bring the old one back.
+    return { ...parts['rest'], today: parts['today'], people, pace: BOOTH_PACE } as State
   }
 
   save(before: State | null, after: State): void {

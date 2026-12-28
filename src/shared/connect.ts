@@ -16,8 +16,8 @@ export interface Options<R extends Role> {
   readonly booth: string
   /** The host's secret, from the link. */
   readonly key?: string
-  /** `clock` is how far the server's clock is ahead of this device's. Server time is `Date.now() + clock`. */
-  readonly onView: (view: Devices[R]['view'], clock: number) => void
+  /** `clock` is how far the server's clock is ahead of this device's. Server time is `Date.now() + clock`. `elapsed` is how long this has been on the big screen. */
+  readonly onView: (view: Devices[R]['view'], clock: number, elapsed: number) => void
   readonly onStatus?: (status: Status) => void
 }
 
@@ -56,7 +56,7 @@ export function connect<R extends Role>(options: Options<R>): { send(message: De
       const envelope = JSON.parse(data) as Envelope<Devices[R]['view']>
       if (envelope.version < version) return
       version = envelope.version
-      onView(envelope.view, envelope.serverNow - Date.now())
+      onView(envelope.view, envelope.serverNow - Date.now(), envelope.elapsed)
     }
     mine.onclose = ({ code }) => {
       if (socket !== mine || stopped) return
