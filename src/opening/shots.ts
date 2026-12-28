@@ -15,17 +15,34 @@ import { makeTransitions, seconds, type Cut, type CutOptions } from './transitio
 
 const AT = Object.fromEntries(Object.entries(OPENING).map(([name, ms]) => [name, ms / 1000])) as Record<keyof typeof OPENING, number>
 
-/** The runner's eyes in the hood, as [across, down, half width, half height] of the picture on screen, what moves around them, and the colour of the cloth that flies past the lens. */
-const HOODS: Readonly<Record<Exclude<WorldName, 'ink'>, { readonly eyes: readonly [number, number, number, number]; readonly bones: Bones; readonly cloth: readonly [number, number, number] }>> = {
-  lantern: { cloth: [0.5, 0.13, 0.1], eyes: [0.322, 0.423, 0.1, 0.07], bones: { close: true, face: [0.32, 0.25, 0.12, 0.1, 1], depth: [[0.32, 0.2, 0.2, 0.2, 0.9], [0.4, 0.75, 0.5, 0.35, 0.8]], cloth: [[0.82, 0.42, 0.24, 0.22, 1], [0.8, 0.8, 0.25, 0.14, 0.6]] } },
-  storm: { cloth: [0.28, 0.32, 0.4], eyes: [0.572, 0.545, 0.13, 0.16], bones: { close: true, face: [0.57, 0.31, 0.12, 0.12, 1], depth: [[0.52, 0.26, 0.24, 0.24, 0.9], [0.4, 0.75, 0.5, 0.3, 0.8]], cloth: [[0.1, 0.62, 0.2, 0.2, 0.7]] } },
+/** What the camera has to know about a world's drawings. */
+interface Look {
+  /** The runner's eyes in the hood, as [across, down, half width, half height] of the picture on screen. */
+  readonly eyes: readonly [number, number, number, number]
+  /** What moves around them. */
+  readonly bones: Bones
+  /** The colour of the cloth that flies past the lens. */
+  readonly cloth: readonly [number, number, number]
+  /** How far down the dark hangs that hides the giant: over its fingers, and above the roofs. The second number is how much lower it is between the towers. */
+  readonly dark: readonly [height: number, between: number]
+}
+const LOOKS: Readonly<Record<Exclude<WorldName, 'ink'>, Look>> = {
+  lantern: {
+    eyes: [0.322, 0.423, 0.1, 0.07], cloth: [0.5, 0.13, 0.1], dark: [0.61, 0.02],
+    bones: { close: true, face: [0.32, 0.25, 0.12, 0.1, 1], depth: [[0.32, 0.2, 0.2, 0.2, 0.9], [0.4, 0.75, 0.5, 0.35, 0.8]], cloth: [[0.82, 0.42, 0.24, 0.22, 1], [0.8, 0.8, 0.25, 0.14, 0.6]] },
+  },
+  // The masts on these roofs reach higher than the fingers beside them.
+  storm: {
+    eyes: [0.572, 0.545, 0.13, 0.16], cloth: [0.28, 0.32, 0.4], dark: [0.57, 0.05],
+    bones: { close: true, face: [0.57, 0.31, 0.12, 0.12, 1], depth: [[0.52, 0.26, 0.24, 0.24, 0.9], [0.4, 0.75, 0.5, 0.3, 0.8]], cloth: [[0.1, 0.62, 0.2, 0.2, 0.7]] },
+  },
 }
 
 /** One moment of a shot. Whatever is left out is off. */
 interface Frame {
   readonly picture: Picture
   readonly view: View
-  /** The dark that hides the giant until it rises: everything above this height of the picture. */
+  /** The dark that hides the giant until it rises. 0 is where it hangs, and below that it is torn away upwards, in heights of the picture. */
   readonly veil?: number
   /** How far a shadow has slid off the picture, from 0 to 1. */
   readonly lit?: number
@@ -64,8 +81,8 @@ const knock = (since: number, size: number): number => (since > 0 ? size * Math.
 
 /** The camera's picture stays open this long, in seconds. */
 const SHUTTER = 0.12
-/** The dark ends here, above the roofs. Between the towers it hangs a little lower, because the giant's fingers do too. */
-const VEILED = 0.57
+/** Far enough for the dark to be gone. */
+const TORN = -0.9
 
 /** A shadow slides off the hood. The eyes snap open and look at you. */
 function hood([ex, ey]: readonly number[]) {
@@ -83,7 +100,7 @@ function platform(q: number): Frame {
   const cracks = AT.stoneCracks - AT.whipDown, up = outExpo(seg(q, 0.95, 1.85)), since = q - cracks
   const view = inside(lerp(0.565 - 0.008 * q, 0.5, up), lerp(0.87, 0.72, up) - knock(since, 0.02), lerp(2.35 + 0.08 * q, 1.72 - 0.05 * seg(q, 1, 2.4), up), lerp(-0.07, 0.025, up))
   return {
-    picture: 'platform', veil: VEILED, view, bottom: 0.2,
+    picture: 'platform', veil: 0, view, bottom: 0.2,
     stones: (i, r) => {
       const fallen = since - r[0]! * 0.45
       if (i > 34 || fallen <= 0) return null
@@ -97,7 +114,7 @@ function platform(q: number): Frame {
 export const tower = (side: -1 | 1) => (q: number): Frame => {
   const near = outExpo(seg(q, 0, 1.4)), late = clamp((q + 0.2) / 2)
   return {
-    picture: 'platform', veil: VEILED,
+    picture: 'platform', veil: 0,
     view: inside(0.5 + side * lerp(0.17, 0.325, near), lerp(0.66, 0.765, near), lerp(1.35, 2.12, near) + 0.14 * late, side * lerp(0.09, -0.02 - 0.015 * late, near)),
     lines: 0.7 * (1 - smooth(seg(q, 0.3, 0.75))),
   }
@@ -110,7 +127,7 @@ function rise(q: number, moving: boolean): Frame {
   const back = smooth(seg(z, 0, 1.6)), kick = z > 0 && moving ? Math.exp(-z * 7) : 0
   const tilt = smooth(seg(q, HUSH + 0.35, RISE)), view = inside(0.5, lerp(0.73, 0.32, tilt) + 0.18 * back, 1.45 + 0.06 * tense - 0.38 * back + 0.05 * kick)
   return {
-    picture: 'platform', veil: lerp(VEILED + 0.12 * tilt, -0.3, up), view, bottom: 0.2 * (1 - back),
+    picture: 'platform', veil: lerp(0.12 * tilt, TORN, up), view, bottom: 0.2 * (1 - back),
     lines: 0.7 * smooth(k) * (1 - smooth(seg(z, 0.05, 0.4))),
     // Small stones lift off the platform before anything is seen.
     stones: (i, r) => {
@@ -138,7 +155,7 @@ const WIDE = 16 / 9
 const DARK = `
 precision highp float;
 in vec2 v; out vec4 o;
-uniform vec4 uView,uEyes; uniform vec3 uInk; uniform float uVeil,uLit,uOpen,uTime;
+uniform vec4 uView,uEyes; uniform vec3 uInk; uniform vec2 uVeil; uniform float uLit,uOpen,uTime;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 ${CAMERA}
@@ -146,8 +163,8 @@ void main(){
   vec2 q=camera(v,uView);
   // Clouds of dark with a torn lower edge, the same on both sides. They leave out whoever crouches in front of them.
   vec2 m=vec2(abs(q.x-.5),q.y); float torn=(vn(m*vec2(9.,5.)+vec2(uTime*.05,uTime*.1))-.5)*.10+(vn(m*vec2(30.,16.))-.5)*.03;
-  float low=uVeil+.05*(1.-smoothstep(.33,.38,m.x));
-  vec2 r=(q-vec2(.5,.74))/vec2(.10,.21); float a=smoothstep(.055,-.075,q.y-low+torn)*smoothstep(.75,1.15,dot(r,r)); a*=step(-.2,uVeil);
+  float low=uVeil.x+uVeil.y*(1.-smoothstep(.33,.38,m.x));
+  vec2 r=(q-vec2(.5,.74))/vec2(.10,.21); float a=smoothstep(.055,-.075,q.y-low+torn)*smoothstep(.75,1.15,dot(r,r)); a*=step(-.2,uVeil.x);
   // The first shadow slides off along a slanting edge.
   float edge=q.x*.8+(1.-q.y)*.6; a=max(a,(1.-smoothstep(-.22,.0,uLit*1.9-edge+(vn(q*7.)-.5)*.12))*step(uLit,.999));
   vec3 c=uInk*.55; float lid=(1.-uOpen)*(1.-smoothstep(.5,1.,length((q-uEyes.xy)/uEyes.zw))); c=mix(c,vec3(.012),lid*(1.-a)); a=max(a,lid);
@@ -176,7 +193,7 @@ const breath = () => new Promise((resolve) => { setTimeout(resolve) })
 /** Loads and prepares everything. Resolves when the first play will be as smooth as the second. */
 export async function openShots(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, { width, height, shrink }: FilmSize, world: Exclude<WorldName, 'ink'>): Promise<OpeningFilm> {
   const living = WORLDS[world].living!
-  const bonesOf = (name: Picture): Bones | undefined => (name === 'hood' ? HOODS[world].bones : BONES[name])
+  const bonesOf = (name: Picture): Bones | undefined => (name === 'hood' ? LOOKS[world].bones : BONES[name])
   const names = ['hood', 'platform', 'giant'] as const
   const images = names.map((name) => picture(name))
   await Promise.all([load(['title', 'rocks'], shrink), document.fonts.load('100px Big'), ...images.map((image) => image.decode())])
@@ -215,9 +232,9 @@ export async function openShots(canvas: HTMLCanvasElement, gl: WebGL2RenderingCo
   const ink = new THREE.Color().setStyle(getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(), THREE.LinearSRGBColorSpace)
 
   const shots: readonly Shot[] = [
-    { at: 0, run: hood(HOODS[world].eyes), stands: 1.62 + 0.6 },
+    { at: 0, run: hood(LOOKS[world].eyes), stands: 1.62 + 0.6 },
     { at: AT.whipDown, run: platform, stands: 1.9, cut: 'T1', how: { dir: [0, -1], seed: 3, soft: 1 } },
-    { at: AT.clothPasses, run: tower(-1), stands: 1.1, cut: 'T3', how: { dir: [-1, 0], seed: 5, cloth: HOODS[world].cloth } },
+    { at: AT.clothPasses, run: tower(-1), stands: 1.1, cut: 'T3', how: { dir: [-1, 0], seed: 5, cloth: LOOKS[world].cloth } },
     { at: AT.whipAcross, run: tower(1), stands: 1.1, cut: 'T1', how: { dir: [1, 0], seed: 9, soft: 1 } },
     { at: AT.rushIn, run: rise, stands: HIT + 1.5, cut: 'T5', how: { focus: [0.5, 0.42], seed: 2, soft: 1 } },
     { at: AT.title, run: name, stands: 1.9, cut: 'T2', how: { dir: [1, 0], seed: 6 } },
@@ -234,7 +251,7 @@ export async function openShots(canvas: HTMLCanvasElement, gl: WebGL2RenderingCo
     Object.assign(paint.uniforms, { uImage: { value: image }, uBones: { value: bones } })
     tell(specks, speckValues(living, about, [width, height], moment))
     floating.visible = specksIn(living, about) > 0 && frame.veil === undefined && frame.title === undefined
-    tell(dark, { uView: [frame.view.x, frame.view.y, frame.view.zoom, frame.view.lean], uEyes: HOODS[world].eyes, uInk: ink.toArray(), uVeil: [frame.veil ?? -1], uLit: [frame.lit ?? 1], uOpen: [frame.eyes ?? 1], uTime: [moment.seconds] })
+    tell(dark, { uView: [frame.view.x, frame.view.y, frame.view.zoom, frame.view.lean], uEyes: LOOKS[world].eyes, uInk: ink.toArray(), uVeil: [LOOKS[world].dark[0] + (frame.veil ?? TORN), LOOKS[world].dark[1]], uLit: [frame.lit ?? 1], uOpen: [frame.eyes ?? 1], uTime: [moment.seconds] })
     rubble.visible = frame.stones !== undefined && moving
     if (frame.stones && moving) rubble.place(frame.stones)
 

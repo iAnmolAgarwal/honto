@@ -27,7 +27,7 @@ canvas.living { position: absolute; inset: 0; width: 100%; height: 100%; display
 @keyframes settle { from { transform: scale(1.03) } to { transform: none } }
 
 /* The names that spin are paler than the one that stays. Nine bright names in a second would flash. */
-[data-world] [data-scene='picking'] .word[style*='--paper'] { opacity: .3 }
+[data-world] [data-scene='picking'] .word[style*='--paper'] { opacity: .26 }
 
 /* Lamps and neon are busy, so loose words get a dark, quiet place of their own. */
 [data-world] .word:not(.ink, .paper) { text-shadow: 0 0 .3cqw var(--ink), 0 0 .8cqw var(--ink), 0 0 2cqw var(--ink) }

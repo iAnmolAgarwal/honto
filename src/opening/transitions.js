@@ -37,7 +37,7 @@ T1: `uniform sampler2D As,Bs; // small smoothed copies, only for tracing one cle
   float j=h1(gl_FragCoord.xy); vec3 ca=vec3(0),cb=vec3(0),pa=vec3(0),pb=vec3(0),ha=vec3(0),hb=vec3(0); float wa=0.,wb=0.;
   for(int i=0;i<18;i++){ float k=(float(i)+j)/18.-.5; vec3 a=a_(v+dir*(go+k*L)), b=b_(v+dir*(-come+k*L)); ca+=a; cb+=b; float t=1.-abs(k)*1.7; pa=max(pa,a*t); pb=max(pb,b*t);
     vec2 da=v+dir*(go*.5+k*1.5*bell), db=v+dir*(-come*.5+k*1.5*bell); vec3 a2=a_(da), b2=b_(db); float qa=hue(a2)*t, qb=hue(b2)*t; if(qa>wa){wa=qa;ha=a2;} if(qb>wb){wb=qb;hb=b2;} }
-  ca=mix(ca/18.,pa,.40*bell*(1.-soft)); cb=mix(cb/18.,pb,.40*bell*(1.-soft)); vec3 c=mix(ca,cb,m); c*=mix(1.,.45+.75*S(.25,.75,hair),bell*.75*(1.-.8*soft))*(1.-.55*soft*bell);
+  ca=mix(ca/18.,pa,.40*bell*(1.-soft)); cb=mix(cb/18.,pb,.40*bell*(1.-soft)); vec3 c=mix(ca,cb,m); c*=mix(1.,.45+.75*S(.25,.75,hair),bell*.75*(1.-.8*soft))*(1.-.7*soft*bell);
   float strand=S(.53,.60,vn(vec2(ac*95.,dot(v,dir)*1.3+seed))); float w=mix(wa,wb,S(.40,.60,p))*strand*S(.10,.40,bell); c=mix(c,mix(ha,hb,S(.40,.60,p)),w*.90*(1.-soft));
   float ol=line_(As,v+dir*go*.30)*S(.06,.25,p)*(1.-S(.48,.66,p)), ol2=line_(Bs,v-dir*come*.30)*S(.42,.58,p)*(1.-S(.70,.88,p)); float broken=S(.50,.72,vn(vec2(ac*5.+seed,dot(v,dir)*2.2))); c=mix(c,vec3(.94),max(ol,ol2)*.30*broken*(1.-soft)); gl_FragColor=vec4(c,1.); }`,
 T2: `void main(){ vec3 c=a_(v); float an=-.13; vec2 q=(v-.5)*vec2(asp,1.); q=mat2(cos(an),-sin(an),sin(an),cos(an))*q;
