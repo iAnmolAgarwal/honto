@@ -113,7 +113,7 @@ void main(){
 export function create(canvas,options){
  const calm=options.calm||matchMedia('(prefers-reduced-motion: reduce)').matches||new URLSearchParams(location.search).has('calm')
  let still=calm||options.webgl===false,along=options.look==='along'
- let renderer,frame,previous,time=0,dead=false,running=false,level=0,slow=0
+ let renderer,frame,previous,time=0,dead=false,running=false,level=options.level??0,slow=0
  const maps={},images={},resources=[],scene=new T.Scene()
  const camera=new T.PerspectiveCamera(360/Math.PI*Math.atan(470.5/1260),16/9,1,110)
  const u={t:{value:0},blink:{value:0},reach:{value:0},entry:{value:0},cue:{value:null}}

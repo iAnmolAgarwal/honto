@@ -11,6 +11,9 @@ import { picturesOf } from '../shared/pictures'
 const DRAWINGS: ReadonlySet<string> = new Set(picturesOf('ink').map((name) => `${name}.webp`))
 export const urlOf = (file: string): string => `/${DRAWINGS.has(file) ? 'pictures' : 'alive'}/${file}`
 
+/** A phone never needs more pixels than it has. Several of these scenes are ready at once, and its memory is small. */
+export const levelFor = (pixels: number): number => pixels > 1600 ? 0 : pixels > 1280 ? 1 : pixels > 960 ? 2 : 3
+
 export interface Living {
   readonly ready: Promise<void>
   start(): void
@@ -19,6 +22,8 @@ export interface Living {
 export interface LivingOptions {
   /** Where a picture of the module is. */
   readonly url: (file: string) => string
+  /** The size it starts at: 0 is 1920 wide, 1 is 1600, 2 is 1280 and 3 is 960. A slow computer goes on from there by itself. */
+  readonly level: number
   /** Called when the still has to take over for good. */
   readonly fallback: () => void
 }
@@ -71,7 +76,7 @@ export class Alive<Module extends Living> {
   }
 
   private async load(): Promise<void> {
-    const module = await this.open(this.canvas, { url: urlOf, fallback: () => this.giveUp() })
+    const module = await this.open(this.canvas, { url: urlOf, level: levelFor(innerWidth * devicePixelRatio), fallback: () => this.giveUp() })
     await module.ready
     if (this.broken) return
     this.module = module

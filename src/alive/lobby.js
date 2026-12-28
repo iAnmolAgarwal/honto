@@ -135,7 +135,7 @@ export function create(canvas,options){
  const u={focus:{value:new T.Vector2()},art:{value:null}}
  for(const key of ['t','breath','notice','last','hot','mixTime'])u[key]={value:0}
  const geo=new T.InstancedBufferGeometry(),pool=[],groups=[]
- let renderer,fire,level=0,slow=0,time=0,previous=0,frame,running=false,dead=false,broken=false
+ let renderer,fire,level=options.level??0,slow=0,time=0,previous=0,frame,running=false,dead=false,broken=false
  const entries=[]
  let firstCall=true
  const keep=x=>{pool.push(x);return x}

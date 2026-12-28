@@ -22,7 +22,7 @@ function surface(){
 export function create(canvas,options={}){
   // The game passes its own addresses, and hears when the still has to take over.
   const url=options.url??(file=>new URL(file,import.meta.url).href)
-  let renderer,fire,frame,seconds=0,previous=0,slow=0,tired=0,level=0,joined=-10,dead=false,still=false
+  let renderer,fire,frame,seconds=0,previous=0,slow=0,tired=0,level=options.level??0,joined=-10,dead=false,still=false
   const calm=options.calm||matchMedia('(prefers-reduced-motion: reduce)').matches||new URLSearchParams(location.search).has('calm')
   const resources=[],scene=new T.Scene()
   const camera=new T.PerspectiveCamera(360/Math.PI*Math.atan(311/840),16/9,1,100)

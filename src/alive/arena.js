@@ -20,7 +20,7 @@ export function create(canvas,options){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(360/Math.PI*Math.atan(470.5/1260),16/9,1,110)
  const calm=options.calm||matchMedia('(prefers-reduced-motion: reduce)').matches||new URLSearchParams(location.search).has('calm')
  const u={},resources=[],layers=[]
- let renderer,fire,final,frame,previous,seconds=0,slow=0,level=0,dead=false,still=false
+ let renderer,fire,final,frame,previous,seconds=0,slow=0,level=options.level??0,dead=false,still=false
  let running=false
  let mood=moods.includes(options.mood)?options.mood:'faceoff',since=0,rate=1,from=null,current,landing=null,landingMs=182,endings
  for(const k of 't breath lean jaw blink hot last mixTime gaze crack grip drop rise dust dim motion shock press curl0 curl1 curl2 curl3 curl4'.split(' '))u[k]={value:0}

@@ -111,7 +111,7 @@ export function create(canvas,options){
  for(const name of 't show lit shade reach turn breath lift hot last mixTime'.split(' '))u[name]={value:0}
  u.tint={value:new T.Color()};u.drift={value:new T.Vector2()}
  let renderer,fire,next,lights,frame,previous,dead=false,still=false,running=false
- let gasOrigin=0,time=0,level=0,slow=0,mode='search',since=0,rate=1,phase=3
+ let gasOrigin=0,time=0,level=options.level??0,slow=0,mode='search',since=0,rate=1,phase=3
  function quality(reset=false){
    renderer.setSize([1920,1600,1280,960][level],[1080,900,720,540][level],false)
    if(reset)fire?.dispose()
