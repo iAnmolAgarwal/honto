@@ -12,7 +12,8 @@ import { screenView } from './views'
 
 const YOU = 'you'
 /** What a host would press, and how long to wait first. Stages not listed end by themselves or wait for the player. */
-const PRESS_AFTER: Partial<Record<State['stage']['kind'], number>> = { opening: OPENING.ends, rule: 5000, board: SETTLE_MS }
+/** `opening`: the title has just been torn away. */
+const PRESS_AFTER: Partial<Record<State['stage']['kind'], number>> = { opening: OPENING.faceOff + 400, rule: 5000, board: SETTLE_MS }
 const REVEAL_AFTER = 300
 
 /** Where the best scores are kept. In a browser that is `browserScores` from src/shared/scores.ts. */
