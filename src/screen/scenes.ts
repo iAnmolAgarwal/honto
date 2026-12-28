@@ -4,6 +4,7 @@
  * The words, the buttons, the score and the sounds don't change.
  */
 import type { Point } from '../shared/bubble'
+import { calm } from '../shared/calm'
 import { el } from '../shared/dom'
 import { LAST_PICTURES, picture, type Picture } from '../shared/pictures'
 import { WORLD, WORLDS } from '../shared/world'
@@ -104,7 +105,6 @@ function still(name: Picture, look = '', mouth?: Point): () => Scene {
 }
 
 const REWIND_AFTER_MS = 300
-const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * Everything from the crouch to the crowd's board, drawn for a leap to the right. It has to be one scene, because a film stops when it is taken off the page.

@@ -12,6 +12,7 @@ import { keepAwake } from '../shared/awake'
 import { button, el } from '../shared/dom'
 import { browserScores } from '../shared/scores'
 import { extraSound, loadSounds, muteButton } from '../shared/sound'
+import { calmStyles } from '../shared/calm'
 import { dress, WORLD, WORLDS } from '../shared/world'
 
 /** A key held down, or the second half of a double click, must not run on into the next screen. */
@@ -19,6 +20,7 @@ const SETTLE_MS = 350
 const PATIENCE_MS = 10_000
 
 dress()
+calmStyles()
 const scores = browserScores(storage())
 let game: State | null = null
 let timer: ReturnType<typeof setTimeout> | undefined

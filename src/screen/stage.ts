@@ -2,6 +2,7 @@
 import { ROUNDS, type Badge, type ScreenView, type Side } from '../game/contract'
 import type { Pace } from '../game/state'
 import { Bubble, type Point } from '../shared/bubble'
+import { calm } from '../shared/calm'
 import { el, twoLines } from '../shared/dom'
 import { picture } from '../shared/pictures'
 import { qrCode } from '../shared/qr'
@@ -172,7 +173,6 @@ export class Stage {
   }
 }
 
-const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
 const flipped = (side: Side, flip: boolean): Side => (flip ? (side === 'left' ? 'right' : 'left') : side)
 
 function wordElement(word: Word, flip: boolean): HTMLElement {

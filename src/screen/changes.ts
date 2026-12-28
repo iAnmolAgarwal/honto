@@ -2,6 +2,7 @@
  * The one place where the big screen and the solo page go from one view to the next. For now every change is a plain cut.
  * To use a transition, write it as a `Transition` and name it in `TRANSITIONS`, under the scene that it leads to.
  */
+import { calm } from '../shared/calm'
 import { el } from '../shared/dom'
 import type { SceneName } from './scenes'
 
@@ -58,7 +59,7 @@ export class Changes {
       gone()
     }
 
-    const transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined : this.transitions[scene]
+    const transition = calm() ? undefined : this.transitions[scene]
     if (!transition) { this.end(); return }
     this.place.append(over)
     const start = performance.now()

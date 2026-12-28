@@ -7,12 +7,14 @@ import { connect } from '../shared/connect'
 import { booth, el } from '../shared/dom'
 import { picture } from '../shared/pictures'
 import { qrCode } from '../shared/qr'
+import { calmStyles } from '../shared/calm'
 import { dress } from '../shared/world'
 import { newRun, rowsOf } from './rows'
 
 const FRESH_MS = 30_000
 
 dress()
+calmStyles()
 const board = el('main', 'board')
 const side = el('aside', 'side')
 const notice = el('p', 'notice', 'Connecting')

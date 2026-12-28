@@ -1,5 +1,6 @@
 /** The opening on the page: the film on a canvas, and under it a still of its last picture for a browser that can't draw it or draws it too slowly. The game never waits for it. */
 import type { Cue, Scene } from '../screen/scenes'
+import { calm } from '../shared/calm'
 import { el } from '../shared/dom'
 import { picture } from '../shared/pictures'
 import { WORLD } from '../shared/world'
@@ -31,7 +32,7 @@ export function opening(): Scene {
       if (counted.frames < FEWEST) { giveUp(); return }
       counted = { from: now, frames: 0 }
     }
-    try { film.renderAt((now - zero) / 1000, matchMedia('(prefers-reduced-motion: reduce)').matches) } catch (error) { console.error(error); giveUp(); return }
+    try { film.renderAt((now - zero) / 1000, calm()) } catch (error) { console.error(error); giveUp(); return }
     frame = requestAnimationFrame(draw)
   }
   const roll = () => {

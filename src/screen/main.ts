@@ -6,12 +6,14 @@ import { keepAwake } from '../shared/awake'
 import { connect } from '../shared/connect'
 import { booth, el } from '../shared/dom'
 import { loadSounds, muteButton, soundOn } from '../shared/sound'
+import { calmStyles } from '../shared/calm'
 import { dress } from '../shared/world'
 import { Stage } from './stage'
 
 const HINT_MS = 12_000
 
 dress()
+calmStyles()
 const stage = new Stage({ alone: false, pace: BOOTH_PACE })
 const notice = el('p', 'notice', 'Connecting')
 const mute = muteButton()

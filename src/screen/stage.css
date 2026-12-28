@@ -171,3 +171,4 @@ body { display: grid; place-items: center }
 .dust i { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: #e6e6e2; box-shadow: 0 0 .15cqw .05cqw #0d0d0e99; opacity: 0; animation: drift 6s linear infinite }
 @keyframes drift { 0% { opacity: 0; transform: translate(0, -3cqw) } 25%, 70% { opacity: .75 } 100% { opacity: 0; transform: translate(2.5cqw, 7cqw) } }
 @media (prefers-reduced-motion: reduce) { .dust { display: none } .draw-back img { animation: none } }
+.calm-pictures .dust { display: none }

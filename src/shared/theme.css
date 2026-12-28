@@ -33,3 +33,4 @@ button:disabled { opacity: .35; filter: grayscale(1); cursor: default }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important }
 }
+.calm-pictures *, .calm-pictures *::before, .calm-pictures *::after { animation: none !important; transition: none !important }
