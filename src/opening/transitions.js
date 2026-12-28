@@ -35,16 +35,16 @@ T1: `uniform sampler2D As,Bs; // small smoothed copies, only for tracing one cle
   vec2 n=vec2(-dir.y,dir.x); float ac=dot((v-.5)*vec2(asp,1.),n); float x=p*2.; float hair=lj(ac*150.,seed+2.), row=vn(vec2(ac*26.,seed))*.5+hair*.5; float m=S(row*.30+.35,row*.30+.39,p);
   float go=p<.5?.42*x*x*x:.42, come=p>.5?.42*pow(2.-x,3.):.42; float bell=exp(-pow((p-.5)/.21,2.)); if(p<.02||p>.98)bell=0.; float L=.42*bell*(.55+.9*hair)*(1.+soft);
   float j=h1(gl_FragCoord.xy); vec3 ca=vec3(0),cb=vec3(0),pa=vec3(0),pb=vec3(0),ha=vec3(0),hb=vec3(0); float wa=0.,wb=0.;
-  for(int i=0;i<18;i++){ float k=(float(i)+j)/18.-.5; vec3 a=a_(v+dir*(go+k*L)), b=b_(v+dir*(-come+k*L)); ca+=a; cb+=b; float t=1.-abs(k)*1.7; pa=max(pa,a*t); pb=max(pb,b*t);
+  for(int i=0;i<30;i++){ float k=(float(i)+j)/30.-.5; vec3 a=a_(v+dir*(go+k*L)), b=b_(v+dir*(-come+k*L)); ca+=a; cb+=b; float t=1.-abs(k)*1.7; pa=max(pa,a*t); pb=max(pb,b*t);
     vec2 da=v+dir*(go*.5+k*1.5*bell), db=v+dir*(-come*.5+k*1.5*bell); vec3 a2=a_(da), b2=b_(db); float qa=hue(a2)*t, qb=hue(b2)*t; if(qa>wa){wa=qa;ha=a2;} if(qb>wb){wb=qb;hb=b2;} }
-  ca=mix(ca/18.,pa,.40*bell*(1.-soft)); cb=mix(cb/18.,pb,.40*bell*(1.-soft)); vec3 c=mix(ca,cb,m); c*=mix(1.,.45+.75*S(.25,.75,hair),bell*.75*(1.-.8*soft))*(1.-.7*soft*bell);
+  ca=mix(ca/30.,pa,.40*bell*(1.-soft)); cb=mix(cb/30.,pb,.40*bell*(1.-soft)); vec3 c=mix(ca,cb,m); c*=mix(1.,.45+.75*S(.25,.75,hair),bell*.75*(1.-.8*soft))*(1.-.7*soft*bell);
   float strand=S(.53,.60,vn(vec2(ac*95.,dot(v,dir)*1.3+seed))); float w=mix(wa,wb,S(.40,.60,p))*strand*S(.10,.40,bell); c=mix(c,mix(ha,hb,S(.40,.60,p)),w*.90*(1.-soft));
-  float ol=line_(As,v+dir*go*.30)*S(.06,.25,p)*(1.-S(.48,.66,p)), ol2=line_(Bs,v-dir*come*.30)*S(.42,.58,p)*(1.-S(.70,.88,p)); float broken=S(.50,.72,vn(vec2(ac*5.+seed,dot(v,dir)*2.2))); c=mix(c,vec3(.94),max(ol,ol2)*.30*broken*(1.-soft)); gl_FragColor=vec4(c,1.); }`,
+  float ol=line_(As,v+dir*go*.30)*S(.06,.25,p)*(1.-S(.48,.66,p)), ol2=line_(Bs,v-dir*come*.30)*S(.42,.58,p)*(1.-S(.70,.88,p)); float broken=S(.50,.72,vn(vec2(ac*5.+seed,dot(v,dir)*2.2))); c=mix(c,vec3(.94),max(ol,ol2)*.30*broken*(soft>0.?0.:1.)); gl_FragColor=vec4(c,1.); }`,
 T2: `void main(){ vec3 c=a_(v); float an=-.13; vec2 q=(v-.5)*vec2(asp,1.); q=mat2(cos(an),-sin(an),sin(an),cos(an))*q;
   for(int i=0;i<3;i++){ float fi=float(i); float sg=(i==1?-1.:1.)*(dir.x<0.?-1.:1.); float y0=.40-.40*fi; float y=q.y-y0; float x=(q.x*sg)/(asp*1.16)+.5; y+=.05*sin(x*3.1+fi*2.);
-    float br=vn(vec2(y*46.+fi*31.,seed+x*1.3)), fine=vn(vec2(y*170.+fi*17.,seed+x*3.)); float hh=.275+.05*(vn(vec2(x*5.,fi+seed))-.5)+.03*(vn(vec2(x*40.,fi*7.))-.5); if(abs(y)>hh) continue;
+    float br=vn(vec2(y*46.+fi*31.,seed+x*1.3)), fine=vn(vec2(y*170.+fi*17.,seed+x*3.)); float hh=.275+.05*(vn(vec2(x*5.,fi+seed))-.5)+.03*(vn(vec2(x*40.,fi*7.))-.5); float side=S(hh+.012*(br-.4),hh-.010+.012*(br-.4),abs(y)); if(side<=0.) continue;
     float t=(p-.17*fi)/.66; float F=pow(clamp(t/.55,0.,1.),1.6)*1.5-.12, Z=pow(clamp((t-.40)/.60,0.,1.),1.4)*1.62-.12; float curve=.16*(1.-pow(abs(y)/.30,2.));
-    float lead=x-curve+br*.13+fine*.05, tail=x-curve*.6+br*.38+fine*.14; if(lead<F){ vec3 ink=vec3(.018+.05*S(.62,.9,fine)*S(F-.5,F,lead)); float wet=S(F-.018,F-.006,lead)*S(.45,.6,br); ink+=wet*.75; c=mix(ink,b_(v),S(Z+.012,Z-.012,tail)); } }
+    float lead=x-curve+br*.13+fine*.05, tail=x-curve*.6+br*.38+fine*.14; float fr=S(F+.0015,F-.0015,lead)*side; if(fr>0.){ vec3 was=c; vec3 ink=vec3(.018+.05*S(.62,.9,fine)*S(F-.5,F,lead)); float wet=S(F-.018,F-.006,lead)*S(.45,.6,br); ink+=wet*.35; c=mix(was,mix(ink,b_(v),S(Z+.012,Z-.012,tail)),fr); } }
   c=mix(c,b_(v),S(.95,1.,p)); gl_FragColor=vec4(c,1.); }`,
 T3: `void main(){ float sg=dir.x<0.?-1.:1.; vec2 q=(v-.5)*vec2(asp,1.); q.x*=sg; float lift=q.y+.16*q.x; float X=q.x/asp+.5; float go=-.55+p*2.95;
   float wave=.07*sin(lift*4.+p*9.+seed); float lead=go+wave-.55*lift*lift+.20*(lj(lift*4.5+3.,seed)-.5)+.09*(lj(lift*17.,seed+1.)-.5)+.03*(lj(lift*60.,seed+6.)-.5);
@@ -52,12 +52,12 @@ T3: `void main(){ float sg=dir.x<0.?-1.:1.; vec2 q=(v-.5)*vec2(asp,1.); q.x*=sg;
   float sh=S(lead+.10,lead,X); vec3 c=a_(v)*(1.-.75*sh); if(X<trail){ c=b_(v+vec2(sg*.05*pow(1.-p,2.),0.)); c*=1.-.75*S(trail-.10,trail,X); }
   else if(X<lead){ float s=lead-X, k=.86; float bow=.10*sin(s*4.5+seed)+.16*(s-.3)*sin(lift*2.+seed);
     for(int n=0;n<3;n++){ float N=n==0?5.5:n==1?13.:31.; float y=(lift+bow*(1.+.25*float(n)))*N+float(n)*3.7; float id=floor(y), a=h1(vec2(id,seed+float(n))), b=h1(vec2(id,seed+9.+float(n))); float x=(s-a*.55)/(.22+.55*b); float pr=x>0.&&x<1.?pow(x,.55)*pow(1.-x,.35)*1.35:0.; float th=(n==0?.40:n==1?.27:.20)*pr*(.35+.65*b); float o=fract(y)-.5+(n==0?.20:.10)*(vn(vec2(s*(n==0?26.:14.),id*7.))-.5);
-      float hat=S(.55,.45,abs(fract((v.x*asp*sg-v.y*.8)*58.)-.5)*2.); k=mix(k,.05,S(th,th-.04,abs(o))); if(n==0) k=min(k,mix(.86,.10,hat*S(th+.16,th+.10,abs(o-.10))*step(.02,pr))); }
+      float hat=S(.55,.45,abs(fract((s*asp+lift*.8)*58.)-.5)*2.); k=mix(k,.05,S(th,th-.04,abs(o))); if(n==0) k=min(k,mix(.86,.10,hat*S(th+.16,th+.10,abs(o-.10))*step(.02,pr))); }
     float ed=min(s,X-trail); k=mix(.02,k,S(.004,.010,ed)); c=vec3(k)*cloth; }
   gl_FragColor=vec4(c,1.); }`,
 T4: `float jag(float y){ return .5+.13*(lj(y*3.3,seed)-.5)+.050*(lj(y*13.,seed+2.)-.5)+.014*(lj(y*61.,seed+5.)-.5); }
   void main(){ float grow=S(0.,.24,p); float o=clamp((p-.20)/.80,0.,1.); float d=.78*o*o*(1.6-.6*o); vec2 bq=(v-.5)*(1.-.10*pow(1.-o,2.))+.5; vec3 c=b_(bq); float shade=1.; bool hit=false; vec3 paper=vec3(0);
-    for(int i=0;i<2;i++){ float s=i==0?-1.:1.; float r=s*-.30*o*o; vec2 piv=vec2((.5+s*.35)*asp,-.10); vec2 q=v*vec2(asp,1.)-vec2(s*d*asp,-.10*o*o)-piv; q=mat2(cos(r),-sin(r),sin(r),cos(r))*q+piv; q.x/=asp; float e=(q.x-jag(q.y))*s; float inq=step(0.,q.y)*step(q.y,1.)*step(-.002,q.x)*step(q.x,1.002);
+    for(int i=0;i<2;i++){ float s=i==0?-1.:1.; float r=s*-.30*o*o; vec2 piv=vec2((.5+s*.35)*asp,-.10); vec2 q=v*vec2(asp,1.)-vec2(s*d*asp,-.10*o*o)-piv; q=mat2(cos(r),-sin(r),sin(r),cos(r))*q+piv; q.x/=asp; float e=(q.x-jag(q.y))*s; float inq=step(q.y,1.)*step(-.002,q.x)*step(q.x,1.002);
       float w=(.003+.015*lj(q.y*23.,seed+s)*lj(q.y*7.,seed+s+4.)+.004*lj(q.y*90.,seed))*S(0.,.3,p)*step(1.-q.y,grow*1.02); if(e>0.&&inq>0.){ hit=true; paper=a_(q); float fib=vn(vec2(q.y*160.,q.x*220.)); if(e<w){ paper=vec3(.80+.16*fib); paper*=1.-.5*S(w*.75,w,e); } else paper*=1.-.35*S(w+.03,w,e)*S(0.,.2,p); } else { float dist=-e; shade*=1.-.75*S(.09,.0,dist)*step(.01,o); } }
     c*=shade; if(hit) c=paper; c=mix(c,b_(v),S(.97,1.,p)); gl_FragColor=vec4(c,1.); }`,
 T5: `void main(){ vec2 q=v-foc; float an=atan(q.y,q.x*asp)/6.28318+.5, r=length(q*vec2(asp,1.)); float za=1./(1.+6.*pow(p/.6,3.)), o=1.-S(.40,1.,p), zb=1.-.42*o*o*o; float j=h1(gl_FragCoord.xy);

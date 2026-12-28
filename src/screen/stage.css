@@ -42,6 +42,13 @@ body { display: grid; place-items: center }
   .front .below-face .word.middle { position: static; translate: none; margin: 0; line-height: 1; font-size: calc(3cqw * var(--fit)); text-shadow: 0 0 .4cqw #000, 0 0 1cqw #000, 0 0 2cqw #000 }
   .front .below-face .word.middle.big { font-size: calc(5.2cqw * var(--fit)) }
   .front .below-face .word.middle:only-child { font-size: calc(7cqw * var(--fit)) }
+  /* The giant's fingertips are closer together here than while it searches. */
+  [data-scene='paused'] .front .below-face .word.middle:only-child { font-size: 6cqw }
+  /* The label of the chosen tower: the same paper, in the same place, as in the face-off just before. */
+  [data-scene='leap'] .word.paper { line-height: 1 }
+  [data-scene='leap'] .word.paper span { box-sizing: border-box; width: 100%; padding: calc((var(--width) - 19) * .18cqw + 1.1cqw) 0; text-align: center }
+  /* White words stand on white walls. */
+  [data-scene='lobby'] .front::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, #0d0d0ee6 12%, #0d0d0ea6 25%, #0d0d0e00 42%) }
 }
 .word.ink, .word.paper { text-shadow: none }
 .word.ink span { background: var(--ink); padding: .16em .34em }

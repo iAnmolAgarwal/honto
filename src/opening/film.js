@@ -11,7 +11,7 @@ export async function openFilm(canvas, gl, { width, height, shrink }) {
 const renderer = new THREE.WebGLRenderer({ canvas, context: gl });
 renderer.setPixelRatio(1); renderer.setSize(width, height, false); renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, ASP, .1, 4000), post = makePost(renderer, width, height), cuts = makeTransitions(renderer), V = (x, y, z) => new THREE.Vector3(x, y, z);
-await Promise.all([load(['P1', 'towerL', 'towerR', 'handL', 'handR', 'platform', 'crouch', 'tails', 'hoodcut', 'smokeA', 'smokeB', 'rocks', 'title', 'roof'], shrink), document.fonts.load('100px Big')]);
+await Promise.all([load(['P1', 'towerL', 'towerR', 'handL', 'handR', 'platform', 'crouch', 'tails', 'hoodcut', 'eye', 'smokeA', 'smokeB', 'rocks', 'title', 'roof'], shrink), document.fonts.load('100px Big')]);
 
 // ---------- one world, one size ----------
 // The runner and the platform are drawn at size 1. The towers and the giant are the same drawings, 6 times farther away and 6 times bigger:
@@ -22,7 +22,6 @@ const giantDepth = (px, py) => { const ridge = Math.max(el(px, py, 330, 330, 420
 const ROOF = 4.07, FLOOR = 3.0;
 const towerDepth = (cornerA, cornerB) => (px, py) => { const front = 24 + 7 * smooth(clamp((cornerA - px) / 170)) + 7 * smooth(clamp((px - cornerB) / 170)); const r = Math.min(floorDepth(py, ROOF), 32.6); return py < 690 ? Math.max(front, r) : front; };
 const platDepth = (px, py) => Math.min(floorDepth(py, FLOOR), 11.4) + 1.2 * smooth(clamp(Math.abs(px - 800) / 330 - .75) * 4);
-const standDepth = (px, py) => clamp(floorDepth(Math.max(py, 1), FLOOR), 8.7, 10.6);
 
 const C = {}; const add = (k, m) => { C[k] = m; scene.add(m); return m; };
 add('P1', card('P1', { ext: [-.75, -1.0, 1.75, 1.3], nx: 200, ny: 120, order: 0, pivot: [836, 470, 62], depth: giantDepth }));
@@ -31,19 +30,20 @@ add('smC', card('smokeB', { d: 17, map: { s: 1.7, ox: -120, oy: 700 }, order: 3.
 add('handL', card('handL', { d: 31, puff: 4.5, pivot: [330, 200], order: 2 })); add('handR', card('handR', { d: 31, puff: 4.5, pivot: [1330, 200], order: 2 }));
 add('towerL', card('towerL', { d: 24, depth: towerDepth(150, 388), pivot: [310, 800], order: 3 })); add('towerR', card('towerR', { d: 24, depth: towerDepth(1245, 1530), pivot: [1375, 800], order: 3 }));
 add('plat', card('platform', { depth: platDepth, d: 9, pivot: [800, 900], order: 4 }));
-add('crouch', card('crouch', { depth: standDepth, puff: .35, pivot: [820, 880, 9.6], order: 5, nx: 90, ny: 70 })); add('tails', card('tails', { d: 9.9, pivot: [746, 658], map: { s: 1.32, ox: -96, oy: -262 }, order: 4.9, nx: 80 }));
+add('crouch', card('crouch', { d: 10.6, puff: .12, pivot: [820, 880, 10.6], order: 5, nx: 90, ny: 70 })); add('tails', card('tails', { d: 9.9, pivot: [746, 658], map: { s: 1.32, ox: -96, oy: -262 }, order: 4.9, nx: 80 }));
 add('ribbon', card('tails', { d: 10, pivot: [746, 658], order: 8, nx: 110, ny: 40 }));
 add('hood', card('hoodcut', { d: 10, puff: 3.4, map: { s: 3, ox: 836 - 431 * 3, oy: 470.5 - 278 * 3 }, pivot: [431, 278], order: 5, nx: 110, ny: 118 }));
+C.crouch.userData.defaults.uStill.set(.27, .36); C.handL.userData.defaults.uGaps.set(.12, .28, .55, .84); C.handR.userData.defaults.uGaps.set(.165, .45, .725, .885);
 
 const sky = inkSky(); scene.add(sky);
 const rocksB = stones(130, 11); rocksB.renderOrder = 4.6; scene.add(rocksB);
-const rocksF = stones(46, 29); rocksF.renderOrder = 6; scene.add(rocksF);
+const rocksF = stones(46, 29); rocksF.renderOrder = 4.7; scene.add(rocksF);
 const flock = birds(34, 3); flock.renderOrder = 6.2; scene.add(flock);
 const R = rng(4.2);
 const white = [.95, .95, .94], black = [.02, .02, .02];
 const field = (n, dir, spread, w, len) => { const s = strokes(Array.from({ length: n }, (_, i) => ({ o: [(R() - .5) * spread[0], (R() - .5) * spread[1], (R() - .5) * spread[2]], dir, len: len * (.4 + 1.2 * R()), w: w * (.3 + 1.7 * R() * R()), speed: .7 + .7 * R(), col: i % 3 == 0 ? black : white }))); s.renderOrder = 7; scene.add(s); return s; };
 const wind1 = field(60, [-1, .10, .12], [40, 11, 9], .017, 2.6), rush = field(110, [0, .10, 1], [150, 80, 200], .16, 40);
-const spout = strokes(Array.from({ length: 170 }, (_, i) => { const a = Math.PI * R(), side = (i % 2 ? 1 : -1); return { o: [side * (6 + 120 * R()), 0, (R() - .5) * 60], dir: [Math.cos(a) * .55 + side * .25, .5 + Math.sin(a), (R() - .3) * .5], len: 60 + 190 * R() * R(), w: .7 + 2.6 * R() * R(), delay: R() * .22, speed: R(), col: i % 4 ? white : black }; })); spout.renderOrder = 1.5; spout.u.uMode.value = 1; scene.add(spout);
+const spout = strokes(Array.from({ length: 110 }, (_, i) => { const a = Math.PI * R(), side = (i % 2 ? 1 : -1); return { o: [side * (36 + 100 * R()), 0, (R() - .5) * 60], dir: [Math.cos(a) * .55 + side * .25, .5 + Math.sin(a), (R() - .3) * .5], len: 60 + 190 * R() * R(), w: .7 + 2.6 * R() * R(), delay: R() * .22, speed: R(), col: i % 4 ? white : black }; })); spout.renderOrder = 1.5; wind1.renderOrder = 3.8; /* behind the runner and his face */ spout.u.uMode.value = 1; scene.add(spout);
 const glow = new THREE.Sprite(new THREE.SpriteMaterial({ blending: THREE.AdditiveBlending, depthTest: false, transparent: true, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,110,10,1)'); q.addColorStop(.25, 'rgba(255,80,0,.38)'); q.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })() })); glow.renderOrder = .5; scene.add(glow);
 const rim = pts => pts.map(([px, py]) => { const d = floorDepth(py, ROOF), p = ray(px, py, d); return [p.x, p.z]; }); // where the drawn roof edge really is
 const floorL = roofFloor(rim([[112, 671], [250, 684], [383, 692], [508, 649], [470, 641], [260, 643], [150, 650]]), -ROOF, FAR, -1), floorR = roofFloor(rim([[1556, 669], [1420, 680], [1278, 694], [1172, 646], [1215, 641], [1400, 641], [1520, 648]]), -ROOF, FAR, 1); scene.add(floorL, floorR);
@@ -52,20 +52,20 @@ const words = document.createElement('canvas'); words.width = 2048; words.height
 const title = makeTitle(words);
 
 // ---------- helpers ----------
-let CALM = false;
+let CALM = false, sink = 1;
 const show = (...n) => n.forEach(k => { (C[k] || props[k]).visible = true; });
 const far = (...n) => n.forEach(k => { const m = C[k]; m.position.multiplyScalar(FAR); m.scale.multiplyScalar(FAR); m.u.uWS.value = FAR; });
 const look = (p, l, fov = 40, roll = 0) => { cam.position.copy(p); cam.up.set(0, 1, 0); cam.lookAt(l); cam.rotateZ(roll); cam.fov = fov; };
 const shake = (t, a, fps = 24) => { if (CALM) return; a *= .32; const k = Math.floor(t * fps); cam.rotateX((hash(k) - .5) * a); cam.rotateY((hash(k + 9.1) - .5) * a); cam.rotateZ((hash(k + 4.7) - .5) * a * .8); };
 const wind = (m, t, amp, ax, ay, r0, r1, freq = 8, spd = 7) => { m.u.uTime.value = on(t, 12); m.u.uAmp.value = amp; m.u.uAnchor.value.set(ax, ay); m.u.uWindR.value.set(r0, r1); m.u.uFreq.value = freq; m.u.uSpd.value = spd; };
 const shadow = (x, y, size, k, ...n) => n.forEach(m => C[m].u.uSh.value.set(x, y, size, k));
-const runner = (t, amp = 1) => { show('plat', 'crouch', 'tails'); wind(C.crouch, t, .10 * amp, .66, .36, .34, .80, 8, 8.5); C.tails.rotation.z = -.10 + .05 * Math.sin(on(t, 12) * 4); wind(C.tails, t, .17 * amp, 1., .72, .04, .85, 9, 9.5); C.crouch.position.y += .018 * Math.sin(t * 5); C.crouch.u.uSquash.value.set(.03 + .03 * Math.sin(t * 5), 0); };
+const runner = (t, amp = 1) => { show('plat', 'crouch', 'tails'); wind(C.crouch, t, .10 * amp, .66, .36, .34, .80, 8, 8.5); C.tails.rotation.z = -.10 + .05 * Math.sin(on(t, 12) * 4); wind(C.tails, t, .17 * amp, 1., .72, .04, .85, 9, 9.5); C.crouch.position.y -= .07; C.crouch.u.uSquash.value.set(.03 + .03 * Math.sin(t * 5), 0); };
 const mist = (t, k = 1) => { for (const [n, v, o] of [['smA', .5, .75], ['smB', -.6, .8], ['smC', .35, .55], ['smD', -.3, .5]]) { const m = C[n]; m.visible = true; m.position.x += v * t * .5 - v * 2; m.u.uOp.value = o * k; m.u.uTime.value = t; m.u.uAmp.value = .25; m.u.uWindR.value.set(0, .5); m.u.uFreq.value = 5; m.u.uSpd.value = .9; } far('smA', 'smB', 'smC', 'smD'); };
 const EYE = ray(925, 158, giantDepth(925, 158) - 1), EYEL = EYE.clone().sub(ray(836, 470, 62));
 /** The giant. rise: 0 = out of sight below, 1 = the drawing exactly. */
 const giant = (t, rise, handUp = rise, over = 0) => {
   show('P1', 'handL', 'handR'); const b = Math.sin(t * 2.4 - .6), g = C.P1; g.u.uBreath.value = b * 1.7; wind(g, t, .50, .505, .17, .16, .45, 9, 3.2); g.u.uTime.value = t; g.position.y += -40 * (1 - rise) + over;
-  if (rise < 1) g.u.uRise.value.set(lerp(.8, 1.15, rise), 1, 0, 1);
+  if (rise < 1) g.u.uRise.value.set(lerp(.8, 1.15, rise) + 2.4 * smooth(seg(rise, .55, .97)), 1, 0, 1);
   for (const [k, s] of [['handL', 0], ['handR', 1.4]]) { const m = C[k]; m.u.uTime.value = t + s; m.u.uFinger.value = .28; m.position.y += .35 * Math.sin(t * 2.4 - .9 - s * .3) - 26 * (1 - handUp) + over * .6; m.u.uLit.value = .35; m.u.uL.value.set(0, .8, .7); }
   far('P1', 'handL', 'handR');
 };
@@ -75,7 +75,7 @@ const eyeGlow = (t, k) => { if (k <= 0) return; show('glow'); glow.position.copy
 function hood(q) { // black, then a shadow slides off a face; the eye snaps open and looks at you
   show('hood', 'wind1'); const h = C.hood, u = h.u, lit = smooth(seg(q, -.35, .8)), e = seg(q, 1.62, 1.74);
   sky.u.uExp.value = .55 * lit; sky.u.uBack.value.set(-.5, .25, -1, .25 * lit);
-  const open = q < 1.62 ? 0 : q < 1.74 ? lerp(.15, 1.5, outCubic(e)) : lerp(1.5, .82, outExpo(seg(q, 1.78, 2.0))); u.uEye.value.set(Math.max(.05, open), smooth(e), 0, 1);
+  const open = q < 1.62 ? .10 : q < 1.74 ? lerp(.15, 1.4, outCubic(e)) : lerp(1.4, 1.0, outExpo(seg(q, 1.78, 2.0))); u.uEye.value.set(open, seg(q, 1.55, 1.60), 0, 1);
   const eb = q < 1.62 ? 0 : 1; wind(h, q, .16 + .10 * eb * Math.exp(-(q - 1.62) * 3), .60, .42, .30, .75, 7, 6.5); h.u.uExp.value = 1.0; u.uLit.value = .55; u.uL.value.set(lerp(-.9, .5, lit), .55, .65);
   shadow(lerp(1, 27, Math.pow(seg(q, -.62, 1.05), 1.5)), 5.5, 34, .97, 'hood');
   const snap = outExpo(seg(q, 1.62, 1.9)), creep = q * .22; const down = inCubic(seg(q, 2.45, 2.95));
@@ -83,12 +83,12 @@ function hood(q) { // black, then a shadow slides off a face; the eye snaps open
   wind1.u.uT.value = q * .5; wind1.u.uBase.value.set(0, 0, -5); wind1.u.uOp.value = .75 * seg(q, .3, 1.0); post.u.uVig.value = .7;
 }
 function platform(q) { // tight on the hand and the breaking stone, then up and back: a fighter on a tiny island in the air
-  sky.u.uExp.value = .9; sky.u.uBack.value.set(.12, .10, -1, .6); runner(q, 1.2); mist(q, .8); const up = outExpo(seg(q, .95, 1.75)), k = seg(q, 0, 2.4);
+  sky.u.uExp.value = .9; sky.u.uBack.value.set(.12, .10, -1, .6); runner(q, 1.2); mist(q, .8); const up = outExpo(seg(q, .95, 1.75)) * smooth(seg(q, .95, 1.10)), k = seg(q, 0, 2.4);
   shadow(lerp(-34, 30, seg(q, .55, 2.5)), -4, 24, .85, 'plat', 'crouch');
   const c = q > .62 ? .05 * Math.exp(-(q - .62) * 8) : 0; C.plat.rotation.z = -.012 * seg(q, .62, .7);
   look(V(lerp(2.5 - .25 * q, -1.75, up), lerp(-2.45, -1.75, up), lerp(-7.0 - .12 * q, -4.4 + .35 * k, up)), V(lerp(.35, .30, up), lerp(-2.15, -1.12, up), -9.8), lerp(44, 42, up), lerp(-.16, .09 - .03 * k, up)); shake(q, c); if (!CALM) cam.rotateX(.6 * Math.pow(1 - seg(q, -.19, .26), 3));
   show('rocksB', 'rocksF'); const drop = q - .62; rocksB.place((i, r) => { if (i > 46 || drop < r[0] * .5) return null; const f = drop - r[0] * .5, s = i % 2 ? 1 : -1; return { p: [s > 0 ? 2.3 + r[1] * 1.0 + f * .7 * r[2] : -2.9 - r[1] - f * .5, -2.9 + 1.1 * f * r[3] - 5.5 * f * f, -8.9 + (r[4] - .4) * 1.6 + f * .4], r: [f * 6 * (r[5] - .5) + r[6] * 6, f * 5, 0], s: .03 + .16 * r[7] * r[7] * r[7] }; });
-  rocksF.place((i, r) => { if (i > 16 || r[2] > .4 && r[5] > .5) return null; const f = q * .35 + r[0]; return { p: [-5 + 10 * r[1], -3.4 + 1.9 * (f % 1) * 1.6, -9.4 + r[2] * 2], r: [r[3] * 6 + q * .8, q * .6 + r[4] * 6, 0], s: .015 + .05 * r[5] * r[5] }; });
+  rocksF.place((i, r) => { if (i > 16 || r[2] > .4 && r[5] > .5) return null; const f = q * .35 + r[0]; return { p: [-5 + 10 * r[1], -3.4 + 1.9 * (f % 1) * 1.6, -9.4 + r[2] * 2], r: [r[3] * 6 + q * .8, q * .6 + r[4] * 6, 0], s: (.015 + .05 * r[5] * r[5]) * smooth(clamp(Math.sin((f % 1) * Math.PI) * 3)) }; });
   show('wind1'); wind1.u.uT.value = q * .5; wind1.u.uBase.value.set(0, 1, -17); wind1.u.uOp.value = .7; post.u.uBot.value = .25; post.u.uVig.value = .55;
 }
 function tower(q, side) { // tiny and far, then we fly at it and stop low over a huge floor: the same flight, mirrored, for LEFT and RIGHT
@@ -99,9 +99,9 @@ function tower(q, side) { // tiny and far, then we fly at it and stop low over a
  
   const s = [side * lerp(24, 7, smooth(seg(q, .55, 1.95))), -5, 12, .82]; C[n].u.uSh.value.set(...s); props[fl].u.uSh.value.set(...s);
   rush.u.uT.value = q * 5; rush.u.uSpan.value = 200; rush.u.uBase.value.copy(cam.position).add(V(0, 0, -60)); rush.u.uOp.value = 1 - smooth(seg(q, .35, .75));
-  const f = Math.max(0, q - .30); flock.place((i, r) => f <= 0 || -168 + 22 * r[3] + f * (4 + 20 * r[4]) > cam.position.z - 14 ? null : { p: [side * (56 + 34 * r[0]) - side * f * (4 + 20 * r[1]), -24 + f * (9 + 18 * r[2]), -168 + 22 * r[3] + f * (4 + 20 * r[4])], s: .42 + .4 * r[5], flap: Math.sin(on(q, 24) * (30 + 12 * r[6]) + r[7] * 6) * 1.1, yaw: -side * 1.2 + r[0] });
+  const f = Math.max(0, q - .30); flock.place((i, r) => f <= 0 || -168 + 22 * r[3] + f * (4 + 20 * r[4]) > cam.position.z - 14 ? null : { p: [side * (56 + 34 * r[0]) - side * f * (4 + 20 * r[1]), -24 + f * (9 + 18 * r[2]), -168 + 22 * r[3] + f * (4 + 20 * r[4])], s: .42 + .4 * r[5], flap: Math.sin(on(q, 24) * (30 + 12 * r[6]) + r[7] * 6) * 1.1, yaw: -side * (1.2 - r[0]) });
   // the runner's own cloth stays in the corner of our eye, so the orange never leaves
-  const c = C.ribbon; cam.updateMatrixWorld(); const hw = 5.2 * Math.tan(cam.fov * Math.PI / 360) * ASP; c.position.set(-side * (hw + .25), -.55 * hw * .56 + .06 * Math.sin(q * 5), -5.2).applyMatrix4(cam.matrixWorld); c.quaternion.copy(cam.quaternion); c.rotateZ(side * (.30 + .06 * Math.sin(on(q, 12) * 5))); c.scale.set(side < 0 ? 2.5 : -2.5, 2.5, 2.5); wind(c, q, .13, 1., .72, .04, .85, 9, 11);
+  const c = C.ribbon; cam.updateMatrixWorld(); const hw = 5.2 * Math.tan(cam.fov * Math.PI / 360) * ASP; c.position.set(hw + .25, -.55 * hw * .56 + .06 * Math.sin(q * 5), -5.2).applyMatrix4(cam.matrixWorld); c.quaternion.copy(cam.quaternion); c.rotateZ(-(.30 + .06 * Math.sin(on(q, 12) * 5))); c.scale.set(2.5, 2.5, 2.5); wind(c, q, .13, 1., .72, .04, .85, 9, 11);
   post.u.uVig.value = .5; post.u.uBot.value = .1;
 }
 const RISE = AT.giantRises - AT.rushIn, HIT = AT.hit - AT.rushIn;
@@ -111,7 +111,7 @@ function rise(q) { // still. then it comes up behind everything
   if (k > 0) { const hk = seg(q, RISE + .10, HIT + .12); giant(q, r, 1 - Math.pow(1 - hk, 2.4), over); eyeGlow(q, outBack(seg(q, HIT + 3 / 24, HIT + .30), 2.2)); }
   far('towerL', 'towerR'); for (const n of ['towerL', 'towerR', 'plat', 'crouch', 'tails']) C[n].u.uExp.value = 1;
   const kick = z > 0 ? Math.exp(-z * 7) : 0; look(V(lerp(-.5, .1, seg(q, 0, 2.9)), lerp(-1.25, -1.0, tense) - .7 * r + 1.5 * hold, lerp(-2.4, -2.9, tense) + 1.4 * r + 1.35 * hold), V(0, lerp(-1.2, 1.9, r) - 2.0 * hold, -24), lerp(lerp(40, 38, tense), 27, r) + 13 * hold, .05 * tense * (1 - r)); shake(q, .002 * tense * (k > 0 ? 0 : 1)); if (z > 0 && !CALM) cam.rotateX(.016 * kick * Math.cos(z * 26)); // one jolt up and down, dying out: a random shake makes dense drawing flicker
-  show('rocksB', 'rocksF'); const a0 = q - .35; rocksB.place((i, r2) => { if (i > 80) return null; const a = Math.max(0, a0 - r2[0] * .7), b = Math.max(0, q - RISE - .1); const y = .5 * a * a * (1 + r2[1]) + b * (3 + 9 * r2[2]) - 5 * b * b; return { p: [(r2[3] - .5) * 7.5 * (1 + b), -3.0 + y, -7.6 - 3.2 * r2[4] + b * 2 * r2[5]], r: [r2[6] * 6 + a * 2 + b * 6, r2[7] * 6 + a * 3, 0], s: (.02 + .13 * r2[8] ** 3) * (1 - seg(z, 0, .16)) }; }); rocksF.place(() => null);
+  show('rocksB', 'rocksF'); const a0 = q - .35; rocksB.place((i, r2) => { if (i > 80) return null; const a = Math.max(0, a0 - r2[0] * .7), b = Math.max(0, q - RISE - .1); const y = .5 * a * a * (1 + r2[1]) + b * (3 + 9 * r2[2]) - 5 * b * b; return { p: [(r2[3] - .5) * 7.5 * (1 + b) + Math.sign(r2[3] - .5) * 2.2 * smooth(clamp(b * 2.5)), -3.0 + y, -7.6 - 3.2 * r2[4] + b * 2 * r2[5]], r: [r2[6] * 6 + a * 2 + b * 6, r2[7] * 6 + a * 3, 0], s: (.02 + .13 * r2[8] ** 3) * (1 - seg(z, 0, .16)) }; }); rocksF.place(() => null);
   if (k > 0) { show('spout'); spout.u.uT.value = (q - RISE) * .62; spout.u.uKeep.value = 0; spout.u.uOp.value = 1 - seg(z, .0, .22); spout.u.uBase.value.set(0, -64, -262); }
   post.u.uBot.value = .3; post.u.uVig.value = .5;
   if (k > 0 && k < 1) post.u.uDir.value.set(0, -.018 * Math.sin(k * Math.PI)); if (!CALM && q >= HIT && q < HIT + 3 / 24) { post.u.uInk.value = 1; post.u.uTh.value = .54; } else if (z > 0 && z < .4) post.u.uRad.value.set(.5, .72, .05 * (1 - z / .4));
@@ -120,7 +120,7 @@ function arena(t) { // the still face-off, exactly as drawn
   show('towerL', 'towerR'); runner(t); mist(t * .2 + 2.4); giant(t, 1); eyeGlow(t, 1); far('towerL', 'towerR'); look(V(.10 * Math.sin(t * .5), .04 * Math.sin(t * .37), -.12 + .10 * Math.cos(t * .3)), V(0, 0, -24), 40); post.u.uBot.value = .3;
 }
 function name(q) { // the same picture sinks into the dark and the title is painted over it
-  arena(q); const d = .20; for (const m of Object.values(C)) m.u.uExp.value *= d; sky.u.uExp.value *= d; post.u.uVig.value = .7; const S1 = 33 / 24; const T = on(q, 48) - .10;
+  arena(q); const d = .20; for (const m of Object.values(C)) m.u.uExp.value *= d; sky.u.uExp.value *= d; post.u.uVig.value = .7; sink = 1 - smooth(seg(q, 1.72, 2.12)); const S1 = 33 / 24; const T = on(q, 48) - .10;
   title.u.uT.value = clamp(T / S1) * 1.05; title.u.uS.value = seg(q, .10 + S1 + .08, .10 + S1 + .42); const g = q > 1.5 ? 1 + .012 * (q - 1.5) : 1; const hit = [0, 3.9, 8.2, 11.2, 14.6, 18, 20.4, 22.1, 24, 28.6, 30.8].reduce((a, f) => { const z = T - f / 24; return a + (z > 0 ? Math.exp(-z * 22) : 0); }, 0);
   title.u.uK.value = g; title.u.uShake.value.set(CALM ? 0 : (hash(Math.floor(q * 24)) - .5) * .002 * Math.min(1, hit), CALM ? 0 : -.0015 * Math.min(1, hit)); return title;
 }
@@ -154,8 +154,8 @@ function drawShot(s, t, target) {
   if (CALM) t = s.at;
   for (const m of Object.values(C)) { m.visible = false; resetCard(m); m.quaternion.identity(); } for (const p of Object.values(props)) p.visible = false; floorL.u.uExp.value = floorR.u.uExp.value = 1; for (const s2 of [wind1, rush, spout]) s2.u.uOp.value = 1;
   sky.u.uExp.value = 1; sky.u.uBack.value.set(0, .1, -1, 0); sky.u.uTime.value = on(t, 12); post.reset(); post.u.uTime.value = on(t, 12); title.u.uTime.value = on(t, 12);
-  const q = t - s.at, over = s.run(CALM ? s.calm : q);
-  if (!CALM) post.u.uFade.value = exposure(t);
+  sink = 1; const q = t - s.at, over = s.run(CALM ? s.calm : q);
+  if (!CALM) post.u.uFade.value = exposure(t) * sink;
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(); post.draw(scene, cam, target, over || null);
 }
 function renderAt(t, calm) {

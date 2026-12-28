@@ -115,7 +115,7 @@ function tell(view: ScreenView, { alone, part, films }: Told): Beat {
     case 'secret':
       return { ...EMPTY, scene: 'secret', moment: 'stranger-knows', words: headline(`${view.picked.name} knows`, 'which tower will fall', view.picked.colour), strip: strip(view.run) }
     case 'faceoff': return faceoff(view.run, view.speaker, view.says)
-    case 'reveal': return part === 'told' ? told(view.run, view.outcome, alone, films) : leap(view.run, view.outcome, part, films)
+    case 'reveal': return part === 'told' ? told(view.run, view.outcome, alone, films) : leap(view.run, view.outcome, part, alone, films)
     case 'board': {
       if (alone) return told(beforeResult(view.run), view.outcome, alone, films)
       const { leaders } = view
@@ -132,7 +132,7 @@ function tell(view: ScreenView, { alone, part, films }: Told): Beat {
         : ['No more falls', ROUNDS === view.run.round ? 'Survive the last round.' : `Survive the last ${ROUNDS - view.run.round + 1} rounds.`]
       return {
         ...EMPTY, scene: 'comeback', moment: goal.kind === 'comeback' ? 'comeback' : 'no-more-falls', strip: strip(view.run),
-        words: [big(goal.kind === 'comeback' ? title : ['No more', 'falls'], { side: 'left', in: 4, top: 12, size: 8.4, width: 46 }), small(text, { side: 'left', in: 4, top: goal.kind === 'comeback' ? 23 : 32, size: 3.4, width: 34 })],
+        words: [big(goal.kind === 'comeback' ? title : ['No more', 'falls'], { side: 'left', in: 4, top: 10, size: 7, width: 38 }), small(text, { side: 'left', in: 4, top: goal.kind === 'comeback' ? 19 : 27, size: 3, width: 31 })],
       }
     }
     case 'new-round': return { ...EMPTY, scene: 'new-round', moment: 'new-round', words: [big(`Round ${view.run.round}`, { side: 'left', in: 4, top: 3.5, size: 7, width: 33 })], strip: strip(view.run) }
@@ -182,7 +182,7 @@ function heard(part: Exclude<Part, 'told'>, { mark, truthful }: Outcome): Moment
   }
 }
 
-function leap(run: Run, outcome: Outcome, part: Exclude<Part, 'told'>, films: boolean): Beat {
+function leap(run: Run, outcome: Outcome, part: Exclude<Part, 'told'>, alone: boolean, films: boolean): Beat {
   const { choice, mark } = outcome
   const flying = part === 'ready' || part === 'leap'
   const still = part === 'quiet' || part === 'verdict'
@@ -190,7 +190,7 @@ function leap(run: Run, outcome: Outcome, part: Exclude<Part, 'told'>, films: bo
     ...EMPTY, scene: 'leap', flip: choice === 'left', moment: heard(part, outcome), strip: strip(run),
     leap: part === 'ready' ? null : { how: mark, film: films, ending: films && part === 'verdict' ? endingOf(outcome) : null, over: still || part === 'landed' || (part === 'hit' && mark === 'fell'), still },
     // The label of the tower they chose stays where it hung in the face-off. Gone at the hit: from there the picture is alone until the giant has spoken.
-    words: flying ? [big(choice, { side: 'right', in: 6, bottom: 4.4, size: 5.4, width: 26, look: 'paper' })] : [],
+    words: flying ? [big(choice, { side: 'right', in: 6, bottom: 4.3, ...(alone ? { size: 5.4, width: 24 } : { size: 4.5, width: 19 }), look: 'paper' })] : [],
   }
 }
 
@@ -225,7 +225,7 @@ const ON_FILM: Readonly<Record<Mark, Places>> = {
     alone: { side: 'left', in: 2.5, top: 26.5, size: 2.6, width: 24, look: 'ink', stacked: true },
     result: { side: 'right', in: 3, bottom: 5.5, size: 9, width: 40, look: 'ink' },
     happened: { side: 'left', in: 2.5, top: 2.8, size: 2.9, width: 26, look: 'ink' },
-    next: { side: 'left', in: 2.5, bottom: 3.6, size: 4, width: 66, look: 'ink' },
+    next: { side: 'left', in: 2.5, bottom: 2.9, size: 3.3, width: 66, look: 'ink' },
     crowd: { side: 'right', look: 'narrow' },
   },
   // The face is at the top left, the runner in the middle and the hand on the right.
@@ -307,7 +307,7 @@ function ending(view: Extract<ScreenView, { kind: 'ending' }>, alone: boolean): 
     case 'came-back': {
       return {
         ...base, scene: 'came-back', moment: 'came-back',
-        words: [big(['You came', 'back'], { side: 'left', in: 4, top: 7, size: 8.6, width: 44 }), small(`You survived ${survived} of ${ROUNDS} rounds.`, { side: 'left', in: 4, top: 28, size: 3, width: 33 })],
+        words: [big(['You came', 'back'], { side: 'left', in: 4, top: 7, size: 7.6, width: 40 }), small(`You survived ${survived} of ${ROUNDS} rounds.`, { side: 'left', in: 4, top: 26, size: 2.8, width: 30 })],
       }
     }
     case 'ended': {

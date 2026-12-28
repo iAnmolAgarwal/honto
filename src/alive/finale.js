@@ -87,7 +87,8 @@ void main(){
     float glove=zone(vec2(495,360),vec2(59,60));
     float grip=zone(vec2(689,82),vec2(38,41));
     float scarf=zone(vec2(377,205),vec2(135,75));
-    float coat=zone(vec2(355,348),vec2(194,120));
+    // The cloth left of the wrist blows. The hand stays planted on the knee.
+    float coat=zone(vec2(355,348),vec2(194,120))*(1.-smoothstep(398.,450.,x));
     float height=lift*(1.-.73*tense);
     vec2 delta=vec2((4.+up*5.)*height+1.7*sin(t*1.16),-b*4.5-lift*(5.+up*13.+tense*6.));
     q+=delta*max(body,arm);
@@ -119,7 +120,9 @@ void main(){
     float away=.75*enter+.25*(1.-exp(-.12*t));
     float back=zone(vec2(427,178),vec2(159,191));
     float mane=zone(vec2(411,42),vec2(161,77));
-    float coat=zone(vec2(146,281),vec2(87,109));
+    // Only the torn strips blow: the arm hangs still and the boots stand.
+    float arm=(1.-smoothstep(13.,27.,abs(x-172.)))*(1.-smoothstep(244.,262.,y));
+    float coat=zone(vec2(146,281),vec2(87,109))*(1.-arm)*(1.-smoothstep(300.,334.,y)*smoothstep(138.,152.,x));
     float hood=zone(vec2(228,96),vec2(85,103));
     float sash=zone(vec2(113,125),vec2(66,66));
     float cloud=zone(vec2(465,320),vec2(217,89));
@@ -184,33 +187,16 @@ void main(){
       c+=paint*live*(.068+.056*sin(.08*r-2.*t)+.19*exp(-abs(r-82.*t)*.045));
     }
   }else if(mode<7. || mode==9.){
-    if(mode==5.&&x>440.&&x<555.&&y>310.&&y<399.){
-      // The far two fingers curl first. Pivot at the knuckles and turn
-      // the nails under the palm, exposing the folded trouser leg beneath.
-      vec2 local=p*2.-vec2(825,554);
-      vec2 wh=vec2(340,310);
-      float curl=smoothstep(.13,.56,t-.12*smoothstep(80.,240.,local.x));
-      float fold=smoothstep(113.,207.,local.y);
-      float base=texture2D(matte,local/wh).a;
-      vec3 behind=texture2D(matte,local/wh).rgb;
-      vec2 src=local;
-      src.y+=curl*fold*56.;
-      src.x+=(src.x-170.)*curl*fold*1.62;
-      float finger=texture2D(matte,src/wh).a;
-      vec3 drawn=texture2D(art,(src+vec2(825,554))/(2.*size)).rgb;
-      c=mix(c,behind,base*smoothstep(107.,139.,local.y));
-      float shade=zone(vec2(495,365),vec2(60,32));
-      c*=1.-.45*curl*shade;
-      c=mix(c,drawn*(1.-.47*curl*smoothstep(152.,202.,src.y)),finger);
-    }
     vec2 eye=mode==9.?vec2(243,45):vec2(644,89);
     vec2 e=p-eye;
     e.y+=e.x*.42;
     float heat=smoothstep(.16,.76,t)*(.88+.12*sin(t*2.25+.72*gust));
     float iris=exp(-dot(e/vec2(12,2.7),e/vec2(12,2.7)));
     float light=exp(-dot(e/vec2(35,19),e/vec2(35,19)));
-    c*=1.-light*(1.-heat)*.98;
-    c+=vec3(1.,.28,.022)*heat*(light*.26+iris*.68);
+    // The light stays on the black inside of the hood: not on the moon, not on the cloth.
+    light*=1.-smoothstep(.10,.30,max(c.r,max(c.g,c.b))*(1.-iris));
+    c*=1.-max(light,iris)*(1.-heat)*.98;
+    c+=vec3(1.,.28,.022)*heat*(light*.13+iris*.68);
     if(mode==9.){
       float mist=bell(vec2(431,231),vec2(105,119));
       float cloud=texture2D(art,vec2(381.+(x-416.)*.57+7.*sin(t*.77),325.+(y-226.)*.26+6.*sin(t*1.16+x*.04))/size).r;
@@ -243,7 +229,7 @@ void main(){
       float r=length(sun), a=atan(sun.y,sun.x);
       float bristle=sin(131.*a+.024*r)+.45*sin(327.*a);
       float ray=cos(10.*a+.45)+.12*bristle;
-      float wash=sky*wet*smoothstep(.6,1.65,t)*smoothstep(54.,81.,r+4.*bristle);
+      float wash=sky*wet*smoothstep(1.75,2.9,t)*smoothstep(54.,81.,r+4.*bristle);
       wash*=smoothstep(474.,575.,x)*(1.-smoothstep(210.,300.,r));
       c*=mix(vec3(1.),vec3(1.,.46,.08),wash*(.27+.70*smoothstep(.12,.37,ray)));
     }
@@ -251,41 +237,8 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`
 
-// Trace in a small crop of both fall frames. Carry the frayed black scarf
-// and the fingers separately from the sliver of stone just above the hand.
-function detailMatte(grip,image){
-  if(grip){
-    const c=document.createElement('canvas')
-    c.width=340;c.height=310
-    c.getContext('2d').fill(new Path2D('M109 96 L176 96 178 110 Q209 116 230 137 L240 160 263 180 269 222 259 229 249 190 236 178 232 196 216 196 210 159 198 151 204 189 181 193 168 156 156 151 157 201 136 206 128 165 115 178 106 218 90 222 85 190 95 164Z'))
-    // Inpaint the little gaps between fingertips by extending the ink
-    // on either side of each finger. Store the tracing in the alpha plane.
-    const ctx=c.getContext('2d')
-    const mask=ctx.getImageData(0,0,340,310).data
-    ctx.drawImage(image,-825,-554)
-    const patch=ctx.getImageData(0,0,340,310).data
-    const holes=[]
-    const light=new Float32Array(340*310)
-    for(let i=0;i<light.length;i++){
-      const alpha=mask[i*4+3]
-      patch[i*4+3]=alpha
-      light[i]=alpha?32:patch[i*4+1]
-      if(alpha)holes.push(i)
-    }
-    for(let pass=0;pass<72;pass++){
-      for(const i of holes)light[i]=(light[i-340]+light[i+340]+light[i-1]+light[i+1])*.25
-    }
-    for(const i of holes){
-      const x=i%340,y=Math.floor(i/340)
-      const grain=light[(226+y%57)*340+Math.floor(93+x*.41)]
-      const value=.82*light[i]+.18*grain+5*Math.sin(x*.89+y*.77)
-      patch[i*4]=value+5;patch[i*4+1]=value;patch[i*4+2]=value-2
-    }
-    const tex=new T.DataTexture(new Uint8Array(patch.buffer),340,310)
-    tex.needsUpdate=true;tex.magFilter=T.LinearFilter
-    tex.flipY=false;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter
-    return tex
-  }
+// Trace in a small crop of both fall frames, with the frayed black scarf.
+function detailMatte(){
   const canvas=document.createElement('canvas')
   canvas.width=342;canvas.height=312
   const c=canvas.getContext('2d')
@@ -367,8 +320,9 @@ function fragments(uniforms){
         }
       }else{
         place.y=size.y-place.y;
-        place.x+=age*138.+sin(spin*.38)*31.;
-        angle=-.86+.29*sin(spin);
+        // The wind that carries the scarf carries the sparks.
+        place.x-=age*138.+sin(spin*.38)*31.;
+        angle=.86+.29*sin(spin);
         colour=vec3(1.,.4,.055);
         alpha*=.84*smoothstep(231.,421.,place.x);
         if(mode==9.){
@@ -482,8 +436,8 @@ export function create(canvas,options) {
     }
     active.name=name
     const m=acts.indexOf(name)
-    if(m===2||m===3||m===5){
-      u.matte.value??=detailMatte(m===5,u.art.value.image)
+    if(m===2||m===3){
+      u.matte.value??=detailMatte()
     }else{
       u.matte.value?.dispose();u.matte.value=null
     }

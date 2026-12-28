@@ -25,7 +25,7 @@ button:disabled { opacity: .35; filter: grayscale(1); cursor: default }
 :focus-visible { outline: .3rem solid var(--warn); outline-offset: .2rem }
 [hidden] { display: none !important }
 
-.mute { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); z-index: 9; width: 44px; height: 44px; display: grid; place-items: center; opacity: .55; background: #0d0d0e99 }
+.mute { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); z-index: 9; width: 44px; height: 44px; display: grid; place-items: center; opacity: .55; background: #0d0d0e99; border-radius: 50% }
 .mute:hover, .mute:focus-visible { opacity: 1 }
 .mute svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4 }
 .mute[aria-pressed='true'] .waves, .mute[aria-pressed='false'] .cross { display: none }

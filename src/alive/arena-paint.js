@@ -114,7 +114,7 @@ void main(){
    fine.y+=8.*sin(x*.032-t*2.);
    fog=mix(fog,texture2D(sky,fine/vec2(1672.,941.)).rgb,.31);
    float veil=smoothstep(0.,.11,uv.x)*(1.-smoothstep(.73,.90,uv.x))*smoothstep(0.,.24,uv.y)*(1.-smoothstep(.77,1.,(y-530.)/385.));
-   float strength=.75+.25*puff-.54*smoothstep(.38,1.27,shock);
+   float strength=(.75+.25*puff-.54*smoothstep(.38,1.27,shock))*mix(1.,.30+.70*smoothstep(610.,770.,y),smoothstep(.05,.4,shock)); // once the roof stands, the dust lies at its foot
    gl_FragColor=vec4((.015+fog*.71)*(1.-.73*smoothstep(668.,834.,y)),opacity*veil*strength);return;
  }
  vec4 col=texture2D(art,(r-rect.xy)/rect.zw);

@@ -26,15 +26,15 @@ float dots(vec2 px,float s){vec2 q=mat2(.7071,-.7071,.7071,.7071)*px/s;q=fract(q
 
 const cardVert = `
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
-uniform vec2 uAnchor,uWindR,uAsp; uniform float uTime,uAmp,uFreq,uSpd,uFinger,uCurl,uJaw,uBreath; uniform vec4 uSmear; uniform vec2 uSquash; uniform float uExt;
+uniform vec2 uAnchor,uWindR,uAsp; uniform float uTime,uAmp,uFreq,uSpd,uFinger,uCurl,uJaw,uBreath; uniform vec4 uSmear,uGaps; uniform vec2 uSquash,uStill; uniform float uExt;
 void main(){
   vUv=uv; vec3 p=position; vec2 iu=vec2(uv.x,1.-uv.y);
   vec2 r=(iu-uAnchor)*uAsp; float R=length(r)+1e-4; float w=smoothstep(uWindR.x,uWindR.y,R);
-  if(uExt>0.) w*=1.-smoothstep(.42,.62,R);
+  if(uExt>0.) w*=1.-smoothstep(.42,.62,R); if(uStill.y>0.) w*=1.-smoothstep(uStill.x,uStill.y,iu.x);
   float s=sin(R*uFreq-uTime*uSpd)+.45*sin(R*uFreq*2.3-uTime*uSpd*1.7+iu.y*9.+iu.x*4.);
   vec2 perp=vec2(-r.y,r.x)/R; p.xy+=vec2(perp.x,-perp.y)*s*w*uAmp; p.z+=cos(R*uFreq-uTime*uSpd)*w*uAmp*.8;
   // fingers: each one drifts on its own
-  float fw=smoothstep(.45,1.,iu.y); p.y+=fw*uFinger*sin(uTime*1.3+floor(iu.x*5.)*1.7); p.z+=fw*uFinger*1.5*sin(uTime*.9+floor(iu.x*5.)*2.1);
+  float fw=smoothstep(.45,1.,iu.y); vec4 gp=smoothstep(uGaps-.03,uGaps+.03,vec4(iu.x)); float which=gp.x+gp.y+gp.z+gp.w; p.y+=fw*uFinger*sin(uTime*1.3+which*1.7); p.z+=fw*uFinger*1.5*sin(uTime*.9+which*2.1);
   // smear: everything behind the anchor is dragged out along -x
   float sw=smoothstep(uSmear.y,uSmear.z,uAnchor.x-iu.x); p.x-=sw*uSmear.x*(1.+.35*sin(iu.y*31.+uSmear.w)); p.y+=sw*uSmear.x*.10*sin(iu.y*17.+iu.x*9.+uSmear.w);
   // squash about the feet
@@ -49,7 +49,7 @@ void main(){
 }`;
 const cardFrag = `
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
-uniform sampler2D map,uShTex; uniform float uOp,uExp,uLit,uBoil,uTime,uBW,uGone,uFlat,uTile,uSat; uniform vec3 uL; uniform vec4 uSh,uPaint,uReveal,uGlow; uniform vec2 uPx; uniform float uWS; uniform vec4 uRise; uniform vec4 uEye; uniform vec2 uCut; uniform float uExt;
+uniform sampler2D map,uShTex,uEyeTex; uniform float uOp,uExp,uLit,uBoil,uTime,uBW,uGone,uFlat,uTile,uSat; uniform vec3 uL; uniform vec4 uSh,uPaint,uReveal,uGlow; uniform vec2 uPx; uniform float uWS; uniform vec4 uRise; uniform vec4 uEye; uniform vec2 uCut; uniform float uExt;
 ${NOISE}
 void main(){
   vec2 uv=vUv; if(uTile>0.){uv.y=abs(fract(uv.y*uTile*.5)*2.-1.);uv=mix(vec2(.07,.36),vec2(.60,.62),uv);}
@@ -65,24 +65,18 @@ void main(){
   }
   if(uReveal.w>=0.){ vec3 q=vW-uReveal.xyz; float an=atan(q.y,q.x); a*=smoothstep(0.,.25,uReveal.w*(.55+.9*vn(vec2(an*14.,1.)))-length(q.xy)); }
   // the giant's hand shadow, projected through the whole set, with a screentone edge
-  if(uSh.w>0.){ vec3 w3=vW/uWS; vec2 q=vec2(w3.x-uSh.x,(w3.y-uSh.y)*.9+(w3.z+26.)*.42)/uSh.z+.5; float s=0.; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) s=texture2D(uShTex,q,2.5).a; float d=dots(gl_FragCoord.xy,7.); s=smoothstep(.0,.18,s-d*.9+.12); if(!org)k*=1.-s*uSh.w; }
+  vec3 w3=vW/uWS; vec2 sq=vec2(w3.x-uSh.x,(w3.y-uSh.y)*.9+(w3.z+26.)*.42)/uSh.z+.5; vec2 sb=step(vec2(0.),sq)*step(sq,vec2(1.)); float shade=texture2D(uShTex,sq,2.5).a*sb.x*sb.y;
+  if(uSh.w>0.){ float d=dots(gl_FragCoord.xy,7.); float s=smoothstep(.0,.18,shade-d*.9+.12)*smoothstep(.02,.10,shade); if(!org)k*=1.-s*uSh.w; }
   vec3 n=normalize(vN); float l=dot(n,normalize(uL)); float d2=dots(gl_FragCoord.xy,6.); float sh=smoothstep(-.12,.12,l+.22-d2*.35);
   k*=mix(1.,.30+.70*sh,uLit);
   k=org?k*mix(1.,uExp,.4):clamp((k-.02)*uExp,0.,1.);
-  if(uEye.w>0.){ // the runner's eye, drawn live so it stays razor sharp at any size
-    k=vec3(dot(k,vec3(.4,.4,.2))); vec2 e=(vec2(vUv.x,1.-vUv.y)-vec2(.693,.4155))*vec2(622.,668.); float ca=cos(-.42),sa=sin(-.42); e=mat2(ca,-sa,sa,ca)*e; e=vec2(e.x*cos(.0),e.y);
-    vec2 q=vec2(e.x/52.,e.y/(17.*uEye.x)); float x=q.x; float wig=(vn(vec2(x*9.,floor(uTime*12.)))-.5)*.10;
-    float top=.92*pow(max(0.,1.-pow(abs(x+.08)*.93,1.7)),.85)*(1.+.35*x), bot=.78*pow(max(0.,1.-pow(abs(x-.10)*.97,1.5)),1.1);
-    float m=min(top+wig-q.y*1.,bot+wig+q.y); m=(-q.y<0.)?bot+wig-q.y:top+wig+q.y; m=mix(-1.,m,step(abs(x),1.12));
-    float tail=0.; for(int i=0;i<5;i++){float fi=float(i); vec2 z=e-vec2(44.+fi*3.,-2.+fi*2.6-5.); float yy=z.y+z.x*(.10+.07*fi)*(fi<2.5?1.:-.5); float len=20.+18.*h21(vec2(fi,3.)); tail=max(tail,smoothstep(1.,.0,abs(yy)/(1.7*max(0.,1.-z.x/len)*step(0.,z.x)+.001)));}
-    vec2 far=abs(e/vec2(95.,44.)); if(max(far.x,far.y)<1.) k=mix(k,vec3(.035),smoothstep(1.,.8,max(far.x,far.y))*uEye.y);
-    float aa=min(.05,fwidth(m)*1.2); float glow=exp(-max(0.,-m)*2.6)*.33*uEye.y; tail*=smoothstep(.5,1.,uEye.y); float r1=(vn(vec2(x*16.,floor(uTime*12.)+4.))-.5)*.16, r2=(vn(vec2(x*31.,floor(uTime*12.)+9.))-.5)*.12; vec3 ec=mix(vec3(.93,.19,.01),vec3(1.,.42,.02),smoothstep(-aa,aa,m-.12-r1)); ec=mix(ec,vec3(1.,.66,.05),smoothstep(-aa,aa,m-.34-r1-r2)); ec=mix(ec,vec3(1.,.90,.42),smoothstep(-aa,aa,m-.60-r2));
-    float iris=length(vec2((x-.06)*3.05,q.y*.92)); ec=mix(ec,ec*vec3(.80,.42,.2),smoothstep(.05,.0,abs(iris-.80)-.05)*step(.3,vn(vec2(atan(q.y,x-.06)*14.,2.)))); float pw=.085*sqrt(max(0.,1.-q.y*q.y*1.25)); float ax=min(.02,fwidth(x)*1.2); ec=mix(vec3(.05,.0,.0),ec,smoothstep(-ax,ax,abs(x-.06)-pw));
-    k+=vec3(1.,.22,.0)*glow*step(max(far.x,far.y),1.)*(1.-max(far.x,far.y)); k=mix(k,vec3(1.,.27,.02),tail); k=mix(k,ec,smoothstep(-aa,aa,m)*step(.02,uEye.y)); }
+  if(uEye.w>0.){ // the runner's eye is its own drawing. It opens along its own slant: uEye.x is how far, uEye.y how bright
+    vec2 e=(vec2(vUv.x,1.-vUv.y)-vec2(.694,.4125))*vec2(622.,668.); float ca=cos(-.50),sa=sin(-.50); e=mat2(ca,-sa,sa,ca)*e; e.y/=max(.02,uEye.x); e=mat2(ca,sa,-sa,ca)*e;
+    vec2 q=(e/vec2(622.,668.)+vec2(.694,.4125)-vec2(.594796,.338462))/vec2(.231309,.138462); vec2 bx=step(vec2(.002),q)*step(q,vec2(.998)); vec4 ey=texture2D(uEyeTex,vec2(q.x,1.-q.y))*bx.x*bx.y*uEye.y; vec2 gl=(vUv.xy*vec2(1.,-1.)+vec2(0.,1.)-vec2(.694,.4125))*vec2(622.,668.); gl=mat2(ca,-sa,sa,ca)*gl/vec2(74.,34.); k+=vec3(.85,.13,.0)*.42*exp(-dot(gl,gl)*1.6)*smoothstep(.1,1.,uEye.x)*uEye.y; k=k*(1.-ey.a)+ey.rgb*1.06; }
   if(uExt>0.){ float up=ou.y-1.; vec2 q=vec2((ou.x-.505)*1.778,ou.y-.80); float an=atan(q.y,q.x)+.05*sin(length(q)*9.+q.x*3.), r=length(q);
     float st=smoothstep(.50,.60,vn(vec2(an*30.,r*1.6))*.62+.34*vn(vec2(an*95.,r*4.))+.12*vn(vec2(an*260.,r*9.))); float hair=smoothstep(.62,.25,abs(q.x)-.35*max(0.,up)); // hair near the head, storm strokes outside it
-    vec3 far=vec3(mix(.05+.55*st*(.55+.45*vn(ou*9.)),.03+.30*st*st,hair))*smoothstep(1.5,.25,r); k=mix(k,far,smoothstep(-.035-.05*vn(vec2(ou.x*40.,1.)),.012,up));
-    float sd=max(0.,abs(ou.x-.5)-.5); { vec2 q2=vec2(ou.x-.505,ou.y-.70); float a2=atan(q2.y,q2.x); float s2=smoothstep(.55,.66,vn(vec2(a2*34.,length(q2)*2.5))*.7+.4*vn(vec2(a2*90.,length(q2)*7.))); k=mix(k,vec3(.05+.34*s2),smoothstep(-.09,.03,abs(ou.x-.5)-.5)*smoothstep(.70,.80,ou.y+.10*vn(vec2(ou.x*9.,2.)))); } k*=1.-.93*smoothstep(0.,.30,sd); k*=1.-smoothstep(.0,.12,-ou.y)*.9; }
+    vec3 far=vec3(mix(.05+.55*st*(.55+.45*vn(ou*9.)),.03+.30*st*st,hair))*smoothstep(1.5,.25,r)*uExp*smoothstep(.15,.0,up); k=mix(k,far,smoothstep(-.035-.05*vn(vec2(ou.x*40.,1.)),.012,up));
+    float sd=max(0.,abs(ou.x-.5)-.5); { vec2 q2=vec2(ou.x-.505,ou.y-.70); float a2=atan(q2.y,q2.x); float s2=smoothstep(.55,.66,vn(vec2(a2*34.,length(q2)*2.5))*.7+.4*vn(vec2(a2*90.,length(q2)*7.))); k=mix(k,vec3(.05+.34*s2)*uExp,smoothstep(-.01,.05,abs(ou.x-.5)-.5)*smoothstep(.70,.80,ou.y+.10*vn(vec2(ou.x*9.,2.)))); } k*=1.-.93*smoothstep(0.,.30,sd); k*=1.-smoothstep(.0,.12,-ou.y)*.9; }
   if(uRise.w>0.){ vec2 q=vec2((ou.x-.505)*1.778,(1.-ou.y)-.16); float an=atan(q.y,q.x); float f=min(length(q/vec2(.27,.33)),length((q-vec2(0.,.50))/vec2(1.05,.40))); float sp=vn(vec2(an*13.,1.))*.6+vn(vec2(an*41.,5.))*.4; float lim=uRise.x*(.75+1.1*sp*sp); lim*=mix(1.,1.6,smoothstep(.1,.5,q.y)); a*=smoothstep(lim,lim*.97-.01,f); k*=mix(1.,smoothstep(lim,lim*.55,f),uRise.y); }
   if(uFlat>0.) k=mix(k,vec3(uGlow.rgb),uFlat);
   a*=uOp; gl_FragColor=vec4(k*a,a);
@@ -109,7 +103,7 @@ export async function load(names, shrink) {
   await Promise.all(names.map(async n => {
     const im = new Image(); im.src = `/opening/${n}.${n === 'title' ? 'png' : 'webp'}`; await im.decode();
     const t = new THREE.Texture(shrink ? half(im) : im); t.premultiplyAlpha = true; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; tex[n] = t;
-    if (n === 'title' || n === 'roof' || n === 'rocks') return; const z = new Image(); z.src = `/opening/${n}.z.png`; await z.decode(); const c = document.createElement('canvas'); c.width = z.width; c.height = z.height; const g = c.getContext('2d'); g.drawImage(z, 0, 0); const d = g.getImageData(0, 0, z.width, z.height).data;
+    if (['title', 'roof', 'rocks', 'eye'].includes(n)) return; const z = new Image(); z.src = `/opening/${n}.z.png`; await z.decode(); const c = document.createElement('canvas'); c.width = z.width; c.height = z.height; const g = c.getContext('2d'); g.drawImage(z, 0, 0); const d = g.getImageData(0, 0, z.width, z.height).data;
     t.userData.z = (u, v) => { const x = clamp(u * (z.width - 1), 0, z.width - 1.001), y = clamp(v * (z.height - 1), 0, z.height - 1.001), i = x | 0, j = y | 0, a = x - i, b = y - j, q = (I, J) => d[(Math.min(J, z.height - 1) * z.width + Math.min(I, z.width - 1)) * 4] / 255; return lerp(lerp(q(i, j), q(i + 1, j), a), lerp(q(i, j + 1), q(i + 1, j + 1), a), b); };
   }));
 }
@@ -127,7 +121,7 @@ export function card(name, { d = 24, map = { s: 1, ox: 0, oy: 0 }, depth, puff =
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
   const V2 = (a, b) => ({ value: new THREE.Vector2(a, b) }), V4 = (a, b, c, d) => ({ value: new THREE.Vector4(a, b, c, d) }), F = v => ({ value: v });
-  const u = { map: { value: tex[name] }, uShTex: { value: tex.handL || blank }, uAnchor: V2(.5, .5), uWindR: V2(.2, .8), uAsp: V2(1, m.h / m.w), uTime: F(0), uAmp: F(0), uFreq: F(9), uSpd: F(9), uFinger: F(0), uCurl: F(0), uJaw: F(0), uBreath: F(0), uSmear: V4(0, 0, 1, 0), uSquash: V2(0, 0), uOp: F(1), uExp: F(1), uLit: F(0), uBoil: F(0), uBW: F(0), uGone: F(0), uFlat: F(0), uTile: F(0), uSat: F(1), uL: { value: new THREE.Vector3(0, 1, .4) }, uSh: V4(0, 0, 1, 0), uPaint: V4(0, 0, 0, 0), uReveal: V4(0, 0, 0, -1), uGlow: V4(1, 1, 1, 1), uPx: V2(m.w, m.h), uEye: V4(1, 0, 0, 0), uCut: V2(0, 0), uWS: F(1), uRise: V4(0, 0, 0, 0), uExt: F(ext ? 1 : 0) };
+  const u = { map: { value: tex[name] }, uShTex: { value: tex.handL || blank }, uAnchor: V2(.5, .5), uWindR: V2(.2, .8), uAsp: V2(1, m.h / m.w), uTime: F(0), uAmp: F(0), uFreq: F(9), uSpd: F(9), uFinger: F(0), uCurl: F(0), uJaw: F(0), uBreath: F(0), uSmear: V4(0, 0, 1, 0), uSquash: V2(0, 0), uOp: F(1), uExp: F(1), uLit: F(0), uBoil: F(0), uBW: F(0), uGone: F(0), uFlat: F(0), uTile: F(0), uSat: F(1), uL: { value: new THREE.Vector3(0, 1, .4) }, uSh: V4(0, 0, 1, 0), uPaint: V4(0, 0, 0, 0), uReveal: V4(0, 0, 0, -1), uGlow: V4(1, 1, 1, 1), uPx: V2(m.w, m.h), uEye: V4(1, 0, 0, 0), uCut: V2(0, 0), uWS: F(1), uRise: V4(0, 0, 0, 0), uExt: F(ext ? 1 : 0), uGaps: V4(.2, .4, .6, .8), uStill: V2(0, 0), uEyeTex: { value: tex.eye || blank } };
   const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: cardVert, fragmentShader: cardFrag, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
   mat.blending = THREE.CustomBlending; mat.blendSrc = THREE.OneFactor; mat.blendDst = THREE.OneMinusSrcAlphaFactor;
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = order; mesh.userData = { home: c.clone(), order, defaults: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v.value && v.value.clone && !v.value.isTexture ? v.value.clone() : v.value])) }; mesh.position.copy(c); mesh.u = u; return mesh;
@@ -141,8 +135,8 @@ export function stones(n, seed) {
   const mat = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { map: { value: tex.rocks }, uExp: { value: 1 }, uL: { value: new THREE.Vector3() } }, vertexShader: `attribute vec4 aA; attribute vec3 aQ; varying vec2 vT; void main(){ float c=cos(aQ.x),s=sin(aQ.x); vec2 p=mat2(c,s,-s,c)*(position.xy*vec2(1.,aQ.y)); vec4 v=viewMatrix*vec4(aA.xyz,1.); v.xy+=p*aA.w*1.35; vT=(vec2(mod(aQ.z,6.),3.-floor(aQ.z/6.))+position.xy*.49+.5)/vec2(6.,4.); gl_Position=projectionMatrix*v; }`,
     fragmentShader: `varying vec2 vT; uniform sampler2D map; uniform float uExp; void main(){ vec4 c=texture2D(map,vT); gl_FragColor=vec4(c.rgb*uExp,c.a); }` });
   mat.blending = THREE.CustomBlending; mat.blendSrc = THREE.OneFactor; mat.blendDst = THREE.OneMinusSrcAlphaFactor;
-  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.u = mat.uniforms; const r = Array.from({ length: n }, (_, i) => Array.from({ length: 12 }, (_, j) => hash(seed * 3.1 + i * 13.7 + j * 1.31))), BIG = [0, 1, 2, 3, 4], SMALL = [9, 10, 11, 13, 14, 16, 17, 8, 1, 3];
-  m.place = fn => { const L = []; for (let i = 0; i < n; i++) { const q = fn(i, r[i]); if (q && q.s > 0) L.push([q, i]); } L.sort((a, b) => a[0].p[2] - b[0].p[2]); L.forEach(([q, i], k) => { A.setXYZW(k, ...q.p, q.s); Q.setXYZ(k, q.r[2] + q.r[0], .62 + .38 * Math.abs(Math.cos(q.r[1])), q.s > .13 ? BIG[i % 5] : SMALL[i % 10]); }); g.instanceCount = L.length; A.needsUpdate = Q.needsUpdate = true; }; return m;
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.u = mat.uniforms; const r = Array.from({ length: n }, (_, i) => Array.from({ length: 12 }, (_, j) => hash(seed * 3.1 + i * 13.7 + j * 1.31))), STONE = [0, 1, 2, 3, 4];
+  m.place = fn => { const L = []; for (let i = 0; i < n; i++) { const q = fn(i, r[i]); if (q && q.s > 0) L.push([q, i]); } L.sort((a, b) => a[0].p[2] - b[0].p[2]); L.forEach(([q, i], k) => { A.setXYZW(k, ...q.p, q.s); Q.setXYZ(k, q.r[2] + q.r[0], .62 + .38 * Math.abs(Math.cos(q.r[1])), STONE[i % 5]); }); g.instanceCount = L.length; A.needsUpdate = Q.needsUpdate = true; }; return m;
 }
 
 /** Dry-brush strokes in 3D: used for speed lines (parallel) and for the paint burst (radial). */
@@ -178,7 +172,8 @@ export function makePost(renderer, width, height) {
 export function inkSky() {
   const u = { map: { value: tex.P1 }, uTime: { value: 0 }, uExp: { value: 1 }, uBack: { value: new THREE.Vector4(0, .1, -1, 0) }, uSh: { value: 0 } };
   const m = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); }', fragmentShader: `varying vec3 d; uniform sampler2D map; uniform float uTime,uExp,uSh; uniform vec4 uBack; ${NOISE}
-    vec3 cl(vec2 q){ q=1.-abs(1.-mod(q,2.)); return texture2D(map,vec2(q.x,.015+.29*q.y)).rgb; }
+    vec3 c1(vec2 q){ q=1.-abs(1.-mod(q,2.)); return texture2D(map,vec2(q.x,.015+.29*q.y)).rgb; }
+    vec3 cl(vec2 q){ vec2 f=abs(fract(q+.5)-.5); vec2 w=smoothstep(vec2(.26),vec2(.10),f+.05*(vn(q*9.)-.5)); vec3 a=c1(q), b=c1(q+vec2(.5,.13)), c=c1(q+vec2(.23,.5)), d=c1(q+vec2(.73,.5)); return mix(mix(a,b,w.x),mix(c,d,w.x),w.y); }
     void main(){ vec3 n=normalize(d); float az=atan(n.x,-n.z), el=asin(clamp(n.y,-1.,1.)); vec2 w=vec2(vn(vec2(az*3.,el*4.)),vn(vec2(az*3.+9.,el*4.)))*.15;
       float a=cl(vec2(az*.62+.31+uTime*.012,el*1.5+.62)+w).g, b=cl(vec2(az*1.05-uTime*.02,el*2.3+.1)-w).g; float c=max(a*.75,b*.95*smoothstep(.35,.7,fbm(vec2(az*2.+4.,el*3.))));
       float bk=max(0.,dot(n,normalize(uBack.xyz))); float g=uBack.w*(pow(bk,9.)*.75+pow(bk,60.)*.5); vec3 t=normalize(cross(normalize(uBack.xyz),vec3(0,1,0))), up=cross(t,normalize(uBack.xyz)); float an=atan(dot(n,up),dot(n,t)); float r=1.-bk;
@@ -191,17 +186,19 @@ export function inkSky() {
 export function makeTitle(fontCanvas) {
   const sub = new THREE.CanvasTexture(fontCanvas); sub.colorSpace = THREE.NoColorSpace; const u = { map: { value: tex.title }, sub: { value: sub }, uT: { value: 0 }, uS: { value: 0 }, uK: { value: 1 }, uShake: { value: new THREE.Vector2() }, uTime: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, uniforms: u, vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 v; uniform sampler2D map,sub; uniform float uT,uS,uK,uTime; uniform vec2 uShake; ${NOISE}
-    void main(){ vec2 p=(v-.5-uShake)/uK+.5; vec2 q=(p-vec2(.5,.595))/vec2(.74,.74*1.7778/2.)+.5; float a=0.; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){ vec4 c=texture2D(map,q); vec2 px=vec2(q.x*2.,q.y); float br=vn(px*vec2(90.,90.))*.5+vn(px*vec2(260.,34.))*.5; float on=smoothstep(0.,.006,uT-c.r*1.02-.022*(br-.3)); a=smoothstep(.35,.65,c.g)*on; }
-      vec2 s=(p-vec2(.5,.120))/vec2(.64,.64*1.7778/8.)+.5; if(s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.){ float b=texture2D(sub,s).r; float br=vn(vec2(s.y*24.,s.x*30.)); a=max(a,smoothstep(.35,.65,b)*smoothstep(0.,.02,uS*1.15-s.x-.10*br)); }
+    void main(){ vec2 p=(v-.5-uShake)/uK+.5; vec2 q=(p-vec2(.5,.595))/vec2(.74,.74*1.7778/2.)+.5; float a=0.; vec4 c=texture2D(map,clamp(q,.002,.998)); vec2 bx=step(vec2(.002),q)*step(q,vec2(.998)); { float br=vn(vec2(c.b*34.,c.r*5.))*.6+vn(vec2(c.b*95.,c.r*9.+3.))*.4; float on=smoothstep(0.,.005,uT-c.r*1.02-.026*(br-.3)); a=smoothstep(.35,.65,c.g)*on*bx.x*bx.y; }
+      vec2 s=(p-vec2(.5,.120))/vec2(.64,.64*1.7778/8.)+.5; vec2 sx=step(vec2(.002),s)*step(s,vec2(.998)); { float b=texture2D(sub,clamp(s,.002,.998)).r; a=max(a,sx.x*sx.y*smoothstep(.35,.65,b)*smoothstep(0.,.035,uS*1.15-s.x-.06*(1.-s.y))); }
       gl_FragColor=vec4(vec3(.97),a); }` }));
   m.frustumCulled = false; m.u = u; const s = new THREE.Scene(); s.add(m); s.u = u; return s;
 }
 
 /** A flock, small and quick, so a roof can be read as huge. place(i, r) gives {p:[x,y,z], s, flap, yaw}. */
 export function birds(n, seed) {
-  const g = new THREE.BufferGeometry(), P = new THREE.BufferAttribute(new Float32Array(n * 18), 3); g.setAttribute('position', P); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xe8e8e6, side: THREE.DoubleSide, depthTest: false })); m.frustumCulled = false;
+  const V = 18, g = new THREE.BufferGeometry(), P = new THREE.BufferAttribute(new Float32Array(n * V * 3), 3); g.setAttribute('position', P); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xe8e8e6, side: THREE.DoubleSide, depthTest: false })); m.frustumCulled = false;
   const r = Array.from({ length: n }, (_, i) => Array.from({ length: 8 }, (_, j) => hash(seed + i * 7.7 + j * 2.3)));
-  m.place = fn => { for (let i = 0; i < n; i++) { const b = fn(i, r[i]); if (!b) { for (let k = 0; k < 6; k++) P.setXYZ(i * 6 + k, 0, -9999, 0); continue; } const c = Math.cos(b.yaw), s = Math.sin(b.yaw), f = b.flap; [[0, 0, .5], [0, 0, -.22], [1.5, f, -.35], [0, 0, .5], [0, 0, -.22], [-1.5, f, -.35]].forEach(([x, y, z], k) => P.setXYZ(i * 6 + k, b.p[0] + b.s * (x * c + z * s), b.p[1] + b.s * y, b.p[2] + b.s * (z * c - x * s))); } P.needsUpdate = true; }; return m;
+  // a pointed body, and on each side a wing that bends: the arm lifts first, the hand follows
+  const shape = f => { const e = [.72, .75 * f, -.05], w = s => [[0, 0, .26], [s * e[0], e[1], .16], [0, 0, -.16], [0, 0, -.16], [s * e[0], e[1], .16], [s * e[0], e[1], -.20], [s * e[0], e[1], .16], [s * 1.55, .35 * f, -.42], [s * e[0], e[1], -.20]].slice(0, 9); return [...w(1).slice(0, 6), ...w(1).slice(6), ...w(-1).slice(0, 6), ...w(-1).slice(6)]; };
+  m.place = fn => { for (let i = 0; i < n; i++) { const b = fn(i, r[i]); if (!b) { for (let k = 0; k < V; k++) P.setXYZ(i * V + k, 0, -9999, 0); continue; } const c = Math.cos(b.yaw), s = Math.sin(b.yaw); shape(b.flap).forEach(([x, y, z], k) => P.setXYZ(i * V + k, b.p[0] + b.s * (x * c + z * s), b.p[1] + b.s * y, b.p[2] + b.s * (z * c - x * s))); } P.needsUpdate = true; }; return m;
 }
 
 /** The real floor of a roof: sharp slabs where the camera skims it, melting into the drawing at the edges. poly: [x, z] corners at size 1. */
@@ -214,7 +211,7 @@ export function roofFloor(poly, y, far, flip) {
   tex.roof.wrapS = tex.roof.wrapT = THREE.MirroredRepeatWrapping; tex.roof.anisotropy = 16; tex.roof.needsUpdate = true;
   const u = { map: { value: tex.roof }, uShTex: { value: tex.handL }, uSh: { value: new THREE.Vector4(0, 0, 1, 0) }, uExp: { value: 1 }, uWS: { value: far } };
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: u, vertexShader: 'attribute float e; varying float vE; varying vec2 vT; varying vec3 vW; void main(){ vE=e; vT=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: `varying float vE; varying vec2 vT; varying vec3 vW; uniform sampler2D map,uShTex; uniform vec4 uSh; uniform float uExp,uWS; ${NOISE}
-    void main(){ float k=texture2D(map,vT).g; k=clamp((k-.06)*1.12,0.,1.); if(uSh.w>0.){ vec3 w3=vW/uWS; vec2 q=vec2(w3.x-uSh.x,(w3.y-uSh.y)*.9+(w3.z+26.)*.42)/uSh.z+.5; float s=0.; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) s=texture2D(uShTex,q,2.5).a; s=smoothstep(.0,.18,s-dots(gl_FragCoord.xy,7.)*.9+.12); k*=1.-s*uSh.w; }
+    void main(){ float k=texture2D(map,vT).g; k=clamp((k-.06)*1.12,0.,1.); vec3 w3=vW/uWS; vec2 q=vec2(w3.x-uSh.x,(w3.y-uSh.y)*.9+(w3.z+26.)*.42)/uSh.z+.5; vec2 sb=step(vec2(0.),q)*step(q,vec2(1.)); float shade=texture2D(uShTex,q,2.5).a*sb.x*sb.y; if(uSh.w>0.){ float s=smoothstep(.0,.18,shade-dots(gl_FragCoord.xy,7.)*.9+.12)*smoothstep(.02,.10,shade); k*=1.-s*uSh.w; }
       float a=smoothstep(.15,.55,vE+.5*(vn(vT*70.)-.5)); gl_FragColor=vec4(vec3(k*uExp),a); }` }));
   m.frustumCulled = false; m.renderOrder = 3.1; m.u = u; return m;
 }

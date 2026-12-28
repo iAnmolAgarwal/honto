@@ -124,7 +124,11 @@ export function create(canvas,options){
      vertexShader:'varying vec2 v;void main(){v=vec2(uv.x,1.-uv.y);gl_Position=vec4(position.xy,0.,1.);}',
      fragmentShader:`varying vec2 v;uniform sampler2D art;uniform float progress,mirrored;
        void main(){float k=progress*1.35-v.y-.05*abs(v.x-.5);
-       gl_FragColor=vec4(texture2D(art,vec2(mix(v.x,1.-v.x,mirrored),v.y)).rgb,smoothstep(0.,.30,k));}`}))
+       vec3 next=texture2D(art,vec2(mix(v.x,1.-v.x,mirrored),v.y)).rgb;
+       // Turned over, nothing lies on its counterpart: a stroke of ink covers the change, or two giants would show at once.
+       float hair=.012*sin(v.x*83.)+.009*sin(v.x*211.+1.)+.006*sin(v.x*517.);
+       float ink=smoothstep(0.,.006,k+hair), dry=smoothstep(.20,.215,k+hair*2.6);
+       gl_FragColor=mix(vec4(next,smoothstep(0.,.30,k)),vec4(mix(vec3(.02),next,dry),ink),mirrored);}`}))
    endings={full:map('ready'),late:map('ready-late')};final.material.uniforms.art.value=endings.full
    quality(0);for(const each of Object.values(endings))renderer.initTexture(each);renderer.compile(scene,camera);draw(0)
  }
@@ -142,7 +146,7 @@ export function create(canvas,options){
      gaze:motion*Math.max(act(age(pose,1.32,6.97,1.79),.14,1.69,.42),lean),
      jaw:motion*Math.max(act(age(t,1.72,11.3,1.36),.49,.52,1.53),.83*lean),
      crack:motion*(.16+.75*act(age(t,.83,8.86,2.12),1.2,.48,1.52)),
-     drop:rule?-64+88*ease((s-.23)/1.2)-12*ease((s-1.43)/.56):0,
+     drop:rule?-64*ease(s/.4)*(1-ease((s-.4)/1.1))+24*ease((s-.4)/1.1)-12*ease((s-1.5)/.56):0, // they start where the last picture left them, lift, and come down
      rise:reset?travel*travel*(2.4-1.4*travel)+.023*act(shock,.067,0,.235):1,
      shards:reset?act(shock,.08,.68,.3):0,
      dust:reset?ease((s-.42)/2.36):ease((s-1.09)/1.55),
@@ -183,7 +187,7 @@ export function create(canvas,options){
    }
    final.visible=progress>0;final.material.uniforms.progress.value=progress
    if(progress===1&&canvas.width!==1920)renderer.setSize(1920,1080,false)
-   camera.position.z=-.19*(1-Math.cos(t*.47))*v.motion
+   camera.position.z=-.19*(1-Math.cos(t*.47))*v.motion-v.reset*.34*act(v.shock,.05,.02,.3) // the jolt moves in, so the edge of the drawing never shows
    camera.position.y=v.reset*.105*act(v.shock,.058,0,.22)
    if(progress<1)fire.sample(t,u)
    renderer.render(scene,camera)
