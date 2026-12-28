@@ -2,6 +2,7 @@
 import type { Cue, Scene } from '../screen/scenes'
 import { el } from '../shared/dom'
 import { picture } from '../shared/pictures'
+import { WORLD } from '../shared/world'
 import type { OpeningFilm } from './film.js'
 
 const LARGE = { width: 1920, height: 1080, shrink: false } as const
@@ -57,5 +58,5 @@ async function load(canvas: HTMLCanvasElement): Promise<OpeningFilm | null> {
   // A browser without a graphics chip says no here.
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance' })
   if (!gl) return null
-  return (await import('./film.js')).openFilm(canvas, gl, size)
+  return WORLD === 'ink' ? (await import('./film.js')).openFilm(canvas, gl, size) : (await import('./shots')).openShots(canvas, gl, size, WORLD)
 }
