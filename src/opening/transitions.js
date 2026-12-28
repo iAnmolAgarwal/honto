@@ -12,6 +12,9 @@ export const TRANSITIONS = {
   T5: { name: 'Rush', frames: 12, says: 'We dive in, and the speed lines become the next picture' },
 };
 export const CALM_FRAMES = 20;
+/** While p is below the first number only the first picture is on the screen, above the second only the second one. Calculated from the shaders below, for the 16:9 opening. */
+const ALONE = { T1: [.35, .69], T2: [.26, 1], T3: [.25, .69], T4: [.20, 1], T5: [.25, .74] };
+export const seen = (id, p, calm = false) => p <= 0 ? [true, false] : p >= 1 ? [false, true] : calm ? [true, true] : [p < ALONE[id][1], p > ALONE[id][0]];
 export const seconds = (id, calm = false) => (calm ? CALM_FRAMES : TRANSITIONS[id].frames) / 24;
 
 const HEAD = `
@@ -35,13 +38,15 @@ T1: `uniform sampler2D As,Bs; // small smoothed copies, only for tracing one cle
   vec2 n=vec2(-dir.y,dir.x); float ac=dot((v-.5)*vec2(asp,1.),n); float x=p*2.; float hair=lj(ac*150.,seed+2.), row=vn(vec2(ac*26.,seed))*.5+hair*.5; float m=S(row*.30+.35,row*.30+.39,p);
   float go=p<.5?.42*x*x*x:.42, come=p>.5?.42*pow(2.-x,3.):.42; float bell=exp(-pow((p-.5)/.21,2.)); if(p<.02||p>.98)bell=0.; float L=.42*bell*(.55+.9*hair)*(1.+soft);
   float j=h1(gl_FragCoord.xy); vec3 ca=vec3(0),cb=vec3(0),pa=vec3(0),pb=vec3(0),ha=vec3(0),hb=vec3(0); float wa=0.,wb=0.;
-  for(int i=0;i<30;i++){ float k=(float(i)+j)/30.-.5; vec3 a=a_(v+dir*(go+k*L)), b=b_(v+dir*(-come+k*L)); ca+=a; cb+=b; float t=1.-abs(k)*1.7; pa=max(pa,a*t); pb=max(pb,b*t);
-    vec2 da=v+dir*(go*.5+k*1.5*bell), db=v+dir*(-come*.5+k*1.5*bell); vec3 a2=a_(da), b2=b_(db); float qa=hue(a2)*t, qb=hue(b2)*t; if(qa>wa){wa=qa;ha=a2;} if(qb>wb){wb=qb;hb=b2;} }
+  float strand=S(.53,.60,vn(vec2(ac*95.,dot(v,dir)*1.3+seed)))*S(.10,.40,bell), half_=S(.40,.60,p); // most pixels show one picture, and most have no strand of colour: only what is seen is read
+  for(int i=0;i<30;i++){ float k=(float(i)+j)/30.-.5; float t=1.-abs(k)*1.7;
+    if(m<1.){ vec3 a=a_(v+dir*(go+k*L)); ca+=a; pa=max(pa,a*t); } if(m>0.){ vec3 b=b_(v+dir*(-come+k*L)); cb+=b; pb=max(pb,b*t); }
+    if(strand>0.){ if(half_<1.){ vec3 a2=a_(v+dir*(go*.5+k*1.5*bell)); float qa=hue(a2)*t; if(qa>wa){wa=qa;ha=a2;} } if(half_>0.){ vec3 b2=b_(v+dir*(-come*.5+k*1.5*bell)); float qb=hue(b2)*t; if(qb>wb){wb=qb;hb=b2;} } } }
   ca=mix(ca/30.,pa,.40*bell*(1.-soft)); cb=mix(cb/30.,pb,.40*bell*(1.-soft)); vec3 c=mix(ca,cb,m); c*=mix(1.,.45+.75*S(.25,.75,hair),bell*.75*(1.-.8*soft))*(1.-.7*soft*bell);
-  float strand=S(.53,.60,vn(vec2(ac*95.,dot(v,dir)*1.3+seed))); float w=mix(wa,wb,S(.40,.60,p))*strand*S(.10,.40,bell); c=mix(c,mix(ha,hb,S(.40,.60,p)),w*.90*(1.-soft));
-  float ol=line_(As,v+dir*go*.30)*S(.06,.25,p)*(1.-S(.48,.66,p)), ol2=line_(Bs,v-dir*come*.30)*S(.42,.58,p)*(1.-S(.70,.88,p)); float broken=S(.50,.72,vn(vec2(ac*5.+seed,dot(v,dir)*2.2))); c=mix(c,vec3(.94),max(ol,ol2)*.30*broken*(soft>0.?0.:1.)); gl_FragColor=vec4(c,1.); }`,
+  float w=mix(wa,wb,half_)*strand; c=mix(c,mix(ha,hb,half_),w*.90*(1.-soft));
+  if(soft<=0.){ float ol=line_(As,v+dir*go*.30)*S(.06,.25,p)*(1.-S(.48,.66,p)), ol2=line_(Bs,v-dir*come*.30)*S(.42,.58,p)*(1.-S(.70,.88,p)); float broken=S(.50,.72,vn(vec2(ac*5.+seed,dot(v,dir)*2.2))); c=mix(c,vec3(.94),max(ol,ol2)*.30*broken); } gl_FragColor=vec4(c,1.); }`,
 T2: `void main(){ vec3 c=a_(v); float an=-.13; vec2 q=(v-.5)*vec2(asp,1.); q=mat2(cos(an),-sin(an),sin(an),cos(an))*q;
-  for(int i=0;i<3;i++){ float fi=float(i); float sg=(i==1?-1.:1.)*(dir.x<0.?-1.:1.); float y0=.40-.40*fi; float y=q.y-y0; float x=(q.x*sg)/(asp*1.16)+.5; y+=.05*sin(x*3.1+fi*2.);
+  for(int i=0;i<3;i++){ float fi=float(i); float sg=(i==1?-1.:1.)*(dir.x<0.?-1.:1.); float y0=.40-.40*fi; float y=q.y-y0; float x=(q.x*sg)/(asp*1.16)+.5; y+=.05*sin(x*3.1+fi*2.); if(abs(y)>.33) continue;
     float br=vn(vec2(y*46.+fi*31.,seed+x*1.3)), fine=vn(vec2(y*170.+fi*17.,seed+x*3.)); float hh=.275+.05*(vn(vec2(x*5.,fi+seed))-.5)+.03*(vn(vec2(x*40.,fi*7.))-.5); float side=S(hh+.012*(br-.4),hh-.010+.012*(br-.4),abs(y)); if(side<=0.) continue;
     float t=(p-.17*fi)/.66; float F=pow(clamp(t/.55,0.,1.),1.6)*1.5-.12, Z=pow(clamp((t-.40)/.60,0.,1.),1.4)*1.62-.12; float curve=.16*(1.-pow(abs(y)/.30,2.));
     float lead=x-curve+br*.13+fine*.05, tail=x-curve*.6+br*.38+fine*.14; float fr=S(F+.0015,F-.0015,lead)*side; if(fr>0.){ vec3 was=c; vec3 ink=vec3(.018+.05*S(.62,.9,fine)*S(F-.5,F,lead)); float wet=S(F-.018,F-.006,lead)*S(.45,.6,br); ink+=wet*.35; c=mix(was,mix(ink,b_(v),S(Z+.012,Z-.012,tail)),fr); } }
@@ -61,8 +66,9 @@ T4: `float jag(float y){ return .5+.13*(lj(y*3.3,seed)-.5)+.050*(lj(y*13.,seed+2
       float w=(.003+.015*lj(q.y*23.,seed+s)*lj(q.y*7.,seed+s+4.)+.004*lj(q.y*90.,seed))*S(0.,.3,p)*step(1.-q.y,grow*1.02); if(e>0.&&inq>0.){ hit=true; paper=a_(q); float fib=vn(vec2(q.y*160.,q.x*220.)); if(e<w){ paper=vec3(.80+.16*fib); paper*=1.-.5*S(w*.75,w,e); } else paper*=1.-.35*S(w+.03,w,e)*S(0.,.2,p); } else { float dist=-e; shade*=1.-.75*S(.09,.0,dist)*step(.01,o); } }
     c*=shade; if(hit) c=paper; c=mix(c,b_(v),S(.97,1.,p)); gl_FragColor=vec4(c,1.); }`,
 T5: `void main(){ vec2 q=v-foc; float an=atan(q.y,q.x*asp)/6.28318+.5, r=length(q*vec2(asp,1.)); float za=1./(1.+6.*pow(p/.6,3.)), o=1.-S(.40,1.,p), zb=1.-.42*o*o*o; float j=h1(gl_FragCoord.xy);
-  float L=.55*S(.05,.5,p)*(1.-S(.55,.95,p)); vec3 ca=vec3(0),cb=vec3(0); for(int i=0;i<16;i++){ float k=1.-L*(float(i)+j)/16.; ca+=a_(foc+q*za*k); cb+=b_(foc+q*zb*k); }
-  float w=ring(an,170.,seed)*.55+ring(an,47.,seed+3.)*.45; float m=S(w*.36+.30,w*.36+.36,p+.10*(r-.5)*(1.-p)); vec3 c=mix(ca,cb,m)/16.; c*=1.-.75*soft*S(.05,.35,p)*(1.-S(.55,.95,p));
+  float L=.55*S(.05,.5,p)*(1.-S(.55,.95,p)); vec3 ca=vec3(0),cb=vec3(0);
+  float w=ring(an,170.,seed)*.55+ring(an,47.,seed+3.)*.45; float m=S(w*.36+.30,w*.36+.36,p+.10*(r-.5)*(1.-p));
+  for(int i=0;i<16;i++){ float k=1.-L*(float(i)+j)/16.; if(m<1.) ca+=a_(foc+q*za*k); if(m>0.) cb+=b_(foc+q*zb*k); } vec3 c=mix(ca,cb,m)/16.; c*=1.-.75*soft*S(.05,.35,p)*(1.-S(.55,.95,p));
   float amt=S(.08,.45,p)*(1.-S(.60,.95,p))*(1.-.8*soft); float tw=floor(p*8.)*(1.-soft); float l1=ring(an,210.,seed+tw),l2=ring(an,120.,seed+20.+tw); float inn=mix(.75,.10,amt); float reach=S(inn,inn+.30,r+.25*l2); c=mix(c,vec3(.015),S(.58,.64,l1)*reach*amt*(1.-.4*soft)); c=mix(c,vec3(mix(.90,.40,soft)),S(.86,.90,l2)*reach*amt); gl_FragColor=vec4(c,1.); }`,
 SMALL: `void main(){ float s=0.; for(int y=-4;y<=4;y++)for(int x=-4;x<=4;x++){ vec2 o=vec2(float(x),float(y)); float w=1.; s+=lum(texture2D(A,mir(v+o*vec2(1./560.,1./315.))).rgb)*w; } gl_FragColor=vec4(s/81.); }`,
 BLUR: `void main(){ float s=0.,q=0.; for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++){ vec2 o=vec2(float(x),float(y)); float w=exp(-dot(o,o)/3.6); s+=texture2D(A,mir(v+o/vec2(192.,108.))).r*w; q+=w; } gl_FragColor=vec4(s/q); }`,
@@ -81,7 +87,7 @@ export function makeTransitions(renderer) {
     texture(src) { const t = src.tagName === 'VIDEO' ? new THREE.VideoTexture(src) : new THREE.Texture(src); t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; },
     draw(id, a, b, p, { dir = [1, 0], focus = [.5, .5], seed = 1, calm = false, aspect = 16 / 9, target = null, cloth = [1, 1, 1], soft = 0 } = {}) {
       u.A.value = a; u.B.value = b; u.p.value = Math.min(1, Math.max(0, p)); u.seed.value = seed; u.asp.value = aspect; u.dir.value.set(...dir); u.foc.value.set(...focus); u.cloth.value.set(...cloth); u.soft.value = soft;
-      if (id === 'T1' && !calm && p > 0 && p < 1) { pass('SMALL', a, tmp); pass('BLUR', tmp.texture, As); pass('SMALL', b, tmp); pass('BLUR', tmp.texture, Bs); u.A.value = a; u.As.value = As.texture; u.Bs.value = Bs.texture; }
+      if (id === 'T1' && !calm && soft <= 0 && p > 0 && p < 1) { pass('SMALL', a, tmp); pass('BLUR', tmp.texture, As); pass('SMALL', b, tmp); pass('BLUR', tmp.texture, Bs); u.A.value = a; u.As.value = As.texture; u.Bs.value = Bs.texture; }
       quad.material = mat(p <= 0 || p >= 1 ? 'PLAIN' : calm ? 'CALM' : id); renderer.setRenderTarget(target); renderer.render(scene, cam); renderer.setRenderTarget(null);
     },
     warm() { for (const id of Object.keys(BODY)) { quad.material = mat(id); renderer.compile(scene, cam); } },

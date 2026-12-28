@@ -1,6 +1,6 @@
 // The opening film, drawn live. The picture depends only on the time: renderAt(4.2) is always the same frame.
 import { THREE, ASP, clamp, lerp, seg, smooth, outExpo, outCubic, inCubic, outBack, on, hash, rng, ray, floorDepth, load, card, resetCard, stones, strokes, makePost, inkSky, makeTitle, birds, roofFloor } from './engine.js';
-import { makeTransitions, seconds } from './transitions.js';
+import { makeTransitions, seconds, seen } from './transitions.js';
 import { ribbon } from './ribbon.js';
 import { OPENING } from './cues.ts';
 
@@ -180,7 +180,7 @@ function drawShot(s, t, target) {
 }
 function renderAt(t, calm) {
   CALM = calm; t = Math.max(0, t); const L = s => s.cut ? seconds(s.cut, CALM) / 2 : 0; let i = SHOTS.length - 1; while (i > 0 && t < SHOTS[i].at - L(SHOTS[i])) i--;
-  const s = SHOTS[i], h = L(s); if (h && t < s.at + h) { drawShot(SHOTS[i - 1], t, picA); drawShot(s, t, picB); cuts.draw(s.cut, picA.texture, picB.texture, (t - s.at + h) / (2 * h), { ...s.opt, calm: CALM }); } else drawShot(s, t, null);
+  const s = SHOTS[i], h = L(s); if (h && t < s.at + h) { const p = (t - s.at + h) / (2 * h), [a, b] = seen(s.cut, p, CALM); if (a) drawShot(SHOTS[i - 1], t, picA); if (b) drawShot(s, t, picB); cuts.draw(s.cut, picA.texture, picB.texture, p, { ...s.opt, calm: CALM }); } else drawShot(s, t, null);
 }
 // A warm-up uploads every picture and compiles every shader. It takes a breath after each frame, so the page stays alive meanwhile.
 cuts.warm(); for (const s of SHOTS) for (const d of [0, .5, 1.6]) { await breath(); renderAt(s.at + d, false); }
