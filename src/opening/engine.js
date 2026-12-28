@@ -155,7 +155,7 @@ export function strokes(list) {
 }
 
 export function makePost(renderer, width, height) {
-  const rt = new THREE.WebGLRenderTarget(width, height, { samples: 4 }); const u = { t: { value: rt.texture }, uRad: { value: new THREE.Vector3(.5, .5, 0) }, uDir: { value: new THREE.Vector2() }, uInk: { value: 0 }, uTh: { value: .4 }, uInv: { value: 0 }, uFade: { value: 1 }, uVig: { value: .5 }, uLn: { value: new THREE.Vector4(.5, .5, 0, 0) }, uLnC: { value: 1 }, uTime: { value: 0 }, uCon: { value: 1 }, uBot: { value: 0 } };
+  const rt = new THREE.WebGLRenderTarget(width, height, { samples: 4, depthBuffer: false }); const u = { t: { value: rt.texture }, uRad: { value: new THREE.Vector3(.5, .5, 0) }, uDir: { value: new THREE.Vector2() }, uInk: { value: 0 }, uTh: { value: .4 }, uInv: { value: 0 }, uFade: { value: 1 }, uVig: { value: .5 }, uLn: { value: new THREE.Vector4(.5, .5, 0, 0) }, uLnC: { value: 1 }, uTime: { value: 0 }, uCon: { value: 1 }, uBot: { value: 0 } };
   const m = new THREE.ShaderMaterial({ depthTest: false, uniforms: u, vertexShader: `varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`, fragmentShader: `varying vec2 v; uniform sampler2D t; uniform vec3 uRad; uniform vec2 uDir; uniform vec4 uLn; uniform float uInk,uTh,uInv,uFade,uVig,uLnC,uTime,uCon,uBot; ${NOISE}
     void main(){ vec3 c; vec2 q=v; float n=h21(gl_FragCoord.xy+fract(uTime)*61.);
       if(uRad.z>0.||dot(uDir,uDir)>0.){ c=vec3(0); float s=0.; for(int i=0;i<18;i++){ float k=(float(i)+n)/18.; vec2 o=(uRad.xy-v)*uRad.z*k+uDir*(k-.5); float w=1.-k*.5; c+=texture2D(t,clamp(v+o,.001,.999)).rgb*w; s+=w; } c/=s; } else c=texture2D(t,v).rgb;

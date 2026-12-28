@@ -28,6 +28,9 @@ export interface LivingOptions {
   readonly fallback: () => void
 }
 
+/** How long a hidden scene keeps its canvas. A cut still shows the old scene for about half a second. */
+const REST_MS = 1500
+
 export class Alive<Module extends Living> {
   private readonly open: (canvas: HTMLCanvasElement, options: LivingOptions) => Promise<Module>
   private readonly canvas = el('canvas', 'alive')
@@ -40,6 +43,9 @@ export class Alive<Module extends Living> {
   private leaving = false
   /** The last picture of a scene that is still leaving in a cut, while the canvas is in the next one already. */
   private last: HTMLCanvasElement | null = null
+  /** How large its canvas was before it gave it up. A hidden one holds about 60 MB for nothing, and there are six of them. */
+  private size: readonly [number, number] | null = null
+  private resting: ReturnType<typeof setTimeout> | undefined
 
   constructor(open: (canvas: HTMLCanvasElement, options: LivingOptions) => Promise<Module>) { this.open = open }
 
@@ -75,7 +81,23 @@ export class Alive<Module extends Living> {
       if (this.host) return
       this.module?.stop()
       this.canvas.remove()
+      clearTimeout(this.resting)
+      this.resting = setTimeout(() => this.rest(), REST_MS)
     })
+  }
+
+  /** Off the screen it needs its pictures, but no canvas to draw on. */
+  private rest(): void {
+    if (this.host || !this.module || this.size) return
+    this.size = [this.canvas.width, this.canvas.height]
+    this.canvas.width = this.canvas.height = 1
+  }
+
+  /** The canvas is back before anything is drawn. If the module has chosen a size of its own meanwhile, that one stays. */
+  private rise(): void {
+    clearTimeout(this.resting)
+    if (this.size && this.canvas.width === 1) [this.canvas.width, this.canvas.height] = this.size
+    this.size = null
   }
 
   private async load(): Promise<void> {
@@ -88,6 +110,7 @@ export class Alive<Module extends Living> {
 
   private wake(cut: boolean): void {
     if (!this.module || !this.host) return
+    this.rise()
     if (this.canvas.parentElement !== this.host) {
       this.leavePicture()
       this.host.append(this.canvas)

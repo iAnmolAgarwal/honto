@@ -363,7 +363,7 @@ export function create(canvas,options) {
   function error(e){console.error(e);fallback()}
   function setup(){
     if(options.webgl===false)return fallback()
-    const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true})
+    const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,depth:false,preserveDrawingBuffer:true})
     if(!gl)return fallback()
     renderer=new T.WebGLRenderer({canvas,context:gl})
     gl.disable(gl.DITHER)

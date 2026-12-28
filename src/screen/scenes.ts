@@ -57,6 +57,8 @@ export interface Scene {
   readonly mouth?: Point
   /** Settles when everything the scene needs has arrived, or has failed to. */
   readonly ready?: Promise<void>
+  /** No game is running, and the next one may begin soon. For a scene that lets go of its pictures in between. */
+  soon?(): void
 }
 
 export type SceneName =

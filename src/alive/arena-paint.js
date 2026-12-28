@@ -27,10 +27,10 @@ void main(){
    p.y+=face*edge*(lean*14.-breath*9.+jaw*4.*smoothstep(276.,332.,y));
    p.y+=blink*oval(pt-vec2(761,165),vec2(49,16))*3.;
    // Keep the feet planted. A short gust travels down the loose tails.
-   vec2 hood=mix(vec2(847,607),vec2(836,465),reset);
+   vec2 hood=mix(vec2(1067,591),vec2(836,465),reset);
    float runner=oval(pt-hood,vec2(106,119));
-   float sleeve=oval(pt-mix(vec2(963,810),vec2(940,602),reset),vec2(34,38));
-   float tail=oval(pt-mix(vec2(617,633),vec2(1068,523),reset),vec2(82,47));
+   float sleeve=oval(pt-mix(vec2(1155,764),vec2(940,602),reset),vec2(34,38));
+   float tail=reset*oval(pt-vec2(1068,523),vec2(82,47))*smoothstep(916.,1060.,x);
    p.y+=motion*(runner*4.7*sin(2.*t+.45*sin(1.3*t))+sleeve*grip*3.);
    p.y+=tail*(wind*7.+motion*4.*sin(3.31*t+a*.039));
    p.x-=sign(x-836.)*sleeve*grip*2.;
@@ -120,6 +120,25 @@ void main(){
  vec4 col=texture2D(art,(r-rect.xy)/rect.zw);
  if(col.a<.005)discard;
  vec3 c=col.rgb;
+ // The new tips cross a railing. Move only the orange fibres, leaving
+ // the architecture locked. Sample across the narrow strip they uncover.
+ if(kind==0.&&x>1133.&&x<1360.&&y>550.&&y<690.){
+   float along=clamp((x-1133.)/209.,0.,1.);
+   float lift=motion*along*along*(13.*sin(t*2.8-5.4*along)+4.*sin(t*4.1-8.*along));
+   vec3 cloth=texture2D(art,(r-vec2(0.,lift))/rect.zw).rgb;
+   if(c.r-c.b>.055){
+     vec3 above=c,below=c;
+     float up=0.,down=0.;
+     for(int i=1;i<=12;i++){
+       float stepY=float(i)*2.;
+       if(above.r-above.b>.055){up=stepY;above=texture2D(art,(r-vec2(0.,up))/rect.zw).rgb;}
+       if(below.r-below.b>.055){down=stepY;below=texture2D(art,(r+vec2(0.,down))/rect.zw).rgb;}
+     }
+     c=mix(above,below,up/(up+down));
+     c=vec3(c.g);
+   }
+   c=mix(c,cloth,smoothstep(.045,.17,cloth.r-cloth.b));
+ }
  if(kind==0.&&y>158.&&y<291.){
    float wrist=spot(vec2(min(x,1672.-x)-321.,y-226.),vec2(119,47));
    c+=wrist*press*vec3(.072);

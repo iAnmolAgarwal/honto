@@ -45,7 +45,7 @@ export function create(canvas,options){
    if(dead)return
    if(calm||options.webgl===false)return fallback()
    // The game takes a last picture of it when a cut goes from one act to another.
-   const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,preserveDrawingBuffer:true})
+   const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,preserveDrawingBuffer:true})
    if(!gl?.getExtension('EXT_color_buffer_float'))return fallback()
    renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true})
    renderer.debug.onShaderError=(_,program,v,f)=>{throw Error(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f))}
@@ -120,15 +120,15 @@ export function create(canvas,options){
        }`
    }))
    final=add(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-     uniforms:{art:{value:null},progress:{value:0},mirrored:{value:0}},transparent:true,depthTest:false,
+     uniforms:{art:{value:null},progress:{value:0},inkCut:{value:0},mirrored:{value:0}},transparent:true,depthTest:false,
      vertexShader:'varying vec2 v;void main(){v=vec2(uv.x,1.-uv.y);gl_Position=vec4(position.xy,0.,1.);}',
-     fragmentShader:`varying vec2 v;uniform sampler2D art;uniform float progress,mirrored;
+     fragmentShader:`varying vec2 v;uniform sampler2D art;uniform float progress,mirrored,inkCut;
        void main(){float k=progress*1.35-v.y-.05*abs(v.x-.5);
        vec3 next=texture2D(art,vec2(mix(v.x,1.-v.x,mirrored),v.y)).rgb;
        // Turned over, nothing lies on its counterpart: a stroke of ink covers the change, or two giants would show at once.
        float hair=.012*sin(v.x*83.)+.009*sin(v.x*211.+1.)+.006*sin(v.x*517.);
        float ink=smoothstep(0.,.006,k+hair), dry=smoothstep(.20,.215,k+hair*2.6);
-       gl_FragColor=mix(vec4(next,smoothstep(0.,.30,k)),vec4(mix(vec3(.02),next,dry),ink),mirrored);}`}))
+       gl_FragColor=mix(vec4(next,smoothstep(0.,.30,k)),vec4(mix(vec3(.02),next,dry),ink),inkCut);}`}))
    endings={full:map('ready'),late:map('ready-late')};final.material.uniforms.art.value=endings.full
    quality(0);for(const each of Object.values(endings))renderer.initTexture(each);renderer.compile(scene,camera);draw(0)
  }
@@ -225,6 +225,8 @@ export function create(canvas,options){
  function settle({late=false,mirrored=false,ms=182}={}){
    const final=layers.at(-1).material.uniforms
    final.art.value=late?endings.late:endings.full;final.mirrored.value=+mirrored
+   // The late frame is already in a lower stance. Mask that change too.
+   final.inkCut.value=+(late||mirrored)
    landingMs=ms;landing=performance.now();start()
  }
  function dispose(){

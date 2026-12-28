@@ -22,6 +22,9 @@ export interface StageOptions {
   readonly onChoose?: (side: Side) => void
 }
 
+/** While one of these is up, nobody is running. */
+const BETWEEN_GAMES: ReadonlySet<SceneName> = new Set<SceneName>(['waiting', 'lobby', 'came-back', 'win', 'ended', 'next-player'])
+
 export class Stage {
   readonly element = el('div', 'stage')
   /** Where a page can add its own buttons. */
@@ -89,6 +92,7 @@ export class Stage {
     }
     scene.play({ moment: beat.moment, flip: beat.flip, colour: beat.colour, leap: beat.leap, people: beat.people, alone: this.options.alone, at, filmAt, endingAt, fromLeap: before?.leap?.still === true && !before.leap.film && beat.leap === null, failed: () => this.story.withoutFilms() })
     this.element.dataset['scene'] = beat.scene
+    if (BETWEEN_GAMES.has(beat.scene)) for (const each of this.scenes.values()) each.soon?.()
     if (before?.moment !== beat.moment) sound(beat.moment, { alone: this.options.alone, round: beat.round, telling }, heardFor)
     if (beat.moment === 'lobby' && before?.moment === 'lobby' && beat.people.length > before.people.length) extraSound('someone-joined')
     this.fit()

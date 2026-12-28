@@ -143,7 +143,7 @@ export function create(canvas,options){
      const im=new Image();im.src=options.url(name+'.webp');await im.decode();images[name]=im
    }))
    if(dead)return
-   const gl=!still&&canvas.getContext('webgl2',{alpha:true,antialias:false})
+   const gl=!still&&canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false})
    if(!gl)return fallback()
    renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true})
    renderer.debug.onShaderError=(_,program,v,f)=>{throw Error(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f))}
