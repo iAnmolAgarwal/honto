@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Honto · Lobby</title>
+<link rel="icon" href="data:,">
+<style>
+body{margin:0;background:#100f10 url(/pictures/lobby.webp) center/cover}
+canvas{width:100vw;height:100vh;display:block;background:url('/pictures/lobby.webp') center/cover}
+</style>
+<canvas></canvas>
+<script type="module">
+import {create} from '../src/alive/lobby.js'
+const q=new URLSearchParams(location.search)
+const lobby=create(document.querySelector('canvas'),{url:f=>'/pictures/'+f,fallback:()=>document.querySelector('canvas').style.visibility='hidden'})
+const palette=['#ffa528','#45caff','#fc5180','#45f1c5','#ab80ff','#ffdb45']
+const count=Math.min(900,+(q.get('people')??30))
+const colours=[]
+function join(){if(colours.length<900){colours.push(palette[colours.length%palette.length]);lobby.people(colours)}}
+for(let i=0;i<count-1;i++)colours.push(palette[i%palette.length])
+lobby.people(colours)
+if(count>0)join()
+if(q.has('live'))setTimeout(()=>{let n=0;const timer=setInterval(()=>{join();if(++n===100)clearInterval(timer)},63)},5700)
+window.addEventListener('keydown',e=>{if(e.key==='j'){join();lobby.start()}})
+window.honto={ready:lobby.start(),seek:lobby.seek}
+</script>

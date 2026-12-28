@@ -44,7 +44,7 @@ export class Stage {
     this.story = new Story({ alone: options.alone, pace: options.pace, language: language(), calm, films: () => this.scenes.get('leap')?.films?.() === true, filmed: WORLDS[WORLD].films !== null, draw: (beat, now) => this.draw(beat, now) })
     // Every scene is made now, so every picture is fetched now. Nothing that loads later can give an answer away.
     for (const name of Object.keys(SCENES) as SceneName[]) this.scenes.set(name, SCENES[name]())
-    this.alive = WORLD === 'ink' ? prepareAll() : Promise.resolve()
+    this.alive = WORLD === 'ink' ? prepareAll(options.alone) : Promise.resolve()
     this.element.append(this.views, this.controls)
     this.element.classList.toggle('alone', options.alone)
     new ResizeObserver(() => this.fit()).observe(this.element)
@@ -86,7 +86,7 @@ export class Stage {
       this.front = el('div', 'front', ...this.parts(beat, before))
       this.changes.show(el('div', 'view', this.back, this.front), beat.scene, () => old?.stop(beat.scene === 'paused'))
     }
-    scene.play({ flip: beat.flip, colour: beat.colour, leap: beat.leap, alone: this.options.alone, at, filmAt, endingAt, fromLeap: before?.leap?.still === true && !before.leap.film && beat.leap === null, failed: () => this.story.withoutFilms() })
+    scene.play({ flip: beat.flip, colour: beat.colour, leap: beat.leap, people: beat.people, alone: this.options.alone, at, filmAt, endingAt, fromLeap: before?.leap?.still === true && !before.leap.film && beat.leap === null, failed: () => this.story.withoutFilms() })
     this.element.dataset['scene'] = beat.scene
     if (before?.moment !== beat.moment) sound(beat.moment, { alone: this.options.alone, round: beat.round, telling }, heardFor)
     if (beat.moment === 'lobby' && before?.moment === 'lobby' && beat.people.length > before.people.length) extraSound('someone-joined')

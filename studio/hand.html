@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Honto · The hand</title>
+<link rel="icon" href="data:,">
+<style>body{margin:0;background:black}canvas{display:block;width:100vw;height:100vh;background:center/cover}</style>
+<canvas></canvas>
+<script type="module">
+import {create} from '../src/alive/hand.js'
+const q=new URLSearchParams(location.search),canvas=document.querySelector('canvas')
+const act=q.get('act')||'search',colour=q.get('colour')||'#ff5120'
+const hand=create(canvas,{url:file=>(['knuckles.webp','recess.webp'].includes(file)?'/alive/':'/pictures/')+file,fallback:()=>{
+ canvas.style.visibility='hidden';document.body.style.backgroundSize='cover';document.body.style.backgroundImage='url(/pictures/'+(act==='raise'?'next':'pick')+'.webp)'
+}})
+hand[act](colour)
+window.honto={ready:hand.ready,seek:hand.seek}
+hand.start()
+if(q.has('audit'))setTimeout(()=>{hand.search();setTimeout(()=>hand.take(colour),3000)},6200)
+</script>

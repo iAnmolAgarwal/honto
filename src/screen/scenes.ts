@@ -9,12 +9,12 @@ import { el } from '../shared/dom'
 import { LAST_PICTURES, picture, type Picture } from '../shared/pictures'
 import { WORLD, WORLDS } from '../shared/world'
 import type { Alive, Living } from '../alive/alive'
-import { arena, spirit, title, type Eyes, type Mood } from '../alive/modules'
+import { arena, hand, lobby, spirit, title, type Eyes, type Mood } from '../alive/modules'
 import { BONES } from '../living/bones'
 import { LivingLayer } from '../living/layer'
 import { opening } from '../opening/scene'
 import { WIND_UP } from '../shared/reveal'
-import type { Leap } from './beats'
+import { NOBODY, type Leap } from './beats'
 import { FILM_NAMES, framesOf, Reel, type Ending } from './films'
 
 export interface Cue {
@@ -30,6 +30,8 @@ export interface Cue {
   readonly filmAt: number
   /** Where in this view the film of the giant's true face begins. */
   readonly endingAt: number
+  /** The colours of everybody in the lobby, oldest first. */
+  readonly people: readonly string[]
   /** One player at home, who doesn't wait for a crowd. */
   readonly alone: boolean
   /** The leap has just ended here, so the picture starts where the leap left the eye and draws back. */
@@ -61,15 +63,17 @@ export type SceneName =
 const { films: FILMS, living: LIVING } = WORLDS[WORLD]
 /** Moves the drawings, in a world that has it. There is one, and it goes from scene to scene. */
 const layer = LIVING && new LivingLayer(LIVING)
+/** Alone a new round is over in 0.9 seconds and the giant picks somebody in one. The towers have to be up and the hand open by then. */
+const QUICK = 1.9
 const SPIRIT_MOUTH: Point = { x: 0.529, y: 0.241 }
 
 export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
   'waiting': over(title, 'giant', 'at-face'),
-  'lobby': still('lobby'),
+  'lobby': over(lobby, 'lobby', '', (module, { people }) => module.people(people)),
   'opening': opening,
   'rule': inArena('rule', 'platform', 'dim'),
   'searching': inArena('searching', 'platform', 'dim breathe'),
-  'picking': still('pick', 'glow'),
+  'picking': over(hand, 'pick', 'glow', (module, { colour, alone }) => { const speed = alone ? QUICK : 1; if (colour === null || colour === NOBODY) module.search(speed); else module.take(colour, speed) }),
   'secret': inArena('secret', 'platform', 'dim breathe'),
   'faceoff': inArena('faceoff', 'platform', 'breathe'),
   /** The drawing points right. These two differ only in where the eyes look. */
@@ -85,7 +89,7 @@ export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
   'came-back': still('comeback', 'breathe'),
   'win': still('win'),
   'ended': still('end', 'breathe'),
-  'next-player': still('next', 'glow keep-eye'),
+  'next-player': over(hand, 'next', 'glow keep-eye', (module, { colour }) => module.raise(colour ?? '#ffffff')),
   'paused': inArena('paused', 'platform', 'dim'),
 }
 
@@ -108,25 +112,35 @@ function still(name: Picture, look = '', mouth?: Point): () => Scene {
   }
 }
 
+/** What a living scene hears when it comes on, and again whenever the colour or the people change. */
+interface Turn extends Pick<Cue, 'colour' | 'people' | 'alone'> {
+  /** Something else was on the screen before. */
+  readonly cut: boolean
+  /** How many seconds of this are over already. */
+  readonly at: number
+}
 /** In black ink one of the living scenes lies over the drawing. The other worlds have their own layer. */
-function over<Module extends Living>(who: Alive<Module>, name: Picture, look: string, act?: (module: Module, how: { cut: boolean; at: number; alone: boolean }) => void, mouth?: Point): () => Scene {
+function over<Module extends Living>(who: Alive<Module>, name: Picture, look: string, act?: (module: Module, turn: Turn) => void, mouth?: Point): () => Scene {
   if (WORLD !== 'ink') return still(name, look, mouth)
   return () => {
     const element = el('div', `scene ${look}`, picture(name))
+    let told: string | null = null
     return {
       element,
       ...(mouth && { mouth }),
-      play({ flip, at, alone }) {
+      play({ flip, at, colour, people, alone }) {
         element.classList.toggle('flip', flip)
+        element.style.setProperty('--glow', colour ?? 'transparent')
+        const now = JSON.stringify([colour, people])
+        if (now === told) return
+        told = now
         const began = performance.now() - at
-        who.play(element, (module, cut) => act?.(module, { cut, alone, at: (performance.now() - began) / 1000 }))
+        who.play(element, (module, cut) => act?.(module, { cut, colour, people, alone, at: (performance.now() - began) / 1000 }))
       },
-      stop() { who.leave(element) },
+      stop() { told = null; who.leave(element) },
     }
   }
 }
-/** Alone a new round is over in 0.9 seconds, and the towers have to be up by then. */
-const QUICK = 1.9
 function inArena(mood: Mood, name: Picture, look = ''): () => Scene {
   return over(arena, name, look, (module, { cut, at, alone }) => module.set(mood, { cut, at, speed: alone && mood === 'newRound' ? QUICK : 1 }))
 }

@@ -12,6 +12,8 @@ body { display: grid; place-items: center }
 /* The leap to the left is the drawing turned over. The living scene that becomes it isn't. */
 .leap.flip > .alive { transform: scaleX(-1) }
 .scene:has(> .alive) > img { animation: none }
+/* The living scenes bring their own colours and lights. */
+.scene:has(> .alive)::after, .back:has(.alive) + .front .people { display: none }
 .scene.dim img { opacity: .55 }
 .scene.breathe img { animation: breathe 9s ease-in-out infinite alternate }
 @keyframes breathe { to { transform: scale(1.035) } }

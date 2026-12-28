@@ -150,8 +150,10 @@ function tell(view: ScreenView, { alone, part, films }: Told): Beat {
 }
 
 /** While the names spin, the giant hasn't stopped on anybody and the light has no colour yet. */
+/** While the names spin the hand holds nobody yet, and its light has no colour. */
+export const NOBODY = '#ffffff'
 export function spinning(beat: Beat, name: string): Beat {
-  return { ...beat, moment: 'giant-picks', colour: '#ffffff', words: [pickedName(name, 'var(--paper)')] }
+  return { ...beat, moment: 'giant-picks', colour: NOBODY, words: [pickedName(name, 'var(--paper)')] }
 }
 
 const pickedName = (name: string, colour: string): Word => big(twoLines(name), { side: 'left', in: 4, top: 14, size: 10.5, width: 41, colour })
