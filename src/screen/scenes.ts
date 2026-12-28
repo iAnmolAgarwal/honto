@@ -1,11 +1,14 @@
 /**
- * What fills the big screen behind the words. Today every scene is one of our still drawings.
+ * What fills the big screen behind the words. Every scene is one of our still drawings, and in some worlds a living layer moves over it.
  * To use a moving scene instead, write anything that fits `Scene` (a canvas, a video, Three.js) and put it in `SCENES` under the same name.
  * The words, the buttons, the score and the sounds don't change.
  */
 import type { Point } from '../shared/bubble'
 import { el } from '../shared/dom'
 import { LAST_PICTURES, picture, type Picture } from '../shared/pictures'
+import { WORLD, WORLDS } from '../shared/world'
+import { BONES } from '../living/bones'
+import { LivingLayer } from '../living/layer'
 import { opening } from '../opening/scene'
 import { WIND_UP } from '../shared/reveal'
 import type { Leap } from './beats'
@@ -50,7 +53,9 @@ export type SceneName =
   | 'waiting' | 'lobby' | 'opening' | 'rule' | 'searching' | 'picking' | 'secret' | 'faceoff' | 'spirit-looks-away' | 'spirit-looks-along' | 'leap' | Ending
   | 'new-round' | 'comeback' | 'came-back' | 'win' | 'ended' | 'next-player' | 'paused'
 
-const GIANT_MOUTH: Point = { x: 0.5, y: 0.285 }
+const { films: FILMS, living: LIVING, giantMouth: GIANT_MOUTH } = WORLDS[WORLD]
+/** Moves the drawings, in a world that has it. There is one, and it goes from scene to scene. */
+const layer = LIVING && new LivingLayer(LIVING)
 const SPIRIT_MOUTH: Point = { x: 0.529, y: 0.241 }
 
 export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
@@ -82,6 +87,8 @@ export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
 function still(name: Picture, look = '', mouth?: Point): () => Scene {
   return () => {
     const element = el('div', `scene ${look}`, picture(name))
+    const [x, y, r] = BONES[name]?.light ?? []
+    if (layer && x !== undefined) element.style.cssText = `--light-x:${x * 100}%;--light-y:${y! * 100}%;--light-r:${r! * 100}%`
     return {
       element,
       ...(mouth && { mouth }),
@@ -89,8 +96,9 @@ function still(name: Picture, look = '', mouth?: Point): () => Scene {
         element.classList.toggle('flip', flip)
         element.classList.toggle('draw-back', fromLeap)
         element.style.setProperty('--glow', colour ?? 'transparent')
+        if (!calm()) layer?.play(element, name, { colour: x === undefined ? null : colour, reveals: fromLeap })
       },
-      stop() {},
+      stop() { layer?.leave(element) },
     }
   }
 }
@@ -103,7 +111,7 @@ const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').match
  * The films lie on top of each other in the order they are told, and each stays up under the next. So there is never a gap while the first picture of the next one is being put on the screen.
  */
 function leap(): Scene {
-  const reel = new Reel(() => {
+  const reel = FILMS && new Reel(FILMS, () => {
     const film = el('video')
     film.muted = true
     film.playsInline = true
@@ -111,38 +119,45 @@ function leap(): Scene {
     film.disablePictureInPicture = true
     return film
   })
-  const shots = new Map(FILM_NAMES.map((name) => [name, el('div', 'shot film', reel.films[name])]))
+  const names = reel ? FILM_NAMES : []
+  const shots = new Map(names.map((name) => [name, el('div', 'shot film', reel!.films[name])]))
   // For less motion: the picture on which each film ends, so the roof is as large as it is for everybody else.
-  const stills = new Map(FILM_NAMES.map((name) => [name, picture(LAST_PICTURES[name])]))
+  const stills = new Map(names.map((name) => [name, picture(LAST_PICTURES[name])]))
   const stillShots = new Map([...stills].map(([name, still]) => [name, el('div', 'shot film', still)]))
   const dust = el('div', 'dust', ...Array.from({ length: 26 }, (_, i) => {
     const speck = el('i')
     speck.style.cssText = `left:${(i * 61.8034) % 100}%;top:${20 + ((i * 75.4878) % 70)}%;--size:${0.25 + (i % 4) * 0.13}cqw;animation-delay:${-i * 0.7}s`
     return speck
   }))
-  const late = el('div', 'shot ready-late', picture('ready-late'))
-  const element = el('div', 'scene leap',
-    el('div', 'shot ready', picture('ready')), late,
-    el('div', 'shot jump-right', picture('leap')),
+  const drawn = (name: Picture, look: string) => ({ name, element: el('div', `shot ${look}`, picture(name)) })
+  const drawings = {
+    'ready': drawn('ready', 'ready'),
+    'ready-late': drawn('ready-late', 'ready-late'),
+    'jump-right': drawn('leap', 'jump-right'),
     // This one was drawn for the left.
-    el('div', 'shot jump-left turned', picture('leap-left')),
+    'jump-left': drawn('leap-left', 'jump-left turned'),
     // Close up, so that the giant's face stays out of the picture until it has spoken.
-    el('div', 'shot on-roof', picture('safe')),
+    'on-roof': drawn('safe', 'on-roof'),
     // In this drawing the left tower falls.
-    el('div', 'shot in-drop turned', picture('fallen')),
-    ...shots.values(), ...stillShots.values(),
-    dust)
-  const showing = (what: string) => { element.dataset['shows'] = what }
-  showing('ready')
+    'in-drop': drawn('fallen', 'in-drop turned'),
+  } as const
+  const element = el('div', 'scene leap', ...Object.values(drawings).map((drawing) => drawing.element), ...shots.values(), ...stillShots.values(), dust)
   let up = false
+  const showing = (what: keyof typeof drawings) => {
+    element.dataset['shows'] = what
+    // The wave of colour comes later, with the whole picture. Here the close-up is as it was drawn.
+    if (up && !calm()) layer?.play(drawings[what].element, drawings[what].name)
+  }
+  showing('ready')
   /** The leap's own first picture is up, before anybody knows how it goes. It is always the one from `safe`, which up to the hit is the same as `fell`. */
   let primed = false
   const prime = () => { if (up && !primed && element.dataset['shows']?.startsWith('ready')) { primed = true; shots.get('safe')!.classList.add('on') } }
   return {
     element,
-    films: () => (calm() ? [...stills.values()].every((still) => still.complete && still.naturalWidth > 0) : reel.ready),
-    ready: reel.settled.then(() => {}),
-    touch: () => reel.touch(),
+    films: () => reel !== null && (calm() ? [...stills.values()].every((still) => still.complete && still.naturalWidth > 0) : reel.ready),
+    // Without films the drawings tell the round, so they are what a game waits for.
+    ready: (reel ? reel.settled : Promise.allSettled([...element.querySelectorAll('img')].map((image) => image.decode()))).then(() => {}),
+    touch: () => reel?.touch(),
     play({ leap: now, flip, at, filmAt, endingAt, failed }) {
       const joins = !up
       up = true
@@ -160,14 +175,14 @@ function leap(): Scene {
         const joined = filmAt < 0
         showing(less ? jump : joined ? 'ready-late' : 'ready')
         // Both films go there now. So nothing has to jump when one of them starts, and which one it will be can't be told.
-        reel.cue(joined ? WIND_UP.short.from : 0)
+        reel?.cue(joined ? WIND_UP.short.from : 0)
         // Browsers give a video slightly other light than a still, so the film's own picture takes over as soon as it can. Then nothing changes when it starts.
-        if (!less && reel.ready) {
+        if (!less && reel?.ready) {
           if (reel.films.safe.seeking) reel.films.safe.addEventListener('seeked', prime, { once: true })
           else prime()
         }
       } else if (now.film && less) showing(jump)
-      else if (now.film) {
+      else if (now.film && reel) {
         reel.play(frames, failed)
         // A page that joins in the middle has nothing on screen yet. It waits for the right picture instead of showing a wrong one first.
         const top = reel.films[frames.at(-1)!.film]
@@ -182,9 +197,10 @@ function leap(): Scene {
       up = false
       primed = false
       element.classList.remove('finding')
-      reel.stop()
+      reel?.stop()
+      layer?.leave(element)
       // The films jump back before the page has drawn the next scene, and a first picture would flash up in between. So they go back a little later.
-      if (!paused) setTimeout(() => { if (!up) reel.cue(0) }, REWIND_AFTER_MS)
+      if (!paused) setTimeout(() => { if (!up) reel?.cue(0) }, REWIND_AFTER_MS)
     },
   }
 }

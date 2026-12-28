@@ -1,6 +1,7 @@
 /** The front page: one person against spirits, with no server. The whole game runs here. */
 import '../shared/theme.css'
 import '../screen/stage.css'
+import '../shared/worlds.css'
 import './solo.css'
 import type { Side } from '../game/contract'
 import { newSolo, soloChoice, soloChoose, soloPlayAgain, soloSkip, soloTick, soloView, soloWake } from '../game/solo'
@@ -11,11 +12,13 @@ import { keepAwake } from '../shared/awake'
 import { button, el } from '../shared/dom'
 import { browserScores } from '../shared/scores'
 import { extraSound, loadSounds, muteButton } from '../shared/sound'
+import { dress, WORLD, WORLDS } from '../shared/world'
 
 /** A key held down, or the second half of a double click, must not run on into the next screen. */
 const SETTLE_MS = 350
 const PATIENCE_MS = 10_000
 
+dress()
 const scores = browserScores(storage())
 let game: State | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -32,7 +35,7 @@ const skip = button('skip', next, 'Skip')
 const keys = el('p', 'keys', matchMedia('(pointer: coarse)').matches ? 'Tap LEFT or RIGHT' : 'Arrow keys or mouse')
 stage.controls.append(play, again, skip, keys)
 document.body.append(stage.element, muteButton())
-const loaded = Promise.allSettled([loadSounds({ quietWhenHidden: true }), fetchFilms()])
+const loaded = Promise.allSettled([loadSounds({ quietWhenHidden: true }), fetchFilms(WORLDS[WORLD].films)])
 stage.show({ kind: 'title', joinUrl: '' })
 showControls()
 
@@ -114,4 +117,4 @@ function storage(): Pick<Storage, 'getItem' | 'setItem'> {
 }
 
 // The copy for playing offline comes last, so it doesn't slow down the first game.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) void loaded.then(() => navigator.serviceWorker.register('/offline.js')).catch(() => { /* it still plays while online */ })
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void loaded.then(() => navigator.serviceWorker.register(WORLD === 'ink' ? '/offline.js' : `/offline.js?world=${WORLD}`)).catch(() => { /* it still plays while online */ })

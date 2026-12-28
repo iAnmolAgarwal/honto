@@ -1,15 +1,18 @@
 import '../shared/theme.css'
 import './leaderboard.css'
+import '../shared/worlds.css'
 import { ROUNDS, type DayEntry, type LeaderboardView, type Run } from '../game/contract'
 import { keepAwake } from '../shared/awake'
 import { connect } from '../shared/connect'
 import { booth, el } from '../shared/dom'
 import { picture } from '../shared/pictures'
 import { qrCode } from '../shared/qr'
+import { dress } from '../shared/world'
 import { newRun, rowsOf } from './rows'
 
 const FRESH_MS = 30_000
 
+dress()
 const board = el('main', 'board')
 const side = el('aside', 'side')
 const notice = el('p', 'notice', 'Connecting')

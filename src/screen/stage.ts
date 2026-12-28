@@ -6,6 +6,7 @@ import { el, twoLines } from '../shared/dom'
 import { picture } from '../shared/pictures'
 import { qrCode } from '../shared/qr'
 import { extraSound, language, sound } from '../shared/sound'
+import { WORLD, WORLDS } from '../shared/world'
 import type { Beat, Word } from './beats'
 import { Changes } from './changes'
 import { SCENES, type Scene, type SceneName } from './scenes'
@@ -37,7 +38,7 @@ export class Stage {
 
   constructor(options: StageOptions) {
     this.options = options
-    this.story = new Story({ alone: options.alone, pace: options.pace, language: language(), calm, films: () => this.scenes.get('leap')?.films?.() === true, draw: (beat, now) => this.draw(beat, now) })
+    this.story = new Story({ alone: options.alone, pace: options.pace, language: language(), calm, films: () => this.scenes.get('leap')?.films?.() === true, filmed: WORLDS[WORLD].films !== null, draw: (beat, now) => this.draw(beat, now) })
     // Every scene is made now, so every picture is fetched now. Nothing that loads later can give an answer away.
     for (const name of Object.keys(SCENES) as SceneName[]) this.scenes.set(name, SCENES[name]())
     this.element.append(this.views, this.controls)

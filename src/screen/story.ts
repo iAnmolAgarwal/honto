@@ -18,6 +18,8 @@ export interface StoryOptions {
   readonly calm: () => boolean
   /** Whether all the films are here. Asked once a round, before the leap, so nobody can tell from the answer how it goes. */
   readonly films: () => boolean
+  /** Whether this world has films at all. Nobody waits for films that will never come. */
+  readonly filmed: boolean
   readonly draw: (beat: Beat, now: Now) => void
 }
 
@@ -47,7 +49,7 @@ export class Story {
   /** `elapsed` is how long the server has been telling it. It counts for a page that has just opened, and for the big moment, which every screen tells at the same time. */
   show(view: ScreenView, elapsed = 0): void {
     const big = view.kind === 'reveal' || view.kind === 'board'
-    if (this.last === '' && big && !this.options.films()) {
+    if (this.last === '' && big && this.options.filmed && !this.options.films()) {
       if (!this.held) { this.patience = Date.now() + FILMS_WAIT_MS; this.timer = setTimeout(() => this.look(), LOOK_AGAIN_MS) }
       this.held = { view, began: Date.now() - elapsed }
       return

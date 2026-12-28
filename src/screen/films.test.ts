@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
+import { WORLDS } from '../shared/world'
 import { framesOf, Reel, type Film, type FilmName, type Frame } from './films'
 
 /** Just enough of a video: it plays, stops and jumps, and writes down every jump. */
@@ -28,7 +29,7 @@ const SAFE: Frame = { film: 'safe', at: 0 }
 const END: Frame = { film: 'safe', at: 4479 }
 const LIE: Frame = { film: 'lie-caught', at: 0 }
 
-beforeEach(() => { reel = new Reel(() => new Fake(), (url) => Promise.resolve(`blob:${url}`)); failed.mockClear() })
+beforeEach(() => { reel = new Reel(WORLDS.ink.films!, () => new Fake(), (url) => Promise.resolve(`blob:${url}`)); failed.mockClear() })
 
 const arrives = (name: FilmName) => reel.films[name].tell('loadeddata')
 const allArrive = () => { for (const name of Object.keys(reel.films) as FilmName[]) arrives(name) }
@@ -109,7 +110,7 @@ it('says so when a film won’t play, and isn’t used again, but a pause is no 
 
 it('on an iPhone the first tap opens every film, also one that arrives after it, and leaves them at the beginning', async () => {
   let arrive = (_address: string): void => {}
-  reel = new Reel(() => new Fake(), (url) => (url.includes('fall-lie') ? new Promise((resolve) => { arrive = resolve }) : Promise.resolve(url)))
+  reel = new Reel(WORLDS.ink.films!, () => new Fake(), (url) => (url.includes('fall-lie') ? new Promise((resolve) => { arrive = resolve }) : Promise.resolve(url)))
   const late = reel.films['lie-believed']
   const played = vi.spyOn(Fake.prototype, 'play')
   await vi.waitFor(() => expect(reel.films.safe.src).not.toBe(''))
@@ -125,7 +126,7 @@ it('on an iPhone the first tap opens every film, also one that arrives after it,
 
 it('settles when every film can be shown or has failed', async () => {
   const settled = vi.fn()
-  reel = new Reel(() => new Fake(), (url) => (url.includes('fall.mp4') ? Promise.reject(new Error('404')) : Promise.resolve(url)))
+  reel = new Reel(WORLDS.ink.films!, () => new Fake(), (url) => (url.includes('fall.mp4') ? Promise.reject(new Error('404')) : Promise.resolve(url)))
   void reel.settled.then(settled)
   await vi.waitFor(() => expect(reel.films.safe.src).not.toBe(''))
   for (const name of ['safe', 'lie-caught', 'truth-believed', 'lie-believed'] as const) reel.films[name].tell('loadeddata')

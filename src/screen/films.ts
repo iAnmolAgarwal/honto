@@ -8,19 +8,12 @@ export type Ending = 'lie-caught' | 'truth-believed' | 'lie-believed' | 'truth-d
 export type FilmName = Mark | Ending
 
 /**
- * The one place that says which films tell the big moment. Another world replaces these six.
+ * Which six films tell the big moment is in shared/world.ts. A world without films is told by the drawings.
  * They are made for a leap to the right and shown mirrored for the left. Up to the hit, `safe` and `fell` must be the same, picture for picture.
  * They hit and end when FILM in reveal.ts says. Each ending starts on the last picture of the film before it and lasts ENDING_MS.
  */
-const FILMS: Readonly<Record<FilmName, string>> = {
-  'safe': '/films/safe.mp4',
-  'fell': '/films/fall.mp4',
-  'lie-caught': '/films/safe-lie.mp4',
-  'truth-believed': '/films/safe-truth.mp4',
-  'lie-believed': '/films/fall-lie.mp4',
-  'truth-doubted': '/films/fall-truth.mp4',
-}
-export const FILM_NAMES = Object.keys(FILMS) as FilmName[]
+export type Films = Readonly<Record<FilmName, string>>
+export const FILM_NAMES = ['safe', 'fell', 'lie-caught', 'truth-believed', 'lie-believed', 'truth-doubted'] as const satisfies readonly FilmName[]
 
 const PICTURE_MS = 1000 / 24
 export const ENDING_MS = 32 * PICTURE_MS
@@ -55,7 +48,7 @@ export class Reel<Each extends Film = HTMLVideoElement> {
   private broken = false
   private touched = false
 
-  constructor(make: () => Each, fetchOne: (url: string) => Promise<string> = fetchFilm) {
+  constructor(addresses: Films, make: () => Each, fetchOne: (url: string) => Promise<string> = fetchFilm) {
     this.films = Object.fromEntries(FILM_NAMES.map((name) => [name, make()])) as Record<FilmName, Each>
     this.settled = Promise.allSettled(FILM_NAMES.map(async (name) => {
       const film = this.films[name]
@@ -63,7 +56,7 @@ export class Reel<Each extends Film = HTMLVideoElement> {
         film.addEventListener('loadeddata', () => { this.arrived.add(name); resolve() })
         film.addEventListener('error', () => { this.arrived.delete(name); resolve() })
       })
-      film.src = await fetchOne(FILMS[name])
+      film.src = await fetchOne(addresses[name])
       if (this.touched) this.open(name)
       return shown
     }))
@@ -158,4 +151,4 @@ function fetchFilm(url: string): Promise<string> {
 }
 
 /** Settles when every film has arrived or failed to. */
-export const fetchFilms = (): Promise<unknown> => Promise.allSettled(Object.values(FILMS).map(fetchFilm))
+export const fetchFilms = (films: Films | null): Promise<unknown> => Promise.allSettled(Object.values(films ?? {}).map(fetchFilm))

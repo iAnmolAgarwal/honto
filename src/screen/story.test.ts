@@ -32,7 +32,7 @@ beforeEach(() => {
   zero = Date.now()
   drawn = []
   films = true
-  story = new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => false, films: () => films, draw: (beat, now) => drawn.push({ at: Date.now() - zero, beat, now }) })
+  story = new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => false, films: () => films, filmed: true, draw: (beat, now) => drawn.push({ at: Date.now() - zero, beat, now }) })
 })
 afterEach(() => vi.useRealTimers())
 const moments = (): (readonly [number, string])[] => drawn.map(({ at, beat }) => [at, beat.moment])
@@ -81,7 +81,7 @@ it('a page that opens in the middle of the opening joins in there, and a late on
   vi.advanceTimersByTime(60_000)
   expect(drawn.map(({ at, now }) => [at, now.at])).toEqual([[0, 6000], [OPENING.ends - 6000, OPENING.ends]])
   const late: typeof drawn = []
-  new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => false, films: () => films, draw: (beat, now) => late.push({ at: 0, beat, now }) }).show({ kind: 'opening', run }, 40_000)
+  new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => false, films: () => films, filmed: true, draw: (beat, now) => late.push({ at: 0, beat, now }) }).show({ kind: 'opening', run }, 40_000)
   expect(late).toHaveLength(1)
   expect(late[0]!.now.at).toBe(40_000)
   expect(late[0]!.beat.strip?.name).toBe('Night Wolf')
@@ -259,10 +259,41 @@ it('a reloaded page whose films don’t come tells it with the drawings after a 
   expect(frames().every((each) => each === null)).toBe(true)
   drawn = []
   zero = Date.now()
-  story = new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => false, films: () => films, draw: (beat, now) => drawn.push({ at: Date.now() - zero, beat, now }) })
+  story = new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => false, films: () => films, filmed: true, draw: (beat, now) => drawn.push({ at: Date.now() - zero, beat, now }) })
   story.show(reveal(lie), 1000)
   vi.advanceTimersByTime(200)
   story.show(newRound)
   vi.advanceTimersByTime(20_000)
   expect(moments()).toEqual([[200, 'new-round']])
+})
+
+/** A world whose drawings tell every round. */
+const drawnWorld = (calm: boolean) => new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => calm, films: () => false, filmed: false, draw: (beat, now) => drawn.push({ at: Date.now() - zero, beat, now }) })
+
+it.each([['with movement', false], ['with less motion', true]] as const)('a world without films tells every round with the drawings, in the same words and at the same times (%s)', (_name, calm) => {
+  for (const result of [lie, outcome('left', 'left', 'left'), outcome('left', 'left', 'right'), outcome('left', 'right', 'left')]) for (const [, told] of rounds) {
+    const seen = [new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => calm, films: () => true, filmed: true, draw: (beat, now) => drawn.push({ at: Date.now() - zero, beat, now }) }), drawnWorld(calm)].map((each) => {
+      zero = Date.now()
+      drawn = []
+      each.show(reveal(result, told))
+      vi.advanceTimersByTime(20_000)
+      return { all: drawn, words: drawn.map(({ at, beat }) => [at, beat.moment, beat.words.map((word) => word.lines.join(' ')), beat.strip, beat.speech]) }
+    })
+    expect(seen[1]!.words).toEqual(seen[0]!.words)
+    expect(seen[1]!.all.every(({ beat }) => beat.leap?.film !== true)).toBe(true)
+    // The true face comes with the words, and not a moment before.
+    expect(seen[1]!.all.slice(0, -1).every(({ beat }) => beat.scene === 'leap' && beat.leap?.ending == null)).toBe(true)
+  }
+})
+
+it('a page reloaded in the middle of a reveal joins in at once in a world without films', () => {
+  for (const late of [300, 3000, SHORT.endingAt + 100, SHORT.told + 100]) {
+    zero = Date.now()
+    drawn = []
+    drawnWorld(false).show(reveal(lie), late)
+    expect(drawn).toHaveLength(1)
+    expect(drawn[0]!.now.at).toBe(late)
+    vi.advanceTimersByTime(20_000)
+    expect(drawn.at(-1)!.beat.scene).toBe('lie-caught')
+  }
 })

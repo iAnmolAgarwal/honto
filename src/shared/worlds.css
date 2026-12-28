@@ -1,0 +1,44 @@
+/* What the lantern festival and the storm city look like. Black ink has no data-world, so nothing here can change it. */
+[data-world='lantern'] { --ink: #140a24; --paper: #fff2d9; --burn: #ff4130; --warn: #ffc93c; --line: #5a1020; --halo: #ffb04a }
+[data-world='storm'] { --ink: #061019; --paper: #eefaff; --burn: #ff3b4e; --warn: #ffe21a; --line: #062230; --halo: #39d8e8 }
+
+[data-world] .bubble .line { fill: var(--line) }
+[data-world] .bubble svg { filter: drop-shadow(0 0 .5cqw var(--halo)) }
+[data-world] .mute { background: color-mix(in srgb, var(--ink) 60%, transparent) }
+
+/* The living layer lies over its picture and moves with it. */
+canvas.living { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+.scene.dim canvas.living { opacity: .55 }
+.on-roof canvas.living, .in-drop canvas.living { transform: var(--start); transform-origin: 0 0 }
+.draw-back canvas.living { transform-origin: 0 0; animation: draw-back .9s cubic-bezier(.3, 0, .1, 1) both }
+
+/* These pictures are full of colour already, so the person's colour is a light around them only. The living layer paints it. Without the layer, this does. */
+[data-world] .scene.glow::after { background: radial-gradient(circle farthest-side at center, var(--glow), transparent); mix-blend-mode: color; inset: auto; left: calc(var(--light-x) - var(--light-r) / 2); top: calc(var(--light-y) - var(--light-r) * .89); width: var(--light-r); aspect-ratio: 1 }
+[data-world] .scene.glow:has(canvas.living)::after { display: none }
+
+/* The leap has no film here, so the drawings get a camera: it follows the jump, and a landing hits hard and then stands still. The same for LEFT and RIGHT, and for both results until the hit. */
+[data-world] .leap[data-shows^='jump'] :is(.jump-right, .jump-left) { transform-origin: 66% 58%; animation: follow 2s cubic-bezier(.15, .6, .3, 1) both }
+@keyframes follow { from { transform: scale(1.02) } to { transform: scale(1.3) } }
+[data-world] .leap[data-shows='on-roof'] .on-roof, [data-world] .leap[data-shows='in-drop'] .in-drop { animation: strike .6s cubic-bezier(.1, .8, .2, 1) both }
+@keyframes strike { from { transform: scale(1.12) } to { transform: none } }
+
+/* Lamps and neon are busy, so loose words get a dark, quiet place of their own. */
+[data-world] .word:not(.ink, .paper) { text-shadow: 0 0 .3cqw var(--ink), 0 0 .8cqw var(--ink), 0 0 2cqw var(--ink) }
+[data-world] .title::before { background: linear-gradient(90deg, var(--ink) 12%, color-mix(in srgb, var(--ink) 72%, transparent) 45%, transparent 78%) }
+[data-world] .front::before { content: ''; position: absolute; inset: 0; opacity: .62; pointer-events: none }
+[data-world] :is([data-scene='picking'], [data-scene='next-player'], [data-scene='comeback'], [data-scene='came-back']) .front::before { background: linear-gradient(90deg, var(--ink) 18%, transparent 58%) }
+[data-world] [data-scene='ended'] .front::before { background: linear-gradient(270deg, var(--ink) 18%, transparent 58%) }
+[data-world] [data-scene='lobby'] .front::before { background: linear-gradient(0deg, var(--ink) 16%, transparent 52%) }
+[data-world] :is([data-scene='rule'], [data-scene='searching'], [data-scene='secret'], [data-scene='paused']) .front::before { background: radial-gradient(62% 40% at 50% 17%, var(--ink) 40%, transparent) }
+[data-world] [data-scene='new-round'] .front::before { background: radial-gradient(44% 38% at 14% 8%, var(--ink) 30%, transparent) }
+[data-world] :is([data-scene='lie-caught'], [data-scene='truth-believed']) .front::before { background: radial-gradient(30% 26% at 50% 84%, var(--ink) 30%, transparent) }
+
+/* YOU FELL crosses the outline of the standing tower, so it stands on ink like the name, small enough for the roof to show above it. */
+@media (min-aspect-ratio: 1/1) {
+  [data-world] :is([data-scene='lie-believed'], [data-scene='truth-doubted']) .front > .words > .word.big:not(.ink) { text-shadow: none; font-size: calc(6.6cqw * var(--fit)); margin-bottom: -.4cqw }
+  [data-world] :is([data-scene='lie-believed'], [data-scene='truth-doubted']) .front > .words > .word.big:not(.ink) span { background: var(--ink); padding: .1em .3em }
+}
+/* Held upright, the words have the dark ground below the picture to themselves. */
+@media (max-aspect-ratio: 1/1) { [data-world] .front::before { display: none } }
+
+[data-world] .wall::before { background: linear-gradient(90deg, var(--ink) 52%, color-mix(in srgb, var(--ink) 82%, transparent) 66%, color-mix(in srgb, var(--ink) 40%, transparent)) }

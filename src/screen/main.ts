@@ -1,14 +1,17 @@
 import '../shared/theme.css'
 import './stage.css'
+import '../shared/worlds.css'
 import { BOOTH_PACE } from '../game/state'
 import { keepAwake } from '../shared/awake'
 import { connect } from '../shared/connect'
 import { booth, el } from '../shared/dom'
 import { loadSounds, muteButton, soundOn } from '../shared/sound'
+import { dress } from '../shared/world'
 import { Stage } from './stage'
 
 const HINT_MS = 12_000
 
+dress()
 const stage = new Stage({ alone: false, pace: BOOTH_PACE })
 const notice = el('p', 'notice', 'Connecting')
 const mute = muteButton()

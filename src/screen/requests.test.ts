@@ -17,6 +17,7 @@ class Node_ {
   append(): void {}
   addEventListener(): void {}
   getContext(): null { return null }
+  querySelectorAll(): [] { return [] }
 }
 
 async function asked(address: string): Promise<{ pictures: readonly string[]; films: readonly string[] }> {
@@ -33,12 +34,21 @@ async function asked(address: string): Promise<{ pictures: readonly string[]; fi
   vi.stubGlobal('fetch', (url: string) => { films.add(url); return Promise.resolve(new Response('film')) })
   const { SCENES } = await import('./scenes')
   const { fetchFilms } = await import('./films')
+  const { WORLD, WORLDS } = await import('../shared/world')
   for (const make of Object.values(SCENES)) make()
-  void fetchFilms()
+  void fetchFilms(WORLDS[WORLD].films)
   return { pictures: [...pictures].sort(), films: [...films].sort() }
 }
 afterEach(() => { vi.unstubAllGlobals() })
 
-it('black ink asks for exactly the pictures and films it always did', async () => {
-  expect(await asked('http://x/')).toEqual({ pictures: INK_PICTURES, films: INK_FILMS })
+it.each(['', '?booth=main', '?world=ink', '?world=nowhere', '?world=toString'])('black ink asks for exactly the pictures and films it always did (%s)', async (search) => {
+  expect(await asked(`http://x/${search}`)).toEqual({ pictures: INK_PICTURES, films: INK_FILMS })
+})
+
+it.each(['lantern', 'storm'] as const)('%s asks only for its own drawings, for every one of them, and for no film', async (world) => {
+  const { pictures, films } = await asked(`http://x/?world=${world}`)
+  const { picturesOf, pictureUrl } = await import('../shared/pictures')
+  expect(films).toEqual([])
+  // The painted title is on the page around the scenes. The hood is only for a browser that can draw the opening, and this one can't.
+  expect(pictures).toEqual([...new Set(picturesOf(world).filter((name) => name !== 'title' && name !== 'hood').map((name) => pictureUrl(name, world)))].sort())
 })

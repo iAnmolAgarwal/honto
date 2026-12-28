@@ -1,7 +1,7 @@
 // Keeps the solo page on this device, so it opens and plays with no internet after the first visit.
-// The build puts in the list of files, and a name that changes whenever any of them does.
-const NAME = '__NAME__'
-const FILES = __FILES__
+// The build puts in a list of files for each world, and a name that changes whenever any of them does. It keeps the world that was opened last.
+const LISTS = __LISTS__
+const { name: NAME, files: FILES } = LISTS[new URL(self.location.href).searchParams.get('world') ?? 'ink']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(NAME).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))).then(() => self.skipWaiting()))
