@@ -192,8 +192,8 @@ function leap(run: Run, outcome: Outcome, part: Exclude<Part, 'told'>, films: bo
   return {
     ...EMPTY, scene: 'leap', flip: choice === 'left', moment: heard(part, outcome), strip: strip(run),
     leap: part === 'ready' ? null : { how: mark, film: films, ending: films && part === 'verdict' ? endingOf(outcome) : null, over: still || part === 'landed' || (part === 'hit' && mark === 'fell'), still },
-    // On the side they are leaving, as in the drawing. Gone at the hit: from there the picture is alone until the giant has spoken.
-    words: flying ? [big(choice, { side: 'left', in: 4, top: 3.5, size: 9, width: 36 })] : [],
+    // The label of the tower they chose stays where it hung in the face-off. Gone at the hit: from there the picture is alone until the giant has spoken.
+    words: flying ? [big(choice, { side: 'right', in: 6, bottom: 4.4, size: 5.4, width: 26, look: 'paper' })] : [],
   }
 }
 
