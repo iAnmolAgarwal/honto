@@ -236,6 +236,17 @@ void main(){
     c=mix(c,c*(.23+hue*.8),sky*wet*skyWave*(.23+.57*big));
     c+=pigment*(.18*pulse+.044*wet*sin(.043*radius-2.6*t+angle*4.));
     c+=pulse*sky*.13*(hue-.5);
+    if(big>0.){
+      // Ten long strokes remain in the white sky when the colour wave recedes.
+      // Leave the halo clear around the hood and keep the black linework.
+      vec2 sun=p-vec2(685,149);
+      float r=length(sun), a=atan(sun.y,sun.x);
+      float bristle=sin(131.*a+.024*r)+.45*sin(327.*a);
+      float ray=cos(10.*a+.45)+.12*bristle;
+      float wash=sky*wet*smoothstep(.6,1.65,t)*smoothstep(54.,81.,r+4.*bristle);
+      wash*=smoothstep(474.,575.,x)*(1.-smoothstep(210.,300.,r));
+      c*=mix(vec3(1.),vec3(1.,.46,.08),wash*(.27+.70*smoothstep(.12,.37,ray)));
+    }
   }
   gl_FragColor=vec4(c,1.);
 }`

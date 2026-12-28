@@ -37,7 +37,11 @@ export class Bubble {
     this.shape = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     this.shape.ariaHidden = 'true'
     this.shape.innerHTML = '<path class="line"/><path class="inside"/>'
-    this.element = el('div', `bubble big ${loud ? 'loud' : ''} ${under ? 'two' : words.length > ONE_LINE ? 'long' : ''}`, this.shape, el('span', '', words), ...(under ? [' ', el('span', 'under', under)] : []))
+    // Keep the measured box still while the drawing springs out of the speaker.
+    const label = el('span', '', words)
+    const content = under ? [el('div', 'voice', this.shape, label, ' ', el('span', 'under', under))] : [this.shape, label]
+    this.element = el('div', `bubble big ${loud ? 'loud' : ''} ${under ? 'two' : words.length > ONE_LINE ? 'long' : ''}`, ...content)
+    if (under) this.shape.insertAdjacentHTML('beforeend', '<path class="nib" d="M-88 -29 Q-74 -80 -19 -91 Q-77 -75 -88 -29 M38 84 Q74 69 89 30 Q79 68 38 84 M70 64 L86 42 Q81 55 70 64"/>')
   }
 
   /** Draws the bubble with its tail towards a place in the window (the same numbers as `getBoundingClientRect`). */
@@ -56,6 +60,7 @@ export class Bubble {
     const ink = Math.max(2, box.height * 0.045)
     const outline = (grow: number) => this.outline(across, down, towards, { x: (x / far) * tip, y: (y / far) * tip }, grow, ink)
     this.shape.setAttribute('viewBox', `${-across} ${-down} ${box.width} ${box.height}`)
+    this.shape.querySelector('.nib')?.setAttribute('transform', `scale(${across / 100} ${down / 100})`)
     this.shape.querySelector('.line')!.setAttribute('d', outline(1))
     this.shape.querySelector('.inside')!.setAttribute('d', outline(0))
   }
@@ -64,7 +69,7 @@ export class Bubble {
   private outline(across: number, down: number, towards: number, tip: Point, grow: number, ink: number): string {
     const at = (angle: number): Point => {
       const line = grow * ink * (1 + 0.55 * Math.sin(angle + 0.7) + 0.2 * Math.sin(angle * 5))
-      const size = this.loud ? spike(angle) : 1 + 0.012 * Math.sin(angle * 3 + 1) + 0.008 * Math.sin(angle * 7)
+      const size = this.loud ? spike(angle) : 1 + 0.018 * Math.sin(angle * 3 + 1) + 0.011 * Math.sin(angle * 7) + 0.003 * Math.cos(angle * 17)
       return { x: Math.cos(angle) * (across * size + line), y: Math.sin(angle) * (down * size + line) }
     }
     const start = at(towards - TAIL_HALF)

@@ -99,8 +99,14 @@ export class Stage {
     if (beat.scene === 'waiting') parts.push(title())
     if (beat.people.length > 0) parts.push(people(beat.people, before?.people.length ?? 0))
     const words = el('div', 'words', ...beat.words.map((word) => wordElement(word, beat.flip)))
+    if (WORLD === 'ink' && beat.moment === 'legend') words.classList.add('legend')
+    if (WORLD === 'ink' && ['rule', 'searching', 'secret', 'paused'].includes(beat.scene)) words.classList.add('below-face')
     this.bubble = beat.speech && claim(beat.speech.says)
-    if (beat.speech && this.bubble) parts.push(speech(this.bubble, beat.speech))
+    if (beat.speech && this.bubble) {
+      // Let the short ink wipe clear both speakers before the balloon opens.
+      if (WORLD === 'ink' && before?.scene === 'secret') this.bubble.element.style.setProperty('--speech-delay', '270ms')
+      parts.push(speech(this.bubble, beat.speech))
+    }
     if (beat.words.length > 0) parts.push(words)
     if (beat.eyes) parts.push(eyes(beat))
     if (beat.crowd) {

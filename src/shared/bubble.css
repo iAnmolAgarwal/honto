@@ -2,13 +2,36 @@
 .bubble.loud { padding: .34em .7em .38em }
 .bubble.long { padding: .85em 1.3em .9em; text-align: center }
 .bubble.long span { max-width: 8.5em; text-wrap: balance }
-.bubble.two { padding: .42em .8em .5em; text-align: center; line-height: 1 }
+.bubble.two { padding: 0 }
+.bubble .voice { position: relative; padding: .42em .8em .5em; text-align: center; line-height: 1 }
 .bubble.two span { margin: 0 auto }
 .bubble .under { font-size: .46em; line-height: 1.2 }
 .bubble svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
 .bubble span { position: relative; display: block; width: max-content }
-.bubble .line { fill: var(--ink) }
+.bubble .line, .bubble .nib { fill: var(--ink) }
 .bubble .inside { fill: var(--paper) }
 /* The person's card: who is speaking when there is no face to point at. */
 .card-name { background: var(--colour); color: var(--ink); padding: .5em .6em .45em; line-height: 1.05; width: max-content; text-shadow: none }
 .card-name span { display: block }
+
+/* A second, broken pass of the pen around the speaker's name. */
+.speech .card-name {
+  position: relative;
+  isolation: isolate;
+  rotate: -3deg;
+  outline: .12em solid var(--ink);
+  box-shadow: -.2em .24em var(--ink);
+}
+.speech.right .card-name { rotate: 3deg; box-shadow: .2em .24em var(--ink) }
+.card-name::before, .card-name::after { content: ''; position: absolute; pointer-events: none; z-index: -1 }
+.card-name::before {
+  inset: 0;
+  background: radial-gradient(circle, currentColor 22%, transparent 26%) 0 0 / .22em .22em;
+  opacity: .43;
+  clip-path: polygon(0 0, 35% 0, 0 30%, 0 100%, 60% 100%, 100% 69%, 100% 100%, 0 100%);
+}
+.card-name::after {
+  inset: -.21em -.24em;
+  background: var(--ink);
+  clip-path: polygon(0 6%, 16% 2%, 12% 5%, 98% 0, 100% 76%, 96% 40%, 95% 6%, 0 8%, 5% 7%, 4% 91%, 100% 94%, 83% 98%, 88% 96%, 1% 100%);
+}

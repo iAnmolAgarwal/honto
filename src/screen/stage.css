@@ -35,9 +35,24 @@ body { display: grid; place-items: center }
 .word.right span { margin-left: auto }
 .word.middle { left: 50%; translate: -50% }
 .word.middle span { margin-inline: auto }
+/* Between the giant's chin and the runner's hood. In portrait the words
+   already have their own space below the drawing. */
+@media (aspect-ratio > 1/1) {
+  .below-face { position: absolute; inset: 19.7cqw 0 auto; height: 12cqw; display: grid; align-content: center; justify-items: center; gap: .3cqw }
+  .front .below-face .word.middle { position: static; translate: none; margin: 0; line-height: 1; font-size: calc(3cqw * var(--fit)); text-shadow: 0 0 .4cqw #000, 0 0 1cqw #000, 0 0 2cqw #000 }
+  .front .below-face .word.middle.big { font-size: calc(5.2cqw * var(--fit)) }
+  .front .below-face .word.middle:only-child { font-size: calc(7cqw * var(--fit)) }
+}
 .word.ink, .word.paper { text-shadow: none }
 .word.ink span { background: var(--ink); padding: .16em .34em }
 .word.ink span + span { padding-top: 0; margin-top: -.04em }
+/* The perfect score still carries its gold seal in the still picture. */
+.legend .word.ink span {
+  color: var(--ink);
+  background: linear-gradient(166deg, #ff922e 0%, #ffda76 41%, #ffe29b 51%, #ffb039 55%, #ff8324 100%);
+  clip-path: polygon(0 5%, 19% 1%, 14% 4%, 100% 0, 98% 22%, 99% 92%, 90% 96%, 94% 93%, 1% 100%, 2% 82%);
+}
+.legend .word { filter: drop-shadow(.26cqw .42cqw var(--ink)) drop-shadow(0 0 .25cqw var(--ink)) }
 .word.paper span { background: var(--paper); color: var(--ink); padding: .2em .4em }
 
 .title { position: absolute; left: 4%; bottom: 7%; font-weight: 400 }
@@ -59,6 +74,21 @@ body { display: grid; place-items: center }
 /* The strip above the giant's left hand is the only free place on the platform: 40 wide, 11 high. The spirit leaves more room. */
 .speech { position: absolute; top: 1cqw; width: 38cqw; height: 11.2cqw; display: flex; align-items: center; justify-content: center; font-size: 5.8cqw }
 .speech.left { left: 1.5cqw }
+/* The name stays planted. A spirit speaks from the opposite edge of the balloon. */
+.speech.with-card.left, .speech:not(.with-card).right { --source: left }
+.speech.with-card.right, .speech:not(.with-card).left { --source: right }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.calm-pictures) .stage .speech .voice {
+    transform-origin: var(--source) center;
+    animation: speak 240ms ease-out var(--speech-delay, 0ms) backwards;
+  }
+}
+@keyframes speak {
+  from { transform: scale(.54, .74); opacity: 0 }
+  35% { opacity: 1 }
+  66% { transform: scale(1.025, 1.045) }
+  to { transform: none }
+}
 .speech.right { right: 1.5cqw; flex-direction: row-reverse }
 .speech.with-card { font-size: 4.5cqw; justify-content: space-between }
 .speech .card-name { --letters: 6; font-size: min(2.3cqw, 15cqw / var(--letters)); white-space: nowrap }

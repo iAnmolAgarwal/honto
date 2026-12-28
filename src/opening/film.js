@@ -56,7 +56,7 @@ let CALM = false;
 const show = (...n) => n.forEach(k => { (C[k] || props[k]).visible = true; });
 const far = (...n) => n.forEach(k => { const m = C[k]; m.position.multiplyScalar(FAR); m.scale.multiplyScalar(FAR); m.u.uWS.value = FAR; });
 const look = (p, l, fov = 40, roll = 0) => { cam.position.copy(p); cam.up.set(0, 1, 0); cam.lookAt(l); cam.rotateZ(roll); cam.fov = fov; };
-const shake = (t, a, fps = 24) => { if (CALM) return; const k = Math.floor(t * fps); cam.rotateX((hash(k) - .5) * a); cam.rotateY((hash(k + 9.1) - .5) * a); cam.rotateZ((hash(k + 4.7) - .5) * a * .8); };
+const shake = (t, a, fps = 24) => { if (CALM) return; a *= .32; const k = Math.floor(t * fps); cam.rotateX((hash(k) - .5) * a); cam.rotateY((hash(k + 9.1) - .5) * a); cam.rotateZ((hash(k + 4.7) - .5) * a * .8); };
 const wind = (m, t, amp, ax, ay, r0, r1, freq = 8, spd = 7) => { m.u.uTime.value = on(t, 12); m.u.uAmp.value = amp; m.u.uAnchor.value.set(ax, ay); m.u.uWindR.value.set(r0, r1); m.u.uFreq.value = freq; m.u.uSpd.value = spd; };
 const shadow = (x, y, size, k, ...n) => n.forEach(m => C[m].u.uSh.value.set(x, y, size, k));
 const runner = (t, amp = 1) => { show('plat', 'crouch', 'tails'); wind(C.crouch, t, .10 * amp, .66, .36, .34, .80, 8, 8.5); C.tails.rotation.z = -.10 + .05 * Math.sin(on(t, 12) * 4); wind(C.tails, t, .17 * amp, 1., .72, .04, .85, 9, 9.5); C.crouch.position.y += .018 * Math.sin(t * 5); C.crouch.u.uSquash.value.set(.03 + .03 * Math.sin(t * 5), 0); };
@@ -122,24 +122,41 @@ function arena(t) { // the still face-off, exactly as drawn
 function name(q) { // the same picture sinks into the dark and the title is painted over it
   arena(q); const d = .20; for (const m of Object.values(C)) m.u.uExp.value *= d; sky.u.uExp.value *= d; post.u.uVig.value = .7; const S1 = 33 / 24; const T = on(q, 48) - .10;
   title.u.uT.value = clamp(T / S1) * 1.05; title.u.uS.value = seg(q, .10 + S1 + .08, .10 + S1 + .42); const g = q > 1.5 ? 1 + .012 * (q - 1.5) : 1; const hit = [0, 3.9, 8.2, 11.2, 14.6, 18, 20.4, 22.1, 24, 28.6, 30.8].reduce((a, f) => { const z = T - f / 24; return a + (z > 0 ? Math.exp(-z * 22) : 0); }, 0);
-  title.u.uK.value = g; title.u.uShake.value.set(CALM ? 0 : (hash(Math.floor(q * 24)) - .5) * .010 * Math.min(1, hit), CALM ? 0 : -.006 * Math.min(1, hit)); return title;
+  title.u.uK.value = g; title.u.uShake.value.set(CALM ? 0 : (hash(Math.floor(q * 24)) - .5) * .002 * Math.min(1, hit), CALM ? 0 : -.0015 * Math.min(1, hit)); return title;
 }
 
 // ---------- the running order. `cut` is the transition INTO the shot, centred on its start ----------
 const SHOTS = [
-  { id: 'hood', at: 0, run: hood, calm: q => 1.9 + q * .06 },
-  { id: 'platform', at: AT.whipDown, run: platform, cut: 'T1', opt: { dir: [0, -1], seed: 3 }, calm: q => 1.75 + q * .1 },
-  { id: 'left tower', at: AT.clothPasses, run: q => tower(q, -1), cut: 'T3', opt: { dir: [-1, 0], seed: 5 }, calm: q => .72 + q * .08 },
-  { id: 'right tower', at: AT.whipAcross, run: q => tower(q, 1), cut: 'T1', opt: { dir: [1, 0], seed: 9 }, calm: q => .72 + q * .08 },
-  { id: 'giant', at: AT.rushIn, run: rise, cut: 'T5', opt: { focus: [.5, .42], seed: 2 }, calm: q => HIT + 1.1 + q * .1 },
-  { id: 'title', at: AT.title, run: name, cut: 'T2', opt: { dir: [1, 0], seed: 6 }, calm: q => 1.75 + q * .3 },
-  { id: 'face-off', at: AT.faceOff, run: arena, cut: 'T4', opt: { seed: 4 }, calm: q => q * .4 },
+  { id: 'hood', at: 0, run: hood, calm: 1.9 },
+  { id: 'platform', at: AT.whipDown, run: platform, cut: 'T1', opt: { dir: [0, -1], seed: 3, soft: .75 }, calm: 1.75 },
+  { id: 'left tower', at: AT.clothPasses, run: q => tower(q, -1), cut: 'T3', opt: { dir: [-1, 0], seed: 5, cloth: [.72, .24, .04] }, calm: .72 },
+  { id: 'right tower', at: AT.whipAcross, run: q => tower(q, 1), cut: 'T1', opt: { dir: [1, 0], seed: 9, soft: .75 }, calm: .72 },
+  { id: 'giant', at: AT.rushIn, run: rise, cut: 'T5', opt: { focus: [.5, .42], seed: 2, soft: .85 }, calm: HIT + 1.1 },
+  { id: 'title', at: AT.title, run: name, cut: 'T2', opt: { dir: [1, 0], seed: 6 }, calm: 2 },
+  { id: 'face-off', at: AT.faceOff, run: arena, cut: 'T4', opt: { seed: 4 }, calm: 0 },
 ];
 const rt = () => new THREE.WebGLRenderTarget(width, height, { depthBuffer: false }), picA = rt(), picB = rt();
+// Pull the highlights down as the camera crosses dense hatching, then let
+// the paper return on the hold. Both sides of a cut use the same exposure.
+function exposure(t) {
+  const dip = (start, end, depth) => depth * smooth(seg(t, start - .32, start)) * (1 - smooth(seg(t, end, end + .48)));
+  return 1 - Math.max(
+    dip(AT.eyeOpens, AT.eyeOpens + .23, .29),
+    dip(AT.whipDown - .2, AT.stoneCracks + .53, .37),
+    dip(AT.clothPasses - .24, AT.clothPasses + .42, .40),
+    dip(AT.whipAcross - .25, AT.whipAcross + .42, .40),
+    dip(AT.rushIn - .24, AT.rushIn + .25, .35),
+    dip(AT.giantRises, AT.hit + .42, .49),
+    dip(AT.paperTears, AT.faceOff + .27, .48),
+  );
+}
 function drawShot(s, t, target) {
+  if (CALM) t = s.at;
   for (const m of Object.values(C)) { m.visible = false; resetCard(m); m.quaternion.identity(); } for (const p of Object.values(props)) p.visible = false; floorL.u.uExp.value = floorR.u.uExp.value = 1; for (const s2 of [wind1, rush, spout]) s2.u.uOp.value = 1;
   sky.u.uExp.value = 1; sky.u.uBack.value.set(0, .1, -1, 0); sky.u.uTime.value = on(t, 12); post.reset(); post.u.uTime.value = on(t, 12); title.u.uTime.value = on(t, 12);
-  const q = t - s.at, over = s.run(CALM && s.calm ? s.calm(Math.max(0, q)) : q); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); post.draw(scene, cam, target, over || null);
+  const q = t - s.at, over = s.run(CALM ? s.calm : q);
+  if (!CALM) post.u.uFade.value = exposure(t);
+  cam.updateProjectionMatrix(); cam.updateMatrixWorld(); post.draw(scene, cam, target, over || null);
 }
 function renderAt(t, calm) {
   CALM = calm; t = Math.max(0, t); const L = s => s.cut ? seconds(s.cut, CALM) / 2 : 0; let i = SHOTS.length - 1; while (i > 0 && t < SHOTS[i].at - L(SHOTS[i])) i--;

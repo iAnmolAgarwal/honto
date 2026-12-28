@@ -68,7 +68,7 @@ const { films: FILMS, living: LIVING } = WORLDS[WORLD]
 const layer = LIVING && new LivingLayer(LIVING)
 /** Alone a new round is over in 0.9 seconds and the giant picks somebody in one. The towers have to be up and the hand open by then. */
 const QUICK = 1.9
-const SPIRIT_MOUTH: Point = { x: 0.529, y: 0.241 }
+const SPIRIT_MOUTH: Point = { x: 0.529, y: 0.277 }
 
 export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
   'waiting': over(title, 'giant', 'at-face'),
