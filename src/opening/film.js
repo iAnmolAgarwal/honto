@@ -86,7 +86,7 @@ const runner = (t, amp = 1) => {
   scarf.position.y -= (1 - 19 / rows) * body.u.uSquash.value.x;
   body.localToWorld(scarf.position);
   scarf.quaternion.identity();
-  scarf.stream(t, 2.17, .136, -.035, 1);
+  scarf.stream(t, 1.85, .136, -.035, 1);
 };
 const mist = (t, k = 1) => { for (const [n, v, o] of [['smA', .5, .75], ['smB', -.6, .8], ['smC', .35, .55], ['smD', -.3, .5]]) { const m = C[n]; m.visible = true; m.position.x += v * t * .5 - v * 2; m.u.uOp.value = o * k; m.u.uTime.value = t; m.u.uAmp.value = .25; m.u.uWindR.value.set(0, .5); m.u.uFreq.value = 5; m.u.uSpd.value = .9; } far('smA', 'smB', 'smC', 'smD'); };
 const EYE = ray(925, 158, giantDepth(925, 158) - 1), EYEL = EYE.clone().sub(ray(836, 470, 62));
@@ -121,13 +121,13 @@ function platform(q) { // tight on the hand and the breaking stone, then up and 
 }
 function tower(q, side) { // tiny and far, then we fly at it and stop low over a huge floor: the same flight, mirrored, for LEFT and RIGHT
   const fl = side < 0 ? 'floorL' : 'floorR'; show(fl, 'flock', 'rush', 'smA', 'smB'); sky.u.uExp.value = 1.05; sky.u.uBack.value.set(side * .42, .16, -1, .9);
-  C.smA.position.set(side * 26 + q * .3, -7, -58); C.smB.position.set(side * 6 - q * .3, -7.5, -50); far('smA', 'smB');
+  props[fl].u.near.value = smooth(seg(q, .18, .42)); C.smA.position.set(side * 26 + q * .3, -7, -58); C.smB.position.set(side * 6 - q * .3, -7.5, -50); far('smA', 'smB');
   const e = outExpo(seg(q, .16, 1.16)), k = clamp((q + .2) / 2), p = V(side * lerp(3.5, 9.1 + .3 * k, e), lerp(-.4, -3.12 + .08 * k, e) + .5 * Math.sin(e * Math.PI), lerp(-3, -22.35 - .9 * k, e)), l = V(side * lerp(10.6, 11.6, e), lerp(-4.2, -3.62, e), -30);
   look(p.multiplyScalar(FAR), l.multiplyScalar(FAR), lerp(44, 66, e), side * lerp(.34, -.07 - .03 * k, e)); shake(q, .035 * Math.exp(-Math.max(0, q) * 5)); if (!CALM) cam.rotateY(side < 0 ? -.75 * inCubic(seg(q, 1.52, 1.99)) : .75 * Math.pow(1 - seg(q, -.19, .24), 3)); // the head turns from one tower to the other
  
   const s = [side * lerp(24, 7, smooth(seg(q, .55, 1.95))), -5, 12, .82]; props[fl].u.uSh.value.set(...s);
   rush.u.uT.value = q * 5; rush.u.uSpan.value = 200; rush.u.uBase.value.copy(cam.position).add(V(0, 0, -60)); rush.u.uOp.value = 1 - smooth(seg(q, .35, .75));
-  const f = Math.max(0, q - .30); flock.place((i, r) => f <= 0 || -168 + 22 * r[3] + f * (4 + 20 * r[4]) > cam.position.z - 14 ? null : { p: [side * (56 + 34 * r[0]) - side * f * (4 + 20 * r[1]), -24 + f * (9 + 18 * r[2]), -168 + 22 * r[3] + f * (4 + 20 * r[4])], s: .42 + .4 * r[5], flap: Math.sin(on(q, 24) * (30 + 12 * r[6]) + r[7] * 6) * 1.1, yaw: -side * (1.2 - r[0]) });
+  const f = Math.max(0, q - .30); flock.place((i, r) => f <= 0 ? null : { p: [side * (62 + 74 * r[0]) - side * f * (8 + 34 * r[1]), -26 + f * (16 + 32 * r[2]), -236 + 34 * r[3] + f * (4 + 20 * r[4])], s: .85 + .75 * r[5], flap: Math.sin(on(q, 24) * (30 + 12 * r[6]) + r[7] * 6) * 1.1, yaw: -side * (1.2 - r[0]) });
   // the runner's own cloth stays in the corner of our eye, so the orange never leaves
   cam.updateMatrixWorld();
   const hw = 5.2 * Math.tan(cam.fov * Math.PI / 360) * ASP;
@@ -142,7 +142,7 @@ function rise(q) { // still. then it comes up behind everything
   const tense = seg(q, .2, RISE), hold = smooth(seg(z, .1, 1.5)); sky.u.uExp.value = 1; sky.u.uBack.value.set(0, .20, -1, lerp(.8, 1.0, tense) * (1 - .6 * r)); show('towerL', 'towerR'); runner(q, 1 + 1.4 * r * Math.exp(-z * 2)); mist(q, lerp(1, .45, r) + .55 * r * hold);
   if (k > 0) { const hk = seg(q, RISE + .10, HIT + .12); giant(q, r, 1 - Math.pow(1 - hk, 2.4), over); eyeGlow(q, outBack(seg(q, HIT + 3 / 24, HIT + .30), 2.2)); }
   far('towerL', 'towerR'); for (const n of ['towerL', 'towerR', 'plat', 'crouch']) C[n].u.uExp.value = 1;
-  const kick = z > 0 ? Math.exp(-z * 7) : 0; look(V(lerp(-.5, .1, seg(q, 0, 2.9)), lerp(-1.25, -1.0, tense) - .7 * r + 1.5 * hold, lerp(-2.4, -2.9, tense) + 1.4 * r + 1.35 * hold), V(0, lerp(-1.2, 1.9, r) - 2.0 * hold, -24), lerp(lerp(40, 38, tense), 27, r) + 13 * hold, .05 * tense * (1 - r)); shake(q, .002 * tense * (k > 0 ? 0 : 1)); if (z > 0 && !CALM) cam.rotateX(.016 * kick * Math.cos(z * 26)); // one jolt up and down, dying out: a random shake makes dense drawing flicker
+  const kick = z > 0 ? Math.exp(-z * 7) : 0; look(V(lerp(-.5, .1, seg(q, 0, 2.9)), lerp(-1.25, -1.0, tense) - .7 * r + 1.5 * hold, lerp(-2.4, -2.9, tense) + 1.4 * r + 1.35 * hold), V(0, lerp(-1.2, 1.0, r) - 1.1 * hold, -24), lerp(lerp(40, 38, tense), 27, r) + 13 * hold, .05 * tense * (1 - r)); shake(q, .002 * tense * (k > 0 ? 0 : 1)); if (z > 0 && !CALM) cam.rotateX(.016 * kick * Math.cos(z * 26)); // one jolt up and down, dying out: a random shake makes dense drawing flicker
   show('rocksB', 'rocksF'); const a0 = q - .35; rocksB.place((i, r2) => { if (i > 80) return null; const a = Math.max(0, a0 - r2[0] * .7), b = Math.max(0, q - RISE - .1); const y = .5 * a * a * (1 + r2[1]) + b * (3 + 9 * r2[2]) - 5 * b * b; return { p: [(r2[3] - .5) * 7.5 * (1 + b) + Math.sign(r2[3] - .5) * 2.2 * smooth(clamp(b * 2.5)), -3.0 + y, -7.6 - 3.2 * r2[4] + b * 2 * r2[5]], r: [r2[6] * 6 + a * 2 + b * 6, r2[7] * 6 + a * 3, 0], s: (.02 + .13 * r2[8] ** 3) * (1 - seg(z, 0, .16)) }; }); rocksF.place(() => null);
   if (k > 0) { show('spout'); spout.u.uT.value = (q - RISE) * .62; spout.u.uKeep.value = 0; spout.u.uOp.value = 1 - seg(z, .0, .22); spout.u.uBase.value.set(0, -64, -262); }
   post.u.uBot.value = .3; post.u.uVig.value = .5;
@@ -152,7 +152,7 @@ function arena(t) { // the still face-off, exactly as drawn
   show('towerL', 'towerR'); runner(t); mist(t * .2 + 2.4); giant(t, 1); eyeGlow(t, 1); far('towerL', 'towerR'); look(V(.10 * Math.sin(t * .5), .04 * Math.sin(t * .37), -.12 + .10 * Math.cos(t * .3)), V(0, 0, -24), 40); post.u.uBot.value = .3;
 }
 function name(q) { // the same picture sinks into the dark and the title is painted over it
-  arena(q); const d = .20; scarf.material.uniforms.light.value = d; for (const m of Object.values(C)) m.u.uExp.value *= d; sky.u.uExp.value *= d; post.u.uVig.value = .7; sink = 1 - smooth(seg(q, 1.72, 2.12)); const S1 = 33 / 24; const T = on(q, 48) - .10;
+  arena(q); const d = .20; scarf.material.uniforms.light.value = 1 - (1 - d) * .4 /* orange keeps more of its light, as in the drawings */; for (const m of Object.values(C)) m.u.uExp.value *= d; sky.u.uExp.value *= d; post.u.uVig.value = .7; sink = 1 - smooth(seg(q, 1.72, 2.12)); const S1 = 33 / 24; const T = on(q, 48) - .10;
   title.u.uT.value = clamp(T / S1) * 1.05; title.u.uS.value = seg(q, .10 + S1 + .08, .10 + S1 + .42); const g = q > 1.5 ? 1 + .012 * (q - 1.5) : 1; const hit = [0, 3.9, 8.2, 11.2, 14.6, 18, 20.4, 22.1, 24, 28.6, 30.8].reduce((a, f) => { const z = T - f / 24; return a + (z > 0 ? Math.exp(-z * 22) : 0); }, 0);
   title.u.uK.value = g; title.u.uShake.value.set(CALM ? 0 : (hash(Math.floor(q * 24)) - .5) * .002 * Math.min(1, hit), CALM ? 0 : -.0015 * Math.min(1, hit)); return title;
 }

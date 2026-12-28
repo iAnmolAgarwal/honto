@@ -9,6 +9,7 @@ Reports with places, causes and crops: `../docs/frame-check/leaps-right.md`, `le
 ## The work, in this order. Finish and check each part before the next.
 
 **1. One scarf, the one from the approved drawing.** Look at `public/pictures/platform.webp` or `ready.webp`: the band gathers into the cloth, without a separate knot, the edges are ragged, there are several torn tails, and the folds are hard ink strokes. In the leap films it is a strap with a nut on a plate and square-cut ends (`binding.py`, `wrap()` and `ink_ribbon()`). In the opening it is a smooth satin ribbon with a button (`src/opening/ribbon.js`: the ball, `crease`, the soft gradient, the tails cut off by the mesh). Make both the same torn cloth. The band follows the arm and never sticks out past the sleeve. The way the cloth moves, its length and its side stay as they are.
+The opening ends on the same view as the living rule scene (`public/pictures/platform.webp`, `src/alive`), so the last picture of the film and the first of that scene should show one and the same cloth.
 Crops: `../lab/pages/shots/frames/check/opening-a/cloth-knot-film-vs-master-drawing.jpg`, `check/leaps-right/01-cloth-is-a-strap.jpg`.
 
 **2. Three places where the scarf sits wrong** (inked on after the render, so no Blender):

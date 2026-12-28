@@ -9,7 +9,8 @@ export function flightTower(side, far, drop) {
   const group = new THREE.Group()
   group.scale.setScalar(far)
   const uSh = { value: new THREE.Vector4() }
-  group.u = { uSh }
+  const near = { value: 0 } // 0 = seen from afar, 1 = the camera stands over the roof
+  group.u = { uSh, near }
   const point = (x, z, h) => [
     side * (8.12 + .97*x + .24*z), h-drop, -23.8 + .24*x - .97*z,
   ]
@@ -55,15 +56,6 @@ export function flightTower(side, far, drop) {
     wall([4.14,7.65],[6.12,7.65],1.45,-.02,rect(241,47,326,101),3)
     wall([6.06,7.38],[6.78,7.38],2.07,-.03,rect(324,0,354,106),3)
   }
-  // Chips along the two fissures. Draw the dark contact first and the
-  // paper-coloured facets over it, from the parapet towards the lens.
-  for (const [x,z,r] of [[2,6,.12],[2.3,6,.04],[5,5,.09],[3,4,.07],[1.4,3.1,.12],[1.15,3,.05],[4,2,.18],[3.7,1.9,.08],[2,1.5,.06]]) {
-    const a=[x-r,z,0], b=[x+.9*r,z,0], c=[x-.24*r,z,.78*r], d=[x+.31*r,z,.61*r]
-    const sample=rect(179,front,195,front+3)
-    face([[x-1.7*r,z+r,0],[x+r,z+r,0],[x+1.2*r,z-.4*r,0],[x-2*r,z-.3*r,0]],sample,4)
-    face([a,c,d,b],sample,4)
-    face([[x-.75*r,z,.06*r],[x-.23*r,z,.66*r],[x+.14*r,z,.54*r],[x-.28*r,z,.14*r]],sample,5)
-  }
   tex.roof.anisotropy=16
   tex.roof.wrapS=tex.roof.wrapT=THREE.MirroredRepeatWrapping
   const geo = new THREE.BufferGeometry()
@@ -73,7 +65,7 @@ export function flightTower(side, far, drop) {
   geo.setIndex(indices)
   const mesh = new THREE.Mesh(geo,new THREE.ShaderMaterial({
     transparent:true, depthTest:false, depthWrite:false, side:THREE.DoubleSide, forceSinglePass:true,
-    uniforms:{detail:{value:tex.roof},art:{value:art},hand:{value:tex.handL},uSh},
+    uniforms:{detail:{value:tex.roof},art:{value:art},hand:{value:tex.handL},uSh,near},
     vertexShader:`
       attribute float kind;
       varying float face;
@@ -86,6 +78,7 @@ export function flightTower(side, far, drop) {
     fragmentShader:`
       uniform sampler2D art,hand,detail;
       uniform vec4 uSh;
+      uniform float near;
       varying float face;
       varying vec2 at;
       varying vec3 p;
@@ -96,10 +89,10 @@ export function flightTower(side, far, drop) {
         if(face>.5&&face<1.5){
           vec2 slab=vec2(abs(p.x)*.97+p.z*.24,abs(p.x)*.24-p.z*.97);
           float grain=texture2D(detail,(slab-vec2(1.95,24.9))/vec2(7.3,8.8)).g;
-          k=grain*(.46+.63*smoothstep(.05,.88,k));
+          // The small drawing gives the far roof its cracks. Close by they would be stains, so there the stone stands alone.
+          k=grain*mix(.46+.63*smoothstep(.05,.88,k),1.03,near);
           a=1.;
         }
-        if(face>3.5){k=face>4.5?.86:.02; a=1.;}
         if(face>1.5&&face<2.5){ k*=.25; a=1.; }
         vec2 q=vec2(p.x-uSh.x,(p.y-uSh.y)*.9+(p.z+26.)*.42)/uSh.z+.5;
         float shade=texture2D(hand,q,2.).a;
