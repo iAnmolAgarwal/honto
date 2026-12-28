@@ -22,6 +22,9 @@ export interface StoryOptions {
 }
 
 const SPIN_EVERY_MS = 110
+/** How long a page that opens in the middle of the big moment waits for its films. After a reload they come from this computer's own cache. */
+export const FILMS_WAIT_MS = 1500
+const LOOK_AGAIN_MS = 50
 
 export class Story {
   private readonly options: StoryOptions
@@ -33,6 +36,9 @@ export class Story {
   private telling: Telling = FULL
   private times: Timetable | null = null
   private films = false
+  /** What a page that has just opened is told, once its films are here. */
+  private held: { readonly view: ScreenView; readonly began: number } | null = null
+  private patience = 0
   /** Tells the reveal that is up once more, from where it is. */
   private again: (() => void) | null = null
 
@@ -40,6 +46,25 @@ export class Story {
 
   /** `elapsed` is how long the server has been telling it. It counts for a page that has just opened, and for the big moment, which every screen tells at the same time. */
   show(view: ScreenView, elapsed = 0): void {
+    const big = view.kind === 'reveal' || view.kind === 'board'
+    if (this.last === '' && big && !this.options.films()) {
+      if (!this.held) { this.patience = Date.now() + FILMS_WAIT_MS; this.timer = setTimeout(() => this.look(), LOOK_AGAIN_MS) }
+      this.held = { view, began: Date.now() - elapsed }
+      return
+    }
+    this.held = null
+    this.tell(view, elapsed)
+  }
+
+  private look(): void {
+    if (!this.held) return
+    if (!this.options.films() && Date.now() < this.patience) { this.timer = setTimeout(() => this.look(), LOOK_AGAIN_MS); return }
+    const { view, began } = this.held
+    this.held = null
+    this.tell(view, Date.now() - began)
+  }
+
+  private tell(view: ScreenView, elapsed: number): void {
     const last = JSON.stringify(view)
     if (last === this.last) return
     const opened = this.last === ''

@@ -4,20 +4,21 @@ import { framesOf, Reel, type Film, type FilmName, type Frame } from './films'
 /** Just enough of a video: it plays, stops and jumps, and writes down every jump. */
 class Fake implements Film {
   src = ''
-  readyState = 4
+  seeking = false
   paused = true
   ended = false
   jumps: number[] = []
   refuse: Error | null = null
   private at = 0
-  private listeners: (() => void)[] = []
+  private listeners: [string, () => void][] = []
   get currentTime(): number { return this.at }
   set currentTime(to: number) { this.at = to; this.ended = false; this.jumps.push(to) }
   play(): Promise<void> { if (this.refuse) return Promise.reject(this.refuse); this.paused = false; return Promise.resolve() }
   pause(): void { this.paused = true }
-  addEventListener(_what: string, tell: unknown): void { this.listeners.push(tell as () => void) }
-  removeEventListener(_what: string, tell: unknown): void { this.listeners = this.listeners.filter((each) => each !== tell) }
-  finish(at: number): void { this.at = at; this.paused = true; this.ended = true; for (const tell of [...this.listeners]) tell() }
+  addEventListener(what: string, tell: unknown): void { this.listeners.push([what, tell as () => void]) }
+  removeEventListener(what: string, tell: unknown): void { this.listeners = this.listeners.filter((each) => each[0] !== what || each[1] !== tell) }
+  tell(what: string): void { for (const [each, tell] of [...this.listeners]) if (each === what) tell() }
+  finish(at: number): void { this.at = at; this.paused = true; this.ended = true; this.tell('ended') }
 }
 
 let reel: Reel<Fake>
@@ -29,10 +30,23 @@ const LIE: Frame = { film: 'lie-caught', at: 0 }
 
 beforeEach(() => { reel = new Reel(() => new Fake(), (url) => Promise.resolve(`blob:${url}`)); failed.mockClear() })
 
-it('is ready only when all six films are here, so a missing one can’t give a result away', async () => {
-  await vi.waitFor(() => expect(new Set(Object.values(reel.films).map((film) => film.src)).size).toBe(6))
+const arrives = (name: FilmName) => reel.films[name].tell('loadeddata')
+const allArrive = () => { for (const name of Object.keys(reel.films) as FilmName[]) arrives(name) }
+
+it.each(['safe', 'fell', 'lie-caught', 'truth-believed', 'lie-believed', 'truth-doubted'] as const)('is not ready while only %s is missing, so a missing film can’t give a result away', (missing) => {
+  for (const name of Object.keys(reel.films) as FilmName[]) if (name !== missing) arrives(name)
+  expect(reel.ready).toBe(false)
+  arrives(missing)
   expect(reel.ready).toBe(true)
-  for (const film of Object.values(reel.films)) { film.readyState = 1; expect(reel.ready).toBe(false); film.readyState = 4 }
+  reel.films[missing].tell('error')
+  expect(reel.ready).toBe(false)
+})
+
+it('stays ready while the films jump back for the next round', () => {
+  allArrive()
+  reel.play([END, LIE], failed)
+  reel.cue(700)
+  expect(reel.ready).toBe(true)
 })
 
 it('puts both leaps at the same place before anybody knows how it goes', () => {
@@ -81,6 +95,7 @@ it('starts over when a new leap comes while an old ending is still up', () => {
 })
 
 it('says so when a film won’t play, and isn’t used again, but a pause is no failure', async () => {
+  allArrive()
   reel.films.safe.refuse = new DOMException('stopped', 'AbortError')
   reel.play([SAFE], failed)
   await Promise.resolve()
@@ -90,6 +105,34 @@ it('says so when a film won’t play, and isn’t used again, but a pause is no 
   reel.play([SAFE], failed)
   await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce())
   expect(reel.ready).toBe(false)
+})
+
+it('on an iPhone the first tap opens every film, also one that arrives after it, and leaves them at the beginning', async () => {
+  let arrive = (_address: string): void => {}
+  reel = new Reel(() => new Fake(), (url) => (url.includes('fall-lie') ? new Promise((resolve) => { arrive = resolve }) : Promise.resolve(url)))
+  const late = reel.films['lie-believed']
+  const played = vi.spyOn(Fake.prototype, 'play')
+  await vi.waitFor(() => expect(reel.films.safe.src).not.toBe(''))
+  expect(played).not.toHaveBeenCalled()
+  reel.touch()
+  expect(played).toHaveBeenCalledTimes(5)
+  arrive('late')
+  await vi.waitFor(() => expect(played).toHaveBeenCalledTimes(6))
+  await vi.waitFor(() => expect(playing()).toEqual([]))
+  expect(late.jumps).toEqual([0])
+  played.mockRestore()
+})
+
+it('settles when every film can be shown or has failed', async () => {
+  const settled = vi.fn()
+  reel = new Reel(() => new Fake(), (url) => (url.includes('fall.mp4') ? Promise.reject(new Error('404')) : Promise.resolve(url)))
+  void reel.settled.then(settled)
+  await vi.waitFor(() => expect(reel.films.safe.src).not.toBe(''))
+  for (const name of ['safe', 'lie-caught', 'truth-believed', 'lie-believed'] as const) reel.films[name].tell('loadeddata')
+  await new Promise((resolve) => { setTimeout(resolve, 5) })
+  expect(settled).not.toHaveBeenCalled()
+  reel.films['truth-doubted'].tell('error')
+  await vi.waitFor(() => expect(settled).toHaveBeenCalled())
 })
 
 it('never shows a picture from before the beginning or after the end', () => {

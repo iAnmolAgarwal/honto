@@ -37,30 +37,58 @@ export function framesOf({ how, ending }: Leap, { at, filmAt, endingAt }: { read
 }
 
 /** The part of a video element that the reel uses. */
-export type Film = Pick<HTMLVideoElement, 'src' | 'currentTime' | 'readyState' | 'paused' | 'ended' | 'play' | 'pause' | 'addEventListener' | 'removeEventListener'>
+export type Film = Pick<HTMLVideoElement, 'src' | 'currentTime' | 'seeking' | 'paused' | 'ended' | 'play' | 'pause' | 'addEventListener' | 'removeEventListener'>
 
 /** A film this close to where it should be is left alone, because moving it would show. */
 const CLOSE_MS = 100
-const HAVE_CURRENT_DATA = 2
 
 /** Holds all the films from the start of the page, and plays them one on top of the other. */
 export class Reel<Each extends Film = HTMLVideoElement> {
   readonly films: Readonly<Record<FilmName, Each>>
+  /** Settles when every film can be shown, or never will be. */
+  readonly settled: Promise<unknown>
+  /** The films that have shown the browser their first picture. A film that is only jumping back for the next round still counts. */
+  private readonly arrived = new Set<FilmName>()
   private readonly started = new Set<FilmName>()
   /** Starts an ending that is waiting for the film before it. */
   private waiting: (() => void) | null = null
   private broken = false
+  private touched = false
 
   constructor(make: () => Each, fetchOne: (url: string) => Promise<string> = fetchFilm) {
-    this.films = Object.fromEntries(FILM_NAMES.map((name) => {
-      const film = make()
-      fetchOne(FILMS[name]).then((address) => { film.src = address }, () => { /* the drawings tell it instead */ })
-      return [name, film]
-    })) as Record<FilmName, Each>
+    this.films = Object.fromEntries(FILM_NAMES.map((name) => [name, make()])) as Record<FilmName, Each>
+    this.settled = Promise.allSettled(FILM_NAMES.map(async (name) => {
+      const film = this.films[name]
+      const shown = new Promise<void>((resolve) => {
+        film.addEventListener('loadeddata', () => { this.arrived.add(name); resolve() })
+        film.addEventListener('error', () => { this.arrived.delete(name); resolve() })
+      })
+      film.src = await fetchOne(FILMS[name])
+      if (this.touched) this.open(name)
+      return shown
+    }))
   }
 
   /** All or none: if only some rounds had a film, its absence would tell the result before the hit. */
-  get ready(): boolean { return !this.broken && FILM_NAMES.every((name) => this.films[name].readyState >= HAVE_CURRENT_DATA) }
+  get ready(): boolean { return !this.broken && this.arrived.size === FILM_NAMES.length }
+
+  /** Call it while a tap is being handled. An iPhone opens no video before that, not even one that is already in memory. */
+  touch(): void {
+    if (this.touched) return
+    this.touched = true
+    for (const name of FILM_NAMES) if (this.films[name].src) this.open(name)
+  }
+
+  /** Playing it for a moment, unseen, makes the browser get its first picture. */
+  private open(name: FilmName): void {
+    const film = this.films[name]
+    if (this.arrived.has(name) || this.started.has(name)) return
+    film.play().then(() => {
+      if (this.started.has(name)) return
+      film.pause()
+      film.currentTime = 0
+    }, () => { /* it stays closed, and the drawings tell the rounds */ })
+  }
 
   /** Puts the leap at `from`, the same for both results, and every ending at its beginning. */
   cue(from: number): void {

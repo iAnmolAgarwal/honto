@@ -14,7 +14,7 @@ import { extraSound, loadSounds, muteButton } from '../shared/sound'
 
 /** A key held down, or the second half of a double click, must not run on into the next screen. */
 const SETTLE_MS = 350
-const PATIENCE_MS = 6000
+const PATIENCE_MS = 10_000
 
 const scores = browserScores(storage())
 let game: State | null = null
@@ -22,7 +22,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let changedAt = 0
 let kind = ''
 let loading = false
-/** The opening has arrived, or has been waited for long enough. */
+/** The opening and the films have arrived, or have been waited for long enough. */
 let opened = false
 
 const stage = new Stage({ alone: true, pace: SOLO_PACE, onChoose: choose })
@@ -55,8 +55,9 @@ function next(): void {
 function begin(): void {
   if (!settled() || loading) return
   if (!opened) {
-    // On a slow line the opening may still be on its way. It is worth a few seconds, but never more.
+    // On a slow line they may still be on their way. They are worth a few seconds, but never more.
     loading = true
+    stage.touch()
     keepAwake()
     play.textContent = 'Loading'
     play.disabled = true

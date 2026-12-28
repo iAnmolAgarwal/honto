@@ -37,7 +37,7 @@ export class Stage {
 
   constructor(options: StageOptions) {
     this.options = options
-    this.story = new Story({ alone: options.alone, pace: options.pace, language: language(), calm, films: () => !calm() && this.scenes.get('leap')?.films?.() === true, draw: (beat, now) => this.draw(beat, now) })
+    this.story = new Story({ alone: options.alone, pace: options.pace, language: language(), calm, films: () => this.scenes.get('leap')?.films?.() === true, draw: (beat, now) => this.draw(beat, now) })
     // Every scene is made now, so every picture is fetched now. Nothing that loads later can give an answer away.
     for (const name of Object.keys(SCENES) as SceneName[]) this.scenes.set(name, SCENES[name]())
     this.element.append(this.views, this.controls)
@@ -51,6 +51,9 @@ export class Stage {
 
   /** Settles when every scene has what it needs, or never will. */
   async ready(): Promise<void> { await Promise.all([...this.scenes.values()].map((scene) => scene.ready)) }
+
+  /** Call it while the player's first tap is being handled. */
+  touch(): void { for (const scene of this.scenes.values()) scene.touch?.() }
 
   /** How many milliseconds the picture still needs for the reveal that it is telling. */
   busyFor(): number { return this.story.left() }

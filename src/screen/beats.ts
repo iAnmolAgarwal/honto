@@ -239,7 +239,7 @@ const ON_FILM: Readonly<Record<Mark, Places>> = {
     alone: { side: 'right', in: 3, top: 18, size: 2.6, width: 50, look: 'ink' },
     result: { side: 'left', in: 3, bottom: 5.5, size: 8, width: 40, look: 'ink' },
     happened: { side: 'right', in: 3, top: 2.8, size: 2.9, width: 40, look: 'ink' },
-    next: { side: 'right', in: 3, top: 14.5, size: 3.4, width: 50, look: 'ink' },
+    next: { side: 'right', in: 3, top: 15.4, size: 3.4, width: 50, look: 'ink' },
     crowd: { side: 'left', look: 'narrow low' },
   },
 }

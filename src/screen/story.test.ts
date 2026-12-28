@@ -5,7 +5,7 @@ import { OPENING } from '../opening/cues'
 import { tellingOf, timetable } from '../shared/reveal'
 import type { Beat } from './beats'
 import { framesOf } from './films'
-import { Story, type Now } from './story'
+import { FILMS_WAIT_MS, Story, type Now } from './story'
 
 const badge = { name: 'Copper Fox', colour: '#4cc9f0' }
 const run: Run = { runner: { name: 'Night Wolf', colour: '#ff7a1a' }, marks: ['safe'], round: 2, goal: { kind: 'win' } }
@@ -209,6 +209,7 @@ it('a board whose leap this page never saw stands on the last picture', () => {
 
 it('with a film missing the drawings tell the whole round, and films that arrive meanwhile wait for the next one', () => {
   films = false
+  story.show(newRound)
   story.show(reveal(lie))
   vi.advanceTimersByTime(1000)
   films = true
@@ -234,4 +235,34 @@ it('when a film won’t play the drawings take over at once, and nothing is told
   const before = drawn.length
   story.withoutFilms()
   expect(drawn).toHaveLength(before)
+})
+
+it.each([300, FILMS_WAIT_MS - 50])('a page reloaded in the middle of the big moment waits for its films, and joins in where the others are (%i ms)', (arrive) => {
+  films = false
+  story.show(reveal(lie), SHORT.endingAt - 1000)
+  vi.advanceTimersByTime(arrive)
+  expect(drawn).toEqual([])
+  films = true
+  vi.advanceTimersByTime(50)
+  expect(drawn[0]!.now.at).toBe(SHORT.endingAt - 1000 + drawn[0]!.at)
+  vi.advanceTimersByTime(20_000)
+  expect(moments().at(-1)).toEqual([SHORT.told - SHORT.endingAt + 1000, 'lie-caught'])
+  expect(frames().at(-1)![1]!.film).toBe('lie-caught')
+})
+
+it('a reloaded page whose films don’t come tells it with the drawings after a moment, and anything else is shown at once', () => {
+  films = false
+  story.show(reveal(lie), 1000)
+  vi.advanceTimersByTime(20_000)
+  expect(drawn[0]!.at).toBeGreaterThanOrEqual(FILMS_WAIT_MS)
+  expect(drawn[0]!.at).toBeLessThanOrEqual(FILMS_WAIT_MS + 50)
+  expect(frames().every((each) => each === null)).toBe(true)
+  drawn = []
+  zero = Date.now()
+  story = new Story({ alone: false, pace: BOOTH_PACE, language: 'A', calm: () => false, films: () => films, draw: (beat, now) => drawn.push({ at: Date.now() - zero, beat, now }) })
+  story.show(reveal(lie), 1000)
+  vi.advanceTimersByTime(200)
+  story.show(newRound)
+  vi.advanceTimersByTime(20_000)
+  expect(moments()).toEqual([[200, 'new-round']])
 })

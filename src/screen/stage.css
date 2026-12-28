@@ -142,13 +142,15 @@ body { display: grid; place-items: center }
   .word.stacked { text-align: center }
   .word.stacked span { display: inline; padding: 0 }
   /* Upright, only the middle of a film fits. After a fall that would cut the giant's face in half, so from the hit on it shows more of that side. It waits a moment, because a film may lag behind and nothing may be told early. */
-  .leap.fallen .film video { object-position: 17% 0; transition: object-position 0s .1s }
+  .leap.fallen .film > * { object-position: 17% 0; transition: object-position 0s .1s }
 }
 
 /* The leap: one picture at a time, and a film on top when there is one. */
 .leap .shot { position: absolute; inset: 0; overflow: hidden; visibility: hidden }
 .leap .turned { scale: -1 1 }
 .leap video { width: 100%; height: 100%; object-fit: cover; display: block }
+/* Not visibility: hidden here, because the browser may then leave the film alone. */
+.leap.finding .shot { opacity: 0 }
 /* The first picture stays under the films, so there is no gap while a film's own first picture is being decoded. */
 .leap .ready, .leap .shot.on, .leap[data-shows='ready-late'] .ready-late, .leap[data-shows='jump-left'] .jump-left, .leap[data-shows='jump-right'] .jump-right,
 .leap[data-shows='on-roof'] .on-roof, .leap[data-shows='in-drop'] .in-drop { visibility: visible }

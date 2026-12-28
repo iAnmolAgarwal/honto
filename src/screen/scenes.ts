@@ -5,7 +5,7 @@
  */
 import type { Point } from '../shared/bubble'
 import { el } from '../shared/dom'
-import { picture, type Picture } from '../shared/pictures'
+import { LAST_PICTURES, picture, type Picture } from '../shared/pictures'
 import { opening } from '../opening/scene'
 import { WIND_UP } from '../shared/reveal'
 import type { Leap } from './beats'
@@ -38,6 +38,8 @@ export interface Scene {
   stop(paused: boolean): void
   /** Whether every film this scene could need is here. */
   readonly films?: () => boolean
+  /** Called while the player's first tap is being handled. */
+  touch?(): void
   /** Where the speaker's mouth is right now, from 0 to 1 across and down the unflipped picture. Read on every frame, so a scene may move it. */
   readonly mouth?: Point
   /** Settles when everything the scene needs has arrived, or has failed to. */
@@ -94,6 +96,7 @@ function still(name: Picture, look = '', mouth?: Point): () => Scene {
 }
 
 const REWIND_AFTER_MS = 300
+const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * Everything from the crouch to the crowd's board, drawn for a leap to the right. It has to be one scene, because a film stops when it is taken off the page.
@@ -109,6 +112,9 @@ function leap(): Scene {
     return film
   })
   const shots = new Map(FILM_NAMES.map((name) => [name, el('div', 'shot film', reel.films[name])]))
+  // For less motion: the picture on which each film ends, so the roof is as large as it is for everybody else.
+  const stills = new Map(FILM_NAMES.map((name) => [name, picture(LAST_PICTURES[name])]))
+  const stillShots = new Map([...stills].map(([name, still]) => [name, el('div', 'shot film', still)]))
   const dust = el('div', 'dust', ...Array.from({ length: 26 }, (_, i) => {
     const speck = el('i')
     speck.style.cssText = `left:${(i * 61.8034) % 100}%;top:${20 + ((i * 75.4878) % 70)}%;--size:${0.25 + (i % 4) * 0.13}cqw;animation-delay:${-i * 0.7}s`
@@ -124,33 +130,49 @@ function leap(): Scene {
     el('div', 'shot on-roof', picture('safe')),
     // In this drawing the left tower falls.
     el('div', 'shot in-drop turned', picture('fallen')),
-    ...shots.values(),
+    ...shots.values(), ...stillShots.values(),
     dust)
   const showing = (what: string) => { element.dataset['shows'] = what }
   showing('ready')
   let up = false
   return {
     element,
-    films: () => reel.ready,
+    films: () => (calm() ? [...stills.values()].every((still) => still.complete && still.naturalWidth > 0) : reel.ready),
+    ready: reel.settled.then(() => {}),
+    touch: () => reel.touch(),
     play({ leap: now, flip, at, filmAt, endingAt, failed }) {
+      const joins = !up
       up = true
+      const less = calm()
       element.classList.toggle('flip', flip)
       element.classList.toggle('dusty', now?.still === true)
       element.classList.toggle('fallen', now?.film === true && now.how === 'fell' && now.over)
       const jump = flip ? 'jump-left' : 'jump-right'
       const frames = now?.film ? framesOf(now, { at, filmAt, endingAt }) : []
-      for (const [name, shot] of shots) shot.classList.toggle('on', frames.some(({ film }) => film === name))
+      const on = (name: string, there: boolean) => there && frames.some(({ film }) => film === name)
+      for (const [name, shot] of shots) shot.classList.toggle('on', on(name, !less))
+      for (const [name, shot] of stillShots) shot.classList.toggle('on', on(name, less && now?.over === true))
       if (!now) {
         // A short reveal joins the film a little later, so it starts with the picture from there.
         const joined = filmAt < 0
-        showing(matchMedia('(prefers-reduced-motion: reduce)').matches ? jump : joined ? 'ready-late' : 'ready')
+        showing(less ? jump : joined ? 'ready-late' : 'ready')
         // Both films go there now. So nothing has to jump when one of them starts, and which one it will be can't be told.
         reel.cue(joined ? WIND_UP.short.from : 0)
-      } else if (now.film) reel.play(frames, failed)
+      } else if (now.film && less) showing(jump)
+      else if (now.film) {
+        reel.play(frames, failed)
+        // A page that joins in the middle has nothing on screen yet. It waits for the right picture instead of showing a wrong one first.
+        const top = reel.films[frames.at(-1)!.film]
+        if (joins && top.seeking) {
+          element.classList.add('finding')
+          top.addEventListener('seeked', () => element.classList.remove('finding'), { once: true })
+        }
+      }
       else showing(!now.over ? jump : now.how === 'safe' ? 'on-roof' : 'in-drop')
     },
     stop(paused) {
       up = false
+      element.classList.remove('finding')
       reel.stop()
       // The films jump back before the page has drawn the next scene, and a first picture would flash up in between. So they go back a little later.
       if (!paused) setTimeout(() => { if (!up) reel.cue(0) }, REWIND_AFTER_MS)
