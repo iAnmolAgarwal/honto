@@ -7,7 +7,8 @@ import { WORLDS, type WorldName } from './src/shared/world.ts'
 // index is the page for one player. It is also the front page.
 const pages = ['index', 'phone', 'host', 'screen', 'leaderboard']
 
-const inFolder = (folder: string): readonly string[] => readdirSync(`public/${folder}`).map((file) => `/${folder}/${file}`)
+const inFolder = (folder: string): readonly string[] => readdirSync(`public/${folder}`, { withFileTypes: true })
+  .flatMap((entry) => entry.isDirectory() ? inFolder(`${folder}/${entry.name}`) : [`/${folder}/${entry.name}`])
 
 /** Everything in public/ that the solo page needs in one world. Nobody fetches the drawings or films of a world they aren't in. */
 const filesOf = (world: WorldName): readonly string[] => [
