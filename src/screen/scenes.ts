@@ -135,6 +135,9 @@ function leap(): Scene {
   const showing = (what: string) => { element.dataset['shows'] = what }
   showing('ready')
   let up = false
+  /** The leap's own first picture is up, before anybody knows how it goes. It is always the one from `safe`, which up to the hit is the same as `fell`. */
+  let primed = false
+  const prime = () => { if (up && !primed && element.dataset['shows']?.startsWith('ready')) { primed = true; shots.get('safe')!.classList.add('on') } }
   return {
     element,
     films: () => (calm() ? [...stills.values()].every((still) => still.complete && still.naturalWidth > 0) : reel.ready),
@@ -150,7 +153,7 @@ function leap(): Scene {
       const jump = flip ? 'jump-left' : 'jump-right'
       const frames = now?.film ? framesOf(now, { at, filmAt, endingAt }) : []
       const on = (name: string, there: boolean) => there && frames.some(({ film }) => film === name)
-      for (const [name, shot] of shots) shot.classList.toggle('on', on(name, !less))
+      for (const [name, shot] of shots) shot.classList.toggle('on', on(name, !less) || (primed && name === 'safe'))
       for (const [name, shot] of stillShots) shot.classList.toggle('on', on(name, less && now?.over === true))
       if (!now) {
         // A short reveal joins the film a little later, so it starts with the picture from there.
@@ -158,6 +161,11 @@ function leap(): Scene {
         showing(less ? jump : joined ? 'ready-late' : 'ready')
         // Both films go there now. So nothing has to jump when one of them starts, and which one it will be can't be told.
         reel.cue(joined ? WIND_UP.short.from : 0)
+        // Browsers give a video slightly other light than a still, so the film's own picture takes over as soon as it can. Then nothing changes when it starts.
+        if (!less && reel.ready) {
+          if (reel.films.safe.seeking) reel.films.safe.addEventListener('seeked', prime, { once: true })
+          else prime()
+        }
       } else if (now.film && less) showing(jump)
       else if (now.film) {
         reel.play(frames, failed)
@@ -172,6 +180,7 @@ function leap(): Scene {
     },
     stop(paused) {
       up = false
+      primed = false
       element.classList.remove('finding')
       reel.stop()
       // The films jump back before the page has drawn the next scene, and a first picture would flash up in between. So they go back a little later.
