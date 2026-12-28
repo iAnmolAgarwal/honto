@@ -7,10 +7,9 @@ body { background: var(--paper); color: var(--ink) }
 .next { flex: 1; min-height: calc(24 * var(--u)); background: var(--ink); color: var(--paper); font-size: calc(16 * var(--u)) }
 .next:active:enabled { transform: scale(.985) }
 /* Waiting for a person: there is nothing to press, so it doesn't look like a button. */
-.next.waiting { background: #e2dacd; color: #6b655c; cursor: default }
+.next.waiting { background: #e2dacd; color: #6b655c; opacity: 1; filter: none }
 .two { display: flex; gap: calc(3 * var(--u)) }
 .two button { flex: 1; min-height: calc(13 * var(--u)); border: calc(.7 * var(--u)) solid var(--ink); font-weight: 800; font-size: calc(5 * var(--u)) }
-.two button:disabled { opacity: .3; cursor: default }
 
 .sheet { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; background: var(--paper); color: var(--ink); padding: 0 }
 .sheet::backdrop { background: var(--ink) }

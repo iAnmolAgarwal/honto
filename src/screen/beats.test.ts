@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Outcome, Run, ScreenView, Side, Speaker } from '../game/contract'
-import { partsIn, type Part } from '../shared/reveal'
+import { FULL, timetable, type Part } from '../shared/reveal'
 import { beatOf, type Beat } from './beats'
 
 const badge = { name: 'Copper Fox', colour: '#4cc9f0' }
@@ -12,7 +12,7 @@ const reveal = (says: Side, choice: Side, safe: Side, part: Part): Beat => beatO
 it('the first picture of the leap is the same whichever tower falls, and so is every word until the giant has spoken', () => {
   for (const choice of ['left', 'right'] as const) {
     expect(reveal('left', choice, 'left', 'ready')).toEqual(reveal('left', choice, 'right', 'ready'))
-    for (const [part] of partsIn('A')) {
+    for (const [part] of timetable(FULL, 'safe', false).parts) {
       if (part === 'told') continue
       const [safe, fell] = [reveal('left', choice, choice, part), reveal('left', choice, choice === 'left' ? 'right' : 'left', part)]
       expect({ ...safe, leap: null, moment: '' }).toEqual({ ...fell, leap: null, moment: '' })
@@ -44,6 +44,20 @@ it('the board on the solo page stays on the fall, because there is no crowd to s
   const view: ScreenView = { kind: 'board', run: { ...run, marks: [...run.marks, 'safe'] }, outcome: outcome('left', 'right', 'right'), correct: 0, wrong: 0, leaders: [], joinUrl: '' }
   const fall = beatOf({ kind: 'reveal', run, outcome: outcome('left', 'right', 'right') }, { alone: true, part: 'told' })
   expect(beatOf(view, { alone: true, part: 'leap' })).toEqual(fall)
+  expect(JSON.stringify(fall.words)).toContain('It said LEFT. You chose RIGHT.')
+  expect(fall.crowd).toBeNull()
+})
+
+it('the crowd’s board still tells who said what, what the runner chose, and whether it was a lie', () => {
+  const board = (says: Side, choice: Side, safe: Side) => JSON.stringify(beatOf({ kind: 'board', run: { ...run, marks: [...run.marks, 'safe'] }, outcome: outcome(says, choice, safe), correct: 2, wrong: 1, leaders: [], joinUrl: 'x' }, { alone: false, part: 'ready' }).words)
+  expect(board('left', 'right', 'right')).toContain('"Copper Fox said LEFT.","Night Wolf chose RIGHT.","Copper Fox lied."')
+  expect(board('left', 'right', 'left')).toContain('Copper Fox told the truth.')
+})
+
+it('only the runner’s name joins the opening film, and only when the last picture stands', () => {
+  const opening = (part: Part) => beatOf({ kind: 'opening', run }, { alone: false, part })
+  expect(opening('ready').strip).toBeNull()
+  expect(opening('told').strip?.name).toBe('Night Wolf')
 })
 
 it('calls the player "You" on the solo page, in the score and in the table', () => {

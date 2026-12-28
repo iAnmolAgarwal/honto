@@ -1,5 +1,5 @@
 export const PICTURES = [
-  'alone', 'alone-same', 'comeback', 'end', 'fallen', 'fallen-truth', 'giant', 'hood', 'leap', 'leap-left',
+  'alone', 'alone-same', 'comeback', 'end', 'fallen', 'fallen-truth', 'giant', 'leap', 'leap-left',
   'lobby', 'next', 'pick', 'platform', 'ready', 'reset', 'safe', 'safe-truth', 'title', 'win',
 ] as const
 export type Picture = (typeof PICTURES)[number]

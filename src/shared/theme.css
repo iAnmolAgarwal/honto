@@ -20,6 +20,8 @@ html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(
 body { font: 600 18px/1.25 var(--small); font-synthesis: none; -webkit-text-size-adjust: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none }
 .big { font-family: var(--big); font-weight: 400; line-height: 1.08; text-transform: uppercase }
 button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; cursor: pointer; touch-action: manipulation }
+/* A button that can't be pressed looks it, on every page. */
+button:disabled { opacity: .35; filter: grayscale(1); cursor: default }
 :focus-visible { outline: .3rem solid var(--warn); outline-offset: .2rem }
 [hidden] { display: none !important }
 

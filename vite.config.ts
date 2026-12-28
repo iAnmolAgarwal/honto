@@ -18,10 +18,10 @@ function offline(): Plugin {
         if (needed.has(file) || !chunk) return
         needed.add(file)
         if (chunk.type !== 'chunk') return
-        for (const each of [...chunk.imports, ...(chunk.viteMetadata?.importedCss ?? [])]) add(each)
+        for (const each of [...chunk.imports, ...chunk.dynamicImports, ...(chunk.viteMetadata?.importedCss ?? [])]) add(each)
       }
       for (const [file, chunk] of Object.entries(bundle)) if (chunk.type === 'chunk' && chunk.isEntry && chunk.name === 'index') add(file)
-      const fixed = [...PICTURES.map(pictureUrl), ...readdirSync('public/films').map((file) => `/films/${file}`), ...readdirSync('public/sounds').map((file) => `/sounds/${file}`), ...['reggae-one', 'encode-sans-condensed-600', 'encode-sans-condensed-800'].map((font) => `/fonts/${font}.woff2`)]
+      const fixed = [...PICTURES.map(pictureUrl), ...readdirSync('public/films').map((file) => `/films/${file}`), ...readdirSync('public/opening').map((file) => `/opening/${file}`), ...readdirSync('public/sounds').map((file) => `/sounds/${file}`), ...['reggae-one', 'encode-sans-condensed-600', 'encode-sans-condensed-800'].map((font) => `/fonts/${font}.woff2`)]
       const hash = createHash('sha256').update(readFileSync('index.html')).update([...needed].sort().join())
       for (const file of fixed) hash.update(readFileSync(`public${file}`))
       if (HAS_SONG) { fixed.push('/song.mp3'); hash.update(readFileSync(SONG)) }

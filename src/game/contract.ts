@@ -72,7 +72,7 @@ export type ScreenView =
   | { readonly kind: 'secret'; readonly run: Run; readonly picked: Badge }
   | { readonly kind: 'faceoff'; readonly run: Run; readonly speaker: Speaker; readonly says: Side }
   | { readonly kind: 'reveal'; readonly run: Run; readonly outcome: Outcome }
-  | { readonly kind: 'board'; readonly run: Run; readonly outcome: Outcome; readonly correct: number; readonly wrong: number; readonly leaders: readonly Standing[]; readonly joinUrl: string }
+  | { readonly kind: 'board'; readonly run: Run; readonly outcome: Outcome; readonly correct: number; readonly wrong: number; /* people only */ readonly leaders: readonly Standing[]; readonly joinUrl: string }
   | { readonly kind: 'comeback'; readonly run: Run }
   | { readonly kind: 'new-round'; readonly run: Run }
   | { readonly kind: 'ending'; readonly run: Run; readonly ending: Ending; readonly survived: number; readonly rank: number; readonly today: readonly DayEntry[] }
@@ -107,7 +107,7 @@ export type PhoneView =
   | { readonly kind: 'guesses-closed'; readonly you: Badge; readonly yours: Guess | null }
   | { readonly kind: 'choose'; readonly you: Badge; readonly speaker: Speaker; readonly says: Side; readonly yours: Side | null }
   | { readonly kind: 'round-result'; readonly you: Badge; readonly role: ResultRole; readonly outcome: Outcome }
-  | { readonly kind: 'rank'; readonly you: Badge; readonly place: number; readonly points: number; readonly outOf: number }
+  | { readonly kind: 'rank'; readonly you: Badge; readonly place: number; readonly points: number; readonly outOf: number; readonly last: ResultRole }
   | { readonly kind: 'next-round'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly round: number }
   | { readonly kind: 'run-over'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly ending: Ending; readonly survived: number; readonly points: number; readonly outOf: number }
   | { readonly kind: 'offer'; readonly you: Badge; readonly points: number }

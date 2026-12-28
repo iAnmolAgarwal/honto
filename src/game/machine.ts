@@ -4,7 +4,7 @@
  */
 import { ROUNDS, type Guess, type HelpAction, type HostMessage, type PhoneMessage, type Side, type Tap } from './contract'
 import { newBadge, SPIRITS } from './names'
-import { goalOf, isSafe, standings, survivedIn } from './scoring'
+import { goalOf, isSafe, revealOf, standings, survivedIn } from './scoring'
 import {
   ANSWER_MS, BOOTH_PACE, CROWD_SEATS, REPLACE_AFTER_MS, SETTLE_MS,
   type Command, type DayRun, type Pace, type Person, type PersonId, type Pick, type Random, type Result, type RunStage, type RunState, type Speech, type StageBody, type State, type Voice,
@@ -197,7 +197,7 @@ function host(state: State, tap: Tap<HostMessage>, now: number, random: Random):
     case 'lobby': return start(state, now, random)
     case 'opening': return enter(state, { kind: 'rule', run: stage.run }, now)
     case 'rule': return pickSomeone(state, stage.run, now, random)
-    case 'faceoff': return stage.choice ? reveal(state, stage, stage.choice.side, now, random) : state
+    case 'faceoff': return stage.choice ? reveal(state, stage, stage.choice.side, now) : state
     case 'board': return stage.run.played.length === ROUNDS ? enter(state, { kind: 'ending', run: stage.run }, now) : nextRound(state, stage.run, now)
     case 'ending': return offerNext(state, stage.run, [], now)
     default: return state
@@ -312,7 +312,7 @@ function spiritAnswers(state: State, run: RunState, index: number, now: number, 
   return faceOff(state, run, { voice: { kind: 'spirit', index, eyes }, says, safe }, now)
 }
 
-function reveal(state: State, stage: Extract<StageBody, { kind: 'faceoff' }>, choice: Side, now: number, random: Random): State {
+function reveal(state: State, stage: Extract<StageBody, { kind: 'faceoff' }>, choice: Side, now: number): State {
   const { run, speech, guesses } = stage
   const answer: Guess = speech.says === speech.safe ? 'truth' : 'lie'
   const played = { says: speech.says, safe: speech.safe, choice, at: now }
@@ -321,11 +321,11 @@ function reveal(state: State, stage: Extract<StageBody, { kind: 'faceoff' }>, ch
     const point = guesses[id] === answer || (fell && speech.voice.kind === 'person' && speech.voice.id === id)
     return point ? { ...person, points: person.points + 1 } : person
   })
-  const listeners = spiritCount(awakeIds(state).filter((id) => id !== run.runner).length) - (speech.voice.kind === 'spirit' ? 1 : 0)
-  const all = [...Object.values(guesses), ...Array.from({ length: Math.max(0, listeners) }, (): Guess => (random() < 0.5 ? 'truth' : 'lie'))]
+  const all = Object.values(guesses)
   const correct = all.filter((guess) => guess === answer).length
   const result: Result = { ...played, voice: speech.voice, guesses, correct, wrong: all.length - correct }
-  return enter(scored, { kind: 'leap', run: { ...run, played: [...run.played, played] }, result, until: now + state.pace.leap }, now)
+  const after = [...run.played, played]
+  return enter(scored, { kind: 'leap', run: { ...run, played: after }, result, until: now + revealOf(after, state.pace.alone).told }, now)
 }
 
 function nextRound(state: State, last: RunState, now: number): State {
@@ -412,7 +412,11 @@ function timers(state: State): readonly Timer[] {
         if (told !== null) list.push({ at: Math.max(told, live.at - REPLACED_NOTICE_MS) + REPLACED_NOTICE_MS, run: (s) => backToTheCrowd(s, id) })
       }
       break
-    case 'leap': list.push({ at: live.until, run: (s, now) => enter(s, { kind: 'fall', run: live.run, result: live.result, until: now + s.pace.fall }, now) }); break
+    case 'leap': {
+      const { told, over } = revealOf(live.run.played, state.pace.alone)
+      list.push({ at: live.until, run: (s, now) => enter(s, { kind: 'fall', run: live.run, result: live.result, until: now + over - told }, now) })
+      break
+    }
     case 'fall': list.push({ at: live.until, run: (s, now) => letEveryoneIn(record(enter(s, { kind: 'board', run: live.run, result: live.result }, now), live.run), now) }); break
   }
   return list

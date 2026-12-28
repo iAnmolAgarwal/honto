@@ -14,12 +14,16 @@ import { extraSound, loadSounds, muteButton } from '../shared/sound'
 
 /** A key held down, or the second half of a double click, must not run on into the next screen. */
 const SETTLE_MS = 350
+const PATIENCE_MS = 6000
 
 const scores = browserScores(storage())
 let game: State | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let changedAt = 0
 let kind = ''
+let loading = false
+/** The opening has arrived, or has been waited for long enough. */
+let opened = false
 
 const stage = new Stage({ alone: true, pace: SOLO_PACE, onChoose: choose })
 const play = button('go big', begin, 'Play')
@@ -49,8 +53,16 @@ function next(): void {
 }
 
 function begin(): void {
-  if (!settled()) return
-  if (!game) keepAwake()
+  if (!settled() || loading) return
+  if (!opened) {
+    // On a slow line the opening may still be on its way. It is worth a few seconds, but never more.
+    loading = true
+    keepAwake()
+    play.textContent = 'Loading'
+    play.disabled = true
+    void Promise.race([stage.ready(), new Promise((resolve) => { setTimeout(resolve, PATIENCE_MS) })]).then(() => { loading = false; opened = true; begin() })
+    return
+  }
   update(game ? soloPlayAgain(game, Date.now(), Math.random) : newSolo(scores, Date.now(), Math.random))
 }
 
@@ -83,8 +95,8 @@ function update(changed: State): void {
   clearTimeout(timer)
   const wake = soloWake(game)
   if (wake === null) return
-  // These two go on by themselves, and the giant is still speaking. Nothing here hurries the giant.
-  const wait = view.kind === 'board' || view.kind === 'comeback' ? stage.busyFor() : 0
+  // The board goes on by itself, but nothing here hurries the giant.
+  const wait = view.kind === 'board' ? stage.busyFor() : 0
   timer = setTimeout(() => { if (game) update(soloTick(game, scores, Date.now(), Math.random)) }, Math.max(wait, wake - Date.now()))
 }
 

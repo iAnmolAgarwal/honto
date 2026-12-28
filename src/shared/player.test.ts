@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from 'vitest'
 import { CLIPS, planOf, type Clip, type Listener, type Moment } from './plans'
+import { FULL } from './reveal'
 import { Player, TICK_MS, type Heard } from './player'
 import { SONG } from './song'
 
@@ -27,7 +28,7 @@ class Clock {
 
 const LONG = 3
 const buffer = (name: string, duration: number): AudioBuffer => ({ name, duration }) as unknown as AudioBuffer
-const listener: Listener = { alone: false, round: 1, language: 'A' }
+const listener: Listener = { alone: false, round: 1, language: 'A', telling: FULL }
 let clock: Clock
 let player: Player
 let heard: string[]

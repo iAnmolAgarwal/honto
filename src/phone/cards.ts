@@ -1,5 +1,5 @@
 /** What each phone shows, as data: one short card for every view the server can send. No drawing happens here. */
-import type { Guess, PhoneMessage, PhoneView, Side, Speaker } from '../game/contract'
+import type { Guess, PhoneMessage, PhoneView, ResultRole, Side, Speaker } from '../game/contract'
 import { ordinal, plural } from '../shared/dom'
 import type { Status } from '../shared/connect'
 
@@ -15,7 +15,7 @@ export interface Choice {
 
 export type Buttons =
   /** Two answers. They always look exactly the same, because a brighter one would be tapped more often. */
-  | { readonly kind: 'pair'; readonly choices: readonly [Choice, Choice] }
+  | { readonly kind: 'pair'; readonly choices: readonly [Choice, Choice]; /** Side by side, where the places mean left and right. */ readonly across?: boolean }
   /** Yes and a quieter no. */
   | { readonly kind: 'offer'; readonly yes: Choice; readonly no: Choice }
   | { readonly kind: 'one'; readonly choice: Choice }
@@ -43,6 +43,17 @@ export interface Card {
 const PAPER = '#f7f1e9'
 const nameOf = (speaker: Speaker): string => (speaker.kind === 'giant' ? 'The giant' : speaker.badge.name)
 const inside = (speaker: Speaker): string => (speaker.kind === 'giant' ? 'the giant' : speaker.badge.name)
+/** Keeps these words on one line. */
+const together = (words: string): string => words.replaceAll(' ', '\u00a0')
+const loudly = (guess: Guess): string => (guess === 'truth' ? 'TRUTH' : 'LIE')
+/** What the runner can go by. Only a person has a face to look at. */
+const lookFor = (speaker: Speaker): string => {
+  switch (speaker.kind) {
+    case 'person': return `Find ${together(speaker.badge.name.toUpperCase())}. ${together('Look them')} in the eye.`
+    case 'spirit': return 'Look at the big screen. Its eyes sometimes show the safe tower.'
+    case 'giant': return 'Nobody knows if this is true.'
+  }
+}
 const speechOf = (speaker: Speaker, says: Side) => ({ says, name: nameOf(speaker), colour: speaker.kind === 'giant' ? PAPER : speaker.badge.colour })
 
 export function cardOf(view: PhoneView): Card {
@@ -76,7 +87,7 @@ export function cardOf(view: PhoneView): Card {
       }
     case 'secret':
       return {
-        ...paper, hint: 'The safe tower is', title: view.safe, text: 'Make the runner fall. Lie, or tell the truth.', deadline: view.deadline,
+        ...paper, hint: 'The safe tower is', title: view.safe, text: 'Lie, or tell the truth. You score if the runner falls, even with the truth.', deadline: view.deadline,
         buttons: { kind: 'pair', choices: [{ label: 'Say left', send: { kind: 'say', side: 'left' } }, { label: 'Say right', send: { kind: 'say', side: 'right' } }] },
         ...(view.habit && { habit: `The runner ignored ${view.habit.ignored} of the last ${view.habit.of} tips.` }),
       }
@@ -85,21 +96,22 @@ export function cardOf(view: PhoneView): Card {
     case 'replaced': return { ...ink, title: 'Someone else was picked', text: 'You’re back in the crowd.' }
     case 'guess': {
       const guess = (label: Guess): Choice => ({ label, send: { kind: 'guess', guess: label }, picked: view.yours === label })
-      return { ...ink, speech: speechOf(view.speaker, view.says), hint: view.yours ? 'You can still change it.' : `Is ${inside(view.speaker)} lying?`, buttons: { kind: 'pair', choices: [guess('truth'), guess('lie')] } }
+      return { ...ink, speech: speechOf(view.speaker, view.says), hint: view.yours ? 'Change your guess until REVEAL.' : `Is ${inside(view.speaker)} lying?`, buttons: { kind: 'pair', choices: [guess('truth'), guess('lie')] } }
     }
     case 'guesses-closed': return { ...ink, title: 'Guesses closed', text: view.yours ? 'Yours stays hidden until a tower falls.' : 'You didn’t guess this time.' }
     case 'choose':
       // The runner's choice is a secret until REVEAL, and other people can see this phone.
       if (view.yours) return { ...paper, title: 'Locked in', text: 'Tell nobody. Look at the big screen.' }
       return {
-        ...paper, speech: speechOf(view.speaker, view.says), hint: 'Which tower do you choose?',
-        buttons: { kind: 'pair', choices: [{ label: 'left', send: { kind: 'choose', side: 'left' } }, { label: 'right', send: { kind: 'choose', side: 'right' } }] },
+        ...paper, speech: speechOf(view.speaker, view.says), hint: lookFor(view.speaker),
+        buttons: { kind: 'pair', across: true, choices: [{ label: 'left', send: { kind: 'choose', side: 'left' } }, { label: 'right', send: { kind: 'choose', side: 'right' } }] },
       }
     case 'round-result': return resultCard(view)
     case 'rank': {
       if (view.place < 1) return { ...ink, title: 'You’re in', text: 'Guess every round. The best guesser plays next.' }
+      const { last } = view
       const points = `${plural(view.points, 'point')} after ${plural(view.outOf, 'round')}.`
-      return { ...ink, title: `${ordinal(view.place)} in the crowd`, text: `${points} The best guesser plays next.` }
+      return { ...ink, hint: last.kind === 'crowd' ? guessed(last) : last.kind === 'picked' ? (last.point ? 'They fell: +1 point.' : 'They survived. No point.') : '', title: `${ordinal(view.place)} in the crowd`, text: `${points} The best guesser plays next.` }
     }
     case 'next-round':
       return view.role === 'runner'
@@ -126,10 +138,9 @@ export function cardOf(view: PhoneView): Card {
       if (fell) return { ...burn, title: truthful ? 'The truth fooled them' : 'You made them fall', text: '+1 point' }
       return truthful ? { ...paper, title: 'They trusted you', text: 'The truth didn’t trick them. No point.' } : { ...paper, title: 'Caught lying', text: 'They saw through you. No point.' }
     }
-    if (role.correct) return { ...ink, title: 'You knew', text: '+1 point' }
-    const no = 'No point this time.'
-    if (role.guess === null) return { ...ink, title: truthful ? 'It was the truth' : 'It was a lie', text: 'You didn’t guess. No point.' }
-    if (fell) return { ...ink, title: truthful ? 'You doubted it too' : 'You fell for it too', text: no }
+    if (role.correct) return { ...ink, title: 'You knew', text: guessed(role) }
+    const no = guessed(role)
+    if (fell && role.guess) return { ...ink, title: truthful ? 'You doubted it too' : 'You fell for it too', text: no }
     return { ...ink, title: truthful ? 'It was the truth' : 'It was a lie', text: no }
   }
 
@@ -145,6 +156,9 @@ export function cardOf(view: PhoneView): Card {
     return { ...ink, title: got, text: points > survived ? 'Better than the runner.' : points === survived ? 'As good as the runner.' : `The runner got ${survived}.` }
   }
 }
+
+/** A guess and what it was worth, always together. */
+const guessed = ({ guess, correct }: Extract<ResultRole, { kind: 'crowd' }>): string => (guess ? `${together(`You guessed ${loudly(guess)}${correct ? ':' : '.'}`)} ${together(correct ? '+1 point.' : 'No point.')}` : `${together('You didn’t guess.')} ${together('No point.')}`)
 
 /** Shown over the view while the line to the server isn't working. `null` when it is. */
 export function statusCard(status: Status | 'connecting', colour: string | null, longAway: boolean): Card | null {

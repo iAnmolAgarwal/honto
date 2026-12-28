@@ -49,10 +49,13 @@ export class Stage {
   /** `elapsed`: how long this has been told already, for a page that opens in the middle. */
   show(view: ScreenView, elapsed = 0): void { this.story.show(view, elapsed) }
 
-  /** How many milliseconds the picture still needs for what it is telling. */
+  /** Settles when every scene has what it needs, or never will. */
+  async ready(): Promise<void> { await Promise.all([...this.scenes.values()].map((scene) => scene.ready)) }
+
+  /** How many milliseconds the picture still needs for the reveal that it is telling. */
   busyFor(): number { return this.story.left() }
 
-  /** Marks the tower the player took. The other one stays as bright as before. */
+  /** Marks the tower the player took. The other one can no longer be pressed, and looks it. */
   choose(side: Side | null): void {
     for (const tower of this.front.querySelectorAll<HTMLElement>('.tower')) {
       tower.classList.toggle('chosen', tower.dataset['side'] === side)
@@ -60,7 +63,7 @@ export class Stage {
     }
   }
 
-  private draw(beat: Beat, { at, heardFor }: Now): void {
+  private draw(beat: Beat, { at, heardFor, telling, filmAt }: Now): void {
     const before = this.beat
     if (before && JSON.stringify(before) === JSON.stringify(beat)) return
     this.beat = beat
@@ -75,9 +78,9 @@ export class Stage {
       this.front = el('div', 'front', ...this.parts(beat, before))
       this.changes.show(el('div', 'view', this.back, this.front), beat.scene, () => old?.stop())
     }
-    scene.play({ flip: beat.flip, colour: beat.colour, leap: beat.leap, at, fromLeap: before?.leap?.still === true && beat.leap === null })
+    scene.play({ flip: beat.flip, colour: beat.colour, leap: beat.leap, at, filmAt, fromLeap: before?.leap?.still === true && beat.leap === null })
     this.element.dataset['scene'] = beat.scene
-    if (before?.moment !== beat.moment) sound(beat.moment, { alone: this.options.alone, round: beat.round }, heardFor)
+    if (before?.moment !== beat.moment) sound(beat.moment, { alone: this.options.alone, round: beat.round, telling }, heardFor)
     if (beat.moment === 'lobby' && before?.moment === 'lobby' && beat.people.length > before.people.length) extraSound('someone-joined')
     this.fit()
   }
@@ -94,7 +97,7 @@ export class Stage {
     if (beat.crowd) {
       const { correct, wrong, leaders, side } = beat.crowd
       const list = leaders.map(({ badge, points }) => { const name = el('span', '', badge.name); name.style.color = badge.colour; return el('li', '', name, el('b', '', String(points))) })
-      parts.push(el('div', `crowd ${flipped(side, beat.flip)}`, el('p', 'big', `${correct} correct`), el('p', 'big', `${wrong} wrong`), el('ol', '', ...list)))
+      parts.push(el('div', `crowd ${flipped(side, beat.flip)}`, ...(correct + wrong > 0 ? [el('p', 'big', `${correct} correct`), el('p', 'big', `${wrong} wrong`)] : [el('p', 'big', 'No guesses')]), el('ol', '', ...list)))
     }
     if (beat.table) {
       parts.push(el('ol', 'table', ...beat.table.entries.map(({ badge, survived, rank }) => el('li', rank === beat.table!.yours ? 'yours' : '', `${rank}. ${badge.name} ${survived}`))))

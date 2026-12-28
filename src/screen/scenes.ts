@@ -7,7 +7,8 @@ import type { Side } from '../game/contract'
 import type { Point } from '../shared/bubble'
 import { el } from '../shared/dom'
 import { picture, type Picture } from '../shared/pictures'
-import { FILM, FILM_AT } from '../shared/reveal'
+import { opening } from '../opening/scene'
+import { FILM } from '../shared/reveal'
 import type { Leap } from './beats'
 
 export interface Cue {
@@ -19,6 +20,8 @@ export interface Cue {
   readonly leap: Leap | null
   /** Milliseconds since this view began, so a film can go on where a pause stopped it. */
   readonly at: number
+  /** Where in this view the leap's film begins. Below zero if it is joined in the middle. */
+  readonly filmAt: number
   /** The leap has just ended here, so the picture starts where the leap left the eye and draws back. */
   readonly fromLeap: boolean
 }
@@ -31,6 +34,8 @@ export interface Scene {
   stop(): void
   /** Where the speaker's mouth is right now, from 0 to 1 across and down the unflipped picture. Read on every frame, so a scene may move it. */
   readonly mouth?: Point
+  /** Settles when everything the scene needs has arrived, or has failed to. */
+  readonly ready?: Promise<void>
 }
 
 export type SceneName =
@@ -51,7 +56,7 @@ export const FILM_URLS = Object.values(FILMS).filter((url) => url !== null)
 export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
   'waiting': still('giant', 'at-face'),
   'lobby': still('lobby'),
-  'opening': film,
+  'opening': opening,
   'rule': still('platform', 'dim'),
   'searching': still('platform', 'dim breathe'),
   'picking': still('pick', 'glow'),
@@ -91,17 +96,6 @@ function still(name: Picture, look = '', mouth?: Point): () => Scene {
   }
 }
 
-/** The opening: the hood, the platform, the left tower, the right tower, the giant. Five shots of two seconds, then it stays on the platform. */
-function film(): Scene {
-  const shots = (['hood', 'platform', 'left', 'right', 'giant'] as const).map((shot) => el('div', `shot shot-${shot}`, picture(shot === 'hood' ? 'hood' : 'platform')))
-  const element = el('div', 'scene film', picture('platform'), ...shots)
-  return {
-    element,
-    play() { element.classList.add('rolling') },
-    stop() { element.classList.remove('rolling') },
-  }
-}
-
 const REWIND_AFTER_MS = 300
 
 /** Everything from the crouch to the verdict. It has to be one scene, because a film stops when it is taken off the page. */
@@ -130,7 +124,7 @@ function leap(side: Side): () => Scene {
     showing('ready')
     return {
       element,
-      play({ leap: now, at }) {
+      play({ leap: now, at, filmAt }) {
         const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
         element.classList.toggle('dusty', now?.still === true)
         if (!now) { showing(calm ? 'jump' : 'ready'); return }
@@ -139,7 +133,7 @@ function leap(side: Side): () => Scene {
           const wanted = films[now.how]
           // A film that hasn't arrived yet would stand still, so this leap is told with the drawings.
           film = !calm && wanted && wanted.readyState >= wanted.HAVE_CURRENT_DATA ? wanted : null
-          if (film) roll(film, at - FILM_AT, () => { film = null; drawing(now.how, true) })
+          if (film) roll(film, at - filmAt, () => { film = null; drawing(now.how, true) })
         }
         if (film) showing(`film-${now.how}`)
         else drawing(now.how, now.over)

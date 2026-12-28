@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BOOTH_PACE } from '../src/game/state'
+import { elapsed } from '../src/game/views'
+import { FULL, timetable } from '../src/shared/reveal'
 import { Booth, names } from './booth'
 
 const crowd = names(12)
@@ -185,7 +186,7 @@ describe('guessing and points', () => {
     booth.press()
     booth.now += 600
     booth.guess(tooLate, 'truth')
-    booth.wait(BOOTH_PACE.leap + 500)
+    booth.wait(timetable(FULL, 'safe', false).told + 500)
     expect(booth.phone(early)).toMatchObject({ role: { guess: 'truth' } })
     expect(booth.phone(late)).toMatchObject({ role: { guess: 'truth' } })
     expect(booth.phone(tooLate)).toMatchObject({ role: { guess: null, correct: false } })
@@ -207,6 +208,30 @@ describe('guessing and points', () => {
       expect(booth.screen).toMatchObject({ correct: 1, wrong: 1, outcome: { mark: end, truthful: true } })
     }
   })
+  it('counts people only, so the spirits that fill empty seats never show up in the totals', () => {
+    const booth = new Booth(['p0', 'p1', 'p2'])
+    booth.start('p0')
+    booth.untilFaceoff()
+    const guessers = booth.ids.filter((id) => booth.phone(id).kind === 'guess')
+    for (const id of guessers) booth.guess(id, 'lie')
+    booth.finishRound('left')
+    const { screen } = booth
+    if (screen.kind !== 'board') throw new Error('no board')
+    expect(screen.correct + screen.wrong).toBe(guessers.length)
+  })
+  it('shows everybody their own guess beside their point while the board is up', () => {
+    const booth = new Booth(crowd)
+    booth.start('p0')
+    const { id, safe } = booth.untilSecret()
+    booth.tap(id, { kind: 'say', side: safe })
+    booth.wait(1000)
+    const [a, b] = others(booth, 'p0', id) as [string, string]
+    booth.guess(a, 'truth')
+    booth.finishRound(safe)
+    expect(booth.phone(a)).toMatchObject({ kind: 'rank', last: { kind: 'crowd', guess: 'truth', correct: true } })
+    expect(booth.phone(b)).toMatchObject({ kind: 'rank', last: { kind: 'crowd', guess: null, correct: false } })
+    expect(booth.phone(id)).toMatchObject({ kind: 'rank', last: { kind: 'picked', point: false } })
+  })
   it('keeps points through a reload', () => {
     const booth = new Booth(crowd)
     booth.start('p0')
@@ -219,6 +244,68 @@ describe('guessing and points', () => {
     booth.wait(2000)
     booth.send({ kind: 'connect', id })
     expect(booth.phone(id)).toEqual(before)
+  })
+})
+
+describe('short and full reveals', () => {
+  /** Plays these rounds, then presses REVEAL in the next one. */
+  const revealAfter = (marks: string, end: 'safe' | 'fell') => {
+    const booth = new Booth(crowd)
+    booth.start('p0')
+    for (const mark of marks) booth.playRound(mark === 's' ? 'safe' : 'fell')
+    booth.untilFaceoff()
+    const { stage } = booth.state
+    if (stage.kind !== 'faceoff') throw new Error('not in a face-off')
+    const { safe } = stage.speech
+    booth.tap('p0', { kind: 'choose', side: end === 'safe' ? safe : safe === 'left' ? 'right' : 'left' })
+    booth.wait(1000)
+    booth.press()
+    return booth
+  }
+  const SHORT = { windUp: 'short', ending: 'short' } as const
+  const cases = [
+    ['', 'safe', FULL], ['s', 'safe', SHORT], ['s', 'fell', SHORT], ['sf', 'safe', SHORT], ['sf', 'fell', { windUp: 'short', ending: 'full' }],
+    ['ssssssss', 'fell', FULL], ['fffffffff', 'safe', FULL],
+  ] as const
+  const tells = (booth: Booth) => booth.ids.some((id) => ['round-result', 'rank'].includes(booth.phone(id).kind))
+
+  it.each(cases)('after "%s", ending %s: phones and the host wait for the verdict', (marks, end, telling) => {
+    const { told, over } = timetable(telling, end, false)
+    const booth = revealAfter(marks, end)
+    booth.wait(told - 1)
+    expect(tells(booth)).toBe(false)
+    expect(booth.host.button.command).toBeNull()
+    booth.wait(1)
+    expect(booth.phone('p0').kind).toBe('round-result')
+    booth.wait(over - told - 1)
+    expect(booth.host.button.command).toBeNull()
+    booth.wait(1)
+    expect(booth.host.button.command).toBe('next')
+  })
+  it('a pause in the middle neither shortens nor lengthens it', () => {
+    for (const [marks, end, telling] of cases) for (const at of [300, 2500, 5000]) {
+      const { told } = timetable(telling, end, false)
+      const booth = revealAfter(marks, end)
+      booth.wait(at)
+      booth.press('pause')
+      booth.wait(60_000)
+      expect(tells(booth)).toBe(false)
+      booth.press('resume')
+      booth.wait(told - at - 1)
+      expect(tells(booth)).toBe(false)
+      booth.wait(1)
+      expect(tells(booth)).toBe(true)
+    }
+  })
+  it('a page that reloads is told how far the reveal is, right through to the board', () => {
+    for (const [marks, end, telling] of cases) {
+      const { over } = timetable(telling, end, false)
+      const booth = revealAfter(marks, end)
+      for (let at = 0; at < over + 1500; at += 250) {
+        expect(elapsed(booth.state, booth.now)).toBe(at)
+        booth.wait(250)
+      }
+    }
   })
 })
 

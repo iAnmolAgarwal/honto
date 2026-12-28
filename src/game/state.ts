@@ -38,6 +38,7 @@ export interface Played {
 export interface Result extends Played {
   readonly voice: Voice
   readonly guesses: Readonly<Record<PersonId, Guess>>
+  /** People only. A spirit's guess is never counted. */
   readonly correct: number
   readonly wrong: number
 }
@@ -84,8 +85,8 @@ export interface Pace {
   readonly searching: number
   readonly spinning: number
   readonly spirit: number
-  readonly leap: number
-  readonly fall: number
+  /** One person against spirits. How long a reveal takes is in shared/reveal.ts. */
+  readonly alone: boolean
   readonly newDayAfter: number
 }
 
@@ -113,8 +114,8 @@ export type Command =
   | { readonly kind: 'slept'; readonly since: number }
   | { readonly kind: 'tick' }
 
-export const BOOTH_PACE: Pace = { comeback: 4000, newRound: 3000, searching: 2500, spinning: 3000, spirit: 2500, leap: 8700, fall: 3400, newDayAfter: 8 * 3_600_000 }
-export const SOLO_PACE: Pace = { comeback: 2500, newRound: 1200, searching: 1000, spinning: 1200, spirit: 1000, leap: 1500, fall: 2200, newDayAfter: Number.MAX_SAFE_INTEGER }
+export const BOOTH_PACE: Pace = { comeback: 4000, newRound: 3000, searching: 2500, spinning: 3000, spirit: 2500, alone: false, newDayAfter: 8 * 3_600_000 }
+export const SOLO_PACE: Pace = { comeback: 5000, newRound: 900, searching: 1000, spinning: 1000, spirit: 0, alone: true, newDayAfter: Number.MAX_SAFE_INTEGER }
 
 export const CROWD_SEATS = 9
 export const ANSWER_MS = 60_000

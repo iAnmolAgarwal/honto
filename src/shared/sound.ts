@@ -49,7 +49,7 @@ export async function loadSounds(options: { readonly onChange?: () => void; read
 export const soundOn = (): boolean => ctx?.state === 'running'
 
 /** Everything that belongs to a moment of the game. `at` is how much of it has already gone by, in milliseconds. */
-export function sound(moment: Moment, who: { readonly alone: boolean; readonly round: number }, at = 0): void {
+export function sound(moment: Moment, who: Omit<Listener, 'language'>, at = 0): void {
   dispatchEvent(new CustomEvent<Moment>('honto-moment', { detail: moment }))
   current = { moment, listener: { ...who, language: language() }, since: Date.now() - at }
   play()

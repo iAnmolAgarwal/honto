@@ -14,7 +14,9 @@ import { fileURLToPath } from 'node:url'
 import type { Envelope, HostView, PhoneView, ScreenView } from '../src/game/contract.ts'
 
 const PORT = 8788
+/** Written out here on purpose, so this test doesn't believe the program's own table: round 1 is told in full, round 2 is short. */
 const LEAP_MS = 8700
+const SHORT_LEAP_MS = 5475
 const root = fileURLToPath(new URL('..', import.meta.url))
 const saved = mkdtempSync(join(tmpdir(), 'honto-trouble-'))
 const key = randomBytes(16).toString('hex')
@@ -128,6 +130,33 @@ async function main(): Promise<void> {
   const told = performance.now() - began
   assert.ok(Math.abs(told - LEAP_MS) < 700, `phones were told after ${Math.round(told)} ms`)
   console.log(`A screen opened late joins at ${joined} ms. After an old save, phones are still told only after ${Math.round(told)} ms`)
+
+  await press(); await until('round 2', () => again.view?.kind === 'new-round')
+  const second = await until('someone to be picked', () => crowd.find((phone) => phone.view?.kind === 'picked'))
+  await sleep(600); second.send({ kind: 'accept-pick' })
+  await until('the secret', () => second.view?.kind === 'secret')
+  await sleep(600); second.send({ kind: 'say', side: 'left' })
+  await until('the runner again', () => runner.view?.kind === 'choose')
+  await sleep(600); runner.send({ kind: 'choose', side: 'right' })
+  await press(); await until('the reveal', () => again.view?.kind === 'reveal')
+  const short = performance.now()
+  await sleep(2000)
+  host.send({ kind: 'pause' })
+  await until('the pause', () => again.view?.kind === 'paused')
+  await press()
+  await until('the reveal to go on', () => again.view?.kind === 'reveal')
+  const stood = performance.now() - short - again.elapsed
+  const reloaded = new Device<ScreenView>('screen')
+  await until('the reloaded screen', () => reloaded.view)
+  assert.ok(Math.abs(reloaded.elapsed - (performance.now() - short - stood)) < 400)
+  await until('the phones to be told', () => { assert.equal(host.view!.button.command, null); return crowd.some((phone) => phone.view?.kind === 'round-result') })
+  const shortTold = performance.now() - short - stood
+  // The fall in round 2 can't be a second one unless round 1 was a fall. Then the giant asks first, and that takes 2125 ms more.
+  const secondFall = again.view?.kind === 'reveal' && again.view.outcome.mark === 'fell' && again.view.run.marks[0] === 'fell'
+  assert.ok(Math.abs(shortTold - SHORT_LEAP_MS - (secondFall ? 2125 : 0)) < 700, `in round 2 phones were told after ${Math.round(shortTold)} ms`)
+  await until('NEXT ROUND', () => host.view!.button.label === 'NEXT ROUND')
+  assert.equal(again.view!.kind, 'board')
+  console.log(`Round 2 is short: phones are told after ${Math.round(shortTold)} ms, with a pause and a reload in the middle, and NEXT ROUND comes after that`)
   assert.ok([...phones, ...crowd].flatMap((phone) => phone.lengths).every((length) => length % 512 === 0))
   console.log('Every message to a phone has an even length')
 }

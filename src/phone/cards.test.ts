@@ -24,9 +24,10 @@ const everyView: readonly PhoneView[] = [
     ...(['truth', 'lie', null] as const).map((guess) => ({ kind: 'round-result', you, outcome, role: { kind: 'crowd', guess, correct: guess === (outcome.truthful ? 'truth' : 'lie') } }) as const),
   ]),
   { kind: 'wait-for-round', you }, { kind: 'picked', you, deadline: 1 }, { kind: 'time-up', you }, { kind: 'replaced', you }, { kind: 'guesses-closed', you, yours: null }, { kind: 'guesses-closed', you, yours: 'lie' },
-  { kind: 'rank', you, place: 3, points: 4, outOf: 5 }, { kind: 'offer', you, points: 9 }, { kind: 'paused', you },
+  ...([{ kind: 'runner' }, { kind: 'picked', point: true }, { kind: 'crowd', guess: 'lie', correct: true }, { kind: 'crowd', guess: null, correct: false }] as const).map((last) => ({ kind: 'rank', you, place: 3, points: 4, outOf: 5, last }) as const), { kind: 'offer', you, points: 9 }, { kind: 'paused', you },
 ]
 
+const plain = (words = ''): string => words.replaceAll('\u00a0', ' ')
 const wordsOf = ({ title, text, hint }: Card): string => [title, text, hint].filter(Boolean).join(' ')
 
 it('never says "right" for "correct", and never tells anybody to jump', () => {
@@ -41,6 +42,23 @@ it('shows two answers as an equal pair, so neither is pushed', () => {
   for (const view of everyView) {
     const { buttons } = cardOf(view)
     if (['secret', 'guess'].includes(view.kind) || (view.kind === 'choose' && !view.yours)) expect(buttons?.kind).toBe('pair')
+  }
+})
+
+it('puts LEFT on the left for the runner, beside RIGHT, and names the person to look at', () => {
+  for (const says of sides) {
+    const card = cardOf({ kind: 'choose', you, speaker: person, says, yours: null })
+    expect(plain(card.hint)).toBe('Find NIGHT WOLF. Look them in the eye.')
+    expect(card.buttons).toMatchObject({ kind: 'pair', across: true, choices: [{ label: 'left' }, { label: 'right' }] })
+  }
+})
+
+it('shows everybody their own guess next to what it was worth, on the result and on the ranking after it', () => {
+  const lie = outcomes.find((one) => !one.truthful)!
+  for (const [guess, correct, words] of [['lie', true, 'You guessed LIE: +1 point.'], ['truth', false, 'You guessed TRUTH. No point.'], [null, false, 'You didn’t guess. No point.']] as const) {
+    const role = { kind: 'crowd', guess, correct } as const
+    expect(plain(cardOf({ kind: 'round-result', you, role, outcome: lie }).text)).toBe(words)
+    expect(plain(cardOf({ kind: 'rank', you, place: 2, points: 3, outOf: 4, last: role }).hint)).toBe(words)
   }
 })
 

@@ -1,11 +1,20 @@
-import { ROUNDS, WIN_AT, type Ending, type Goal, type Habit } from './contract'
+import { tellingOf, timetable, type Timetable } from '../shared/reveal'
+import { ROUNDS, WIN_AT, type Ending, type Goal, type Habit, type Mark } from './contract'
 import type { Person, PersonId, Played, State } from './state'
 
 const COMEBACK_FROM = 6
 const COMEBACK_NEEDS = 4
 
 export const isSafe = (round: Played): boolean => round.choice === round.safe
+export const marksOf = (played: readonly Played[]): readonly Mark[] => played.map((round) => (isSafe(round) ? 'safe' : 'fell'))
 export const survivedIn = (played: readonly Played[]): number => played.filter(isSafe).length
+
+/** How the reveal of the last round played is told. */
+export function revealOf(played: readonly Played[], alone: boolean): Timetable {
+  const marks = marksOf(played)
+  const mark = marks.at(-1)!
+  return timetable(tellingOf(marks.slice(0, -1), mark), mark, alone)
+}
 
 function lateRounds(played: readonly Played[]) {
   const late = played.slice(COMEBACK_FROM - 1)

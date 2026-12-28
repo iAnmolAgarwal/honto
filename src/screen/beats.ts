@@ -66,7 +66,7 @@ export interface Told {
 }
 
 const big = (lines: string | readonly string[], word: Omit<Word, 'lines' | 'big'>): Word => ({ lines: typeof lines === 'string' ? [lines] : lines, big: true, ...word })
-const small = (line: string, word: Omit<Word, 'lines' | 'big'>): Word => ({ lines: [line], big: false, ...word })
+const small = (lines: string | readonly string[], word: Omit<Word, 'lines' | 'big'>): Word => ({ lines: typeof lines === 'string' ? [lines] : lines, big: false, ...word })
 const headline = (title: string, text: string, colour?: string): readonly Word[] => [
   big(title, { side: 'middle', in: 0, top: 6, size: 7.4, width: 88, ...(colour && { colour }) }),
   small(text, { side: 'middle', in: 0, top: 16, size: 3.4, width: 88 }),
@@ -95,34 +95,34 @@ function tell(view: ScreenView, { alone, part }: Told): Beat {
       const lines = spirits > 0 ? [plural(people, 'person', 'people'), `and ${plural(spirits, 'spirit')}`] : [`${people} people are`, 'inside the giant']
       return { ...EMPTY, scene: 'lobby', moment: 'lobby', qr: view.joinUrl, people: view.colours, words: [big(lines, { side: 'left', in: 4, bottom: 4, size: 6.6, width: 68 })] }
     }
-    case 'opening': return { ...EMPTY, scene: 'opening', moment: 'opening', strip: alone ? null : strip(view.run, 'The runner') }
+    case 'opening': return { ...EMPTY, scene: 'opening', moment: 'opening', strip: alone || part !== 'told' ? null : strip(view.run, 'The runner') }
     case 'rule':
       return alone
-        ? { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, words: [...headline('One tower will fall', 'A spirit tells you where to go. Half the time, it lies.'), small('Survive 9 of 10 rounds to win.', { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] }
-        : { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, strip: strip(view.run, 'The runner'), words: headline('One tower will fall', 'One stranger knows which. They want you to fall.') }
+        ? { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, words: [...headline('One tower will fall', 'A spirit knows which. Half the time, it lies.'), small('Survive 9 of 10 rounds to win.', { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] }
+        : { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, strip: strip(view.run, 'The runner'), words: [...headline('One tower will fall', 'One stranger knows which. They want you to fall.'), small('Everyone else: guess TRUTH or LIE.', { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] }
     case 'searching': return { ...EMPTY, scene: 'searching', moment: 'giant-searches', words: headline('The giant looks again', 'Finding another stranger.'), strip: strip(view.run) }
     case 'picking':
       return { ...EMPTY, scene: 'picking', moment: 'name-stops', colour: view.picked.colour, words: [pickedName(view.picked.name, view.picked.colour)], strip: strip(view.run) }
     case 'secret':
       return { ...EMPTY, scene: 'secret', moment: 'stranger-knows', words: headline(`${view.picked.name} knows`, 'and is choosing what to tell you', view.picked.colour), strip: strip(view.run) }
     case 'faceoff': return faceoff(view.run, view.speaker, view.says)
-    case 'reveal': return part === 'told' ? told(view.run, view.outcome) : leap(view.run, view.outcome, part)
+    case 'reveal': return part === 'told' ? told(view.run, view.outcome, alone) : leap(view.run, view.outcome, part)
     case 'board': {
-      if (alone) return told(beforeResult(view.run), view.outcome)
+      if (alone) return told(beforeResult(view.run), view.outcome, alone)
       const { scene, flip } = landing(view.outcome)
       const { correct, wrong, leaders } = view
       // The giant's face is on the far side after a fall, so the list hangs over the hand instead.
       const side = view.outcome.mark === 'fell' ? 'left' : 'right'
       return {
         ...EMPTY, scene, flip, moment: 'crowd-result', qr: view.joinUrl, crowd: { correct, wrong, leaders, side }, strip: strip(view.run, tally(view.run.marks)),
-        words: [big('Best guesser plays next', { side: 'left', in: 3, bottom: 6, size: 4, width: 66, look: 'ink' })],
+        words: [...whatHappened(view.run, view.outcome), big('Best guesser plays next', { side: 'left', in: 3, bottom: 6, size: 4, width: 66, look: 'ink' })],
       }
     }
     case 'comeback': {
       const { goal } = view.run
       const last = plural(ROUNDS - view.run.round + 1, 'round')
       const [title, text] = goal.kind === 'comeback'
-        ? ['Comeback', `Survive ${goal.needed} of the last ${goal.left}.`]
+        ? ['Comeback', ['9 is gone. You can still', 'make a comeback.', `Survive ${goal.needed} of the last ${goal.left}.`]]
         : ['No more falls', goal.kind === 'no-more-falls' && goal.left === 1 ? 'Survive the last round.' : `Survive every round. ${last} left.`]
       return {
         ...EMPTY, scene: 'comeback', moment: goal.kind === 'comeback' ? 'comeback' : 'no-more-falls', strip: strip(view.run, `${last} left`),
@@ -157,7 +157,7 @@ function faceoff(run: Run, speaker: Speaker, says: Side): Beat {
     // The drawing points right with its face just off the middle, so everything else goes on the other side.
     return {
       ...base, scene: speaker.eyes === says ? 'spirit-looks-along' : 'spirit-looks-away', flip: says === 'left', eyes: speaker.eyes, speech: { says, card: null },
-      words: [small('Watch its eyes.', { side: 'left', in: 4, top: 18, size: 3, width: 30 })],
+      words: [small(['Its eyes sometimes', 'show the safe tower.'], { side: 'left', in: 4, top: 16.6, size: 2.8, width: 30 })],
     }
   }
   return { ...base, scene: 'faceoff', speech: { says, card: speaker.kind === 'person' ? speaker.badge : null } }
@@ -187,6 +187,13 @@ function leap(run: Run, outcome: Outcome, part: Exclude<Part, 'told'>): Beat {
   }
 }
 
+/** The whole round in three lines. It stays up with the crowd's board, so nobody has to remember who said what. */
+function whatHappened(run: Run, { speaker, says, choice, truthful, mark }: Outcome): readonly Word[] {
+  const name = nameOf(speaker)
+  // After a fall the crowd's list is on this side, so the lines hang under it.
+  return [small([`${name} said ${says.toUpperCase()}.`, `${run.runner.name} chose ${choice.toUpperCase()}.`, `${name} ${truthful ? 'told the truth' : 'lied'}.`], { side: 'left', in: 3, top: mark === 'fell' ? 27 : 2.8, size: 2.9, width: 36, look: 'ink' })]
+}
+
 /** A board already counts the round. This is the score from just before. */
 export const beforeResult = (run: Run): Run => ({ ...run, marks: run.marks.slice(0, -1) })
 
@@ -196,7 +203,7 @@ function landing({ mark, truthful, choice }: Outcome): { scene: SceneName & Mome
   return { scene: truthful ? 'truth-doubted' : 'lie-believed', flip: choice === 'right' }
 }
 
-function told(run: Run, outcome: Outcome): Beat {
+function told(run: Run, outcome: Outcome, alone: boolean): Beat {
   const { scene, flip } = landing(outcome)
   const marks = [...run.marks, outcome.mark]
   const safe = outcome.mark === 'safe'
@@ -204,6 +211,8 @@ function told(run: Run, outcome: Outcome): Beat {
     ...EMPTY, scene, flip, moment: scene, strip: strip(run, tally(marks), marks),
     words: [
       big([nameOf(outcome.speaker), outcome.truthful ? 'told the truth' : 'lied'], { side: 'left', in: 3, top: 2.8, size: outcome.truthful ? 4.6 : 5.8, width: safe ? 34 : 48, look: 'ink' }),
+      // Alone there is no board after this, so the round is summed up here.
+      ...(alone ? [small(`It said ${outcome.says.toUpperCase()}. You chose ${outcome.choice.toUpperCase()}.`, { side: 'left', in: 3, top: 17.5, size: 2.6, width: 36, look: 'ink' })] : []),
       safe ? big('Safe', { side: 'left', in: 36, bottom: 5.5, size: 10, width: 34 }) : big('You fell', { side: 'right', in: 3, bottom: 6, size: 8.4, width: 46 }),
     ],
   }

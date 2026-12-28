@@ -1,7 +1,7 @@
 /* One 16:9 picture that scales as a whole: 1cqw is a hundredth of its width. Held upright, the words move below the picture. */
 body { display: grid; place-items: center }
 .stage { container-type: size; position: relative; overflow: hidden; background: var(--ink); width: min(100vw, 100dvh * 16 / 9); aspect-ratio: 16 / 9 }
-.views, .view, .over, .back, .front, .scene, .film .shot { position: absolute; inset: 0; overflow: hidden }
+.views, .view, .over, .back, .front, .scene { position: absolute; inset: 0; overflow: hidden }
 .view { background: var(--ink) }
 .front { z-index: 1 }
 
@@ -17,17 +17,7 @@ body { display: grid; place-items: center }
 /* The giant's own eye stays orange. */
 .scene.keep-eye::after { top: 26% }
 
-.film .shot { opacity: 0 }
-.film.rolling .shot { animation: shot 10s linear both }
-.shot-hood img { object-position: 50% 30% }
-.shot-left img { transform: scale(2.5); transform-origin: 1% 84% }
-.shot-right img { transform: scale(2.5); transform-origin: 99% 84% }
-.shot-giant img { transform: scale(2); transform-origin: 50% 0 }
-.film.rolling .shot-platform { animation-delay: 2s }
-.film.rolling .shot-left { animation-delay: 4s }
-.film.rolling .shot-right { animation-delay: 6s }
-.film.rolling .shot-giant { animation-delay: 8s }
-@keyframes shot { 0% { opacity: 1; transform: scale(1.02) } 19.9% { opacity: 1; transform: scale(1.12) } 20%, 100% { opacity: 0; transform: scale(1.12) } }
+.opening canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
 
 .word { --size: 5; --width: 90; --in: 0; --fit: 1; position: absolute; width: calc(var(--width) * 1cqw); font-size: calc(var(--size) * var(--fit) * 1cqw); line-height: 1.12; color: var(--colour); text-shadow: 0 0 .5cqw var(--ink), 0 0 1.6cqw var(--ink) }
 /* The score lies over the bottom edge, so words that hang from there move up by a little. */
@@ -74,6 +64,9 @@ body { display: grid; place-items: center }
 .open .tower { width: 24cqw; padding: 2cqw 0; font-size: 5.4cqw; box-shadow: 0 0 0 .3cqw var(--ink) }
 /* No change under the mouse: it often rests on one tower, and that one must not look chosen. */
 .tower.chosen { box-shadow: 0 0 0 .3cqw var(--ink), 0 0 0 1.1cqw var(--burn) !important }
+/* Its place is kept dark, or the drawing would shine through. */
+.tower:disabled:not(.chosen) { opacity: 1; filter: none; background: #77726b; color: #2b2926 }
+.tower.chosen:disabled { opacity: 1; filter: none }
 
 .eyes { position: absolute; top: 23cqw; width: 25cqw; aspect-ratio: 3.4; overflow: hidden; border: .4cqw solid var(--paper); background: var(--ink) }
 .eyes.left { left: 4% }
@@ -109,6 +102,9 @@ body { display: grid; place-items: center }
 @media (max-aspect-ratio: 1/1) {
   .stage { width: 100vw; height: 100dvh; aspect-ratio: auto }
   .back { inset: 0 0 auto; height: 88cqw }
+  /* The opening is nothing but film, so it gets the whole phone and shows its whole width. */
+  [data-scene='opening'] .back { height: 100% }
+  .opening img, .opening canvas { object-fit: contain }
   .front { inset: 88cqw 0 0; overflow: visible; padding: 3cqw 5cqw calc(19cqw + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: safe center; align-items: center; gap: 3cqw }
   .words { display: contents }
   .front .word { position: static; margin: 0 !important; translate: none; width: 90cqw; font-size: calc(min(var(--size) * 2.1, 15) * var(--fit) * 1cqw) }
@@ -135,8 +131,6 @@ body { display: grid; place-items: center }
   .crowd p { font-size: 8cqw }
   .crowd li { font-size: 5.6cqw }
 }
-
-@media (prefers-reduced-motion: reduce) { .film .shot { display: none } }
 
 /* The leap: one picture at a time, and a film on top when there is one. */
 .leap .shot { position: absolute; inset: 0; overflow: hidden; visibility: hidden }

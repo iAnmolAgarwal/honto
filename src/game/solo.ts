@@ -4,15 +4,16 @@
  *   let game = newSolo(scores, Date.now(), Math.random)
  *   show(soloView(game)), then call soloTick again at soloWake(game)
  */
+import { OPENING } from '../opening/cues'
 import type { ScreenView, Side } from './contract'
 import { nextTimer, newBooth, playAgain, step } from './machine'
-import { SOLO_PACE, type DayRun, type Random, type State } from './state'
+import { SETTLE_MS, SOLO_PACE, type DayRun, type Random, type State } from './state'
 import { screenView } from './views'
 
 const YOU = 'you'
 /** What a host would press, and how long to wait first. Stages not listed end by themselves or wait for the player. */
-const PRESS_AFTER: Partial<Record<State['stage']['kind'], number>> = { opening: 10_000, rule: 5000, board: 1800 }
-const REVEAL_AFTER = 700
+const PRESS_AFTER: Partial<Record<State['stage']['kind'], number>> = { opening: OPENING.ends, rule: 5000, board: SETTLE_MS }
+const REVEAL_AFTER = 300
 
 /** Where the best scores are kept. In a browser that is `browserScores` from src/shared/scores.ts. */
 export interface ScoreStore {

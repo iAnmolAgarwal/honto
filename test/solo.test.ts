@@ -27,10 +27,9 @@ it('plays alone from start to score screen, keeps the score, and starts the next
   const scores = memory()
   const random = seeded(5)
   const first = play(newSolo(scores, 0, random), scores, 0, random, () => 'left')
-  expect([...first.screens]).toEqual(expect.arrayContaining(['opening', 'rule', 'new-round', 'picking', 'secret', 'faceoff', 'reveal', 'board', 'ending']))
+  expect([...first.screens]).toEqual(expect.arrayContaining(['opening', 'rule', 'new-round', 'picking', 'faceoff', 'reveal', 'board', 'ending']))
   expect(first.view.run.marks).toHaveLength(10)
   expect(scores.runs).toHaveLength(1)
-  expect(first.now).toBeLessThan(180_000)
 
   const again = soloPlayAgain(first.game, first.now, random)
   expect(soloView(again)).toMatchObject({ kind: 'opening', run: { marks: [], round: 1, goal: { kind: 'win' } } })
@@ -40,6 +39,16 @@ it('plays alone from start to score screen, keeps the score, and starts the next
 
   const reopened = newSolo(scores, second.now + 86_400_000, random)
   expect(reopened.today).toHaveLength(2)
+})
+
+it('takes less than three minutes with four seconds for every choice, however it goes', () => {
+  const scores: ScoreStore = { load: () => [], save: () => {} }
+  const lengths = Array.from({ length: 1500 }, (_, seed) => {
+    const random = seeded(seed)
+    return play(newSolo(scores, 0, random), scores, 0, random, () => (random() < 0.5 ? 'left' : 'right')).now / 1000
+  }).sort((a, b) => a - b)
+  console.log(`1500 solo games, 4 s a choice: ${lengths[0]!.toFixed(1)} to ${lengths.at(-1)!.toFixed(1)} s, middle ${lengths[750]!.toFixed(1)} s`)
+  expect(lengths.at(-1)).toBeLessThan(178)
 })
 
 it('gives a player who only follows the eyes a 4.6% chance, and a careless one 1.07%', () => {

@@ -7,7 +7,6 @@ import { connect, type Status } from '../shared/connect'
 import { booth, button, el, twoLines } from '../shared/dom'
 import { awakeCard, cardOf, statusCard, type Card, type Choice } from './cards'
 import { loadChime } from './chime'
-import { Hold } from './hold'
 
 /** The server ignores taps this soon after a change, because they were aimed at what was there before. So do the buttons. */
 const SETTLE_MS = 550
@@ -28,11 +27,10 @@ document.body.append(page)
 
 const awake = keepAwake(show)
 const chime = loadChime()
-const hold = new Hold((next) => { view = next; show() })
 const line = connect({
   role: 'phone',
   booth: booth(),
-  onView: (next, offset) => { clock = offset; hold.take(next) },
+  onView: (next, offset) => { clock = offset; view = next; show() },
   onStatus: (next) => {
     // Nothing has arrived yet, so this is still the first connection.
     status = next === 'reconnecting' && !view ? 'connecting' : next
@@ -114,7 +112,7 @@ function buttons(group: NonNullable<Card['buttons']>, same: boolean): HTMLElemen
     for (const node of nodes) node.disabled = true
     setTimeout(() => { for (const node of nodes) node.disabled = false }, SETTLE_MS)
   }
-  return el('div', `buttons ${group.kind}`, ...nodes)
+  return el('div', `buttons ${group.kind} ${group.kind === 'pair' && group.across ? 'across' : ''}`, ...nodes)
 }
 
 function tellTime(): void {

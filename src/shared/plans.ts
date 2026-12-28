@@ -2,7 +2,8 @@
  * What is heard at every moment of the game. To change a sound, change its line here.
  * Nothing in this file may depend on which tower falls before the moment that shows it, and it never sees where a spirit looks.
  */
-import { FILM, FILM_AT, SILENCE_MS, type Language } from './reveal'
+import { OPENING } from '../opening/cues'
+import { FILM, SILENCE_MS, timetable, type Language, type Telling } from './reveal'
 
 export type Moment =
   | 'waiting' | 'lobby' | 'opening' | 'rule'
@@ -53,6 +54,8 @@ export interface Listener {
   readonly alone: boolean
   readonly round: number
   readonly language: Language
+  /** How the reveal is told. Every other moment ignores it. */
+  readonly telling: Telling
 }
 
 export const EXTRAS: Readonly<Record<Extra, Clip>> = { 'someone-joined': 'tap', 'choice-locked': 'tap' }
@@ -69,12 +72,23 @@ const loud = (...clips: Plan['clips']): Plan => ({ music: [[0, 'loud']], clips }
 const quiet = (...clips: Plan['clips']): Plan => ({ music: [[0, 'quiet']], clips })
 const result = (...clips: Plan['clips']): Plan => ({ ...quiet(...clips), after: ['verdict-lie', 'verdict-truth'] })
 
-export function planOf(moment: Moment, { alone, round, language }: Listener): Plan {
+export function planOf(moment: Moment, { alone, round, language, telling }: Listener): Plan {
+  // Neither of these two depends on the mark, so any will do.
+  const { filmAt, rings } = timetable(telling, 'safe', alone, language)
+  const brief = telling.ending === 'short'
+  // Alone, the next round begins before the runner could answer.
+  const hurried = brief && alone
   switch (moment) {
     case 'waiting':
     case 'lobby':
     case 'crowd-result': return loud()
-    case 'opening': return loud([300, 'runner-breath'], [2200, 'crack'], [7300, 'giant-move'])
+    case 'opening': return {
+      music: [[0, 'quiet'], [OPENING.whipDown, 'loud'], [OPENING.hush, 'silent'], [OPENING.hit, 'peak']],
+      clips: [
+        [200, 'runner-breath'], [OPENING.eyeOpens, 'tap'], [OPENING.whipDown - 150, 'cloth'], [OPENING.stoneCracks, 'crack'], [OPENING.clothPasses - 250, 'cloth'], [OPENING.whipAcross - 150, 'cloth'],
+        [OPENING.giantRises, 'giant-move'], [OPENING.hit - FIST_LEAD, 'fist'], [OPENING.hit, 'collapse'], [OPENING.hit + 400, 'giant-breath'], [OPENING.brushWipes, 'cloth'], [OPENING.paperTears, 'crack'],
+      ],
+    }
     // A spirit isn't a stranger, so alone the giant only says the first line.
     case 'rule': return alone ? quiet([400, 'giant-tower']) : quiet([400, 'giant-tower'], [3400, 'giant-stranger'], [6600, 'giant-want'])
     case 'giant-searches': return quiet([0, 'giant-move'], [300, 'giant-another'])
@@ -85,18 +99,18 @@ export function planOf(moment: Moment, { alone, round, language }: Listener): Pl
     case 'says-right': return faceoff(alone, round)
     case 'giant-says-left': return quiet([300, 'giant-isayleft'], [6000, 'runner-breath'])
     case 'giant-says-right': return quiet([300, 'giant-isayright'], [6000, 'runner-breath'])
-    case 'leap': return quiet([0, 'reveal'], [FILM_AT + FILM.takeOff - 60, 'runner-effort'], [FILM_AT + FILM.takeOff, 'cloth'], [FILM_AT + FILM.hit - FIST_LEAD, 'fist'], [FILM_AT + FILM.hit, 'collapse'])
+    case 'leap': return quiet([0, 'reveal'], [filmAt + FILM.takeOff - 60, 'runner-effort'], [filmAt + FILM.takeOff, 'cloth'], [filmAt + FILM.hit - FIST_LEAD, 'fist'], [filmAt + FILM.hit, 'collapse'])
     case 'tower-holds': return { ...quiet(), after: ['leap'] }
     case 'tower-goes': return { ...quiet([150, 'runner-hurt']), after: ['leap'] }
-    case 'lands': return { music: [[0, 'silent']], clips: [[0, 'land'], [50, 'runner-land'], [0, 'burst']], after: ['leap', 'tower-holds'], quietBy: FILM.ends - FILM.landed }
-    case 'drops': return { music: [[0, 'silent']], clips: [], after: ['leap', 'tower-goes'], quietBy: FILM.ends - FILM.landed }
-    case 'quiet': return { music: [[0, 'silent']], clips: [[SILENCE_MS, VERDICTS[language].ask]] }
+    case 'lands': return { music: [[0, 'silent']], clips: [[0, 'land'], [50, 'runner-land'], [0, 'burst']], after: ['leap', 'tower-holds'], quietBy: rings }
+    case 'drops': return { music: [[0, 'silent']], clips: [], after: ['leap', 'tower-goes'], quietBy: rings }
+    case 'quiet': return { music: [[0, 'silent']], clips: brief ? [] : [[SILENCE_MS, VERDICTS[language].ask]] }
     case 'verdict-lie': return { music: [[0, 'silent']], clips: [[0, VERDICTS[language].lie], [0, 'verdict-blow']], after: ['quiet'] }
     case 'verdict-truth': return { music: [[0, 'silent']], clips: [[0, VERDICTS[language].truth], [0, 'verdict-blow']], after: ['quiet'] }
     case 'lie-caught':
-    case 'truth-believed': return result([0, 'giant-live'], [1500, 'runner-relief'])
-    case 'lie-believed': return result([0, 'giant-fall'], [2250, 'runner-liar'])
-    case 'truth-doubted': return result([0, 'giant-fall'], [2250, 'runner-wastrue'])
+    case 'truth-believed': return hurried ? result([0, 'giant-live']) : result([0, 'giant-live'], [1500, 'runner-relief'])
+    case 'lie-believed': return hurried ? result([0, 'giant-fall']) : result([0, 'giant-fall'], [2250, 'runner-liar'])
+    case 'truth-doubted': return hurried ? result([0, 'giant-fall']) : result([0, 'giant-fall'], [2250, 'runner-wastrue'])
     // The giant's sentence is longer than its screen, so it may run on into the new round.
     case 'comeback': return quiet([0, 'giant-comeback'], [5650, 'runner-notyet'])
     case 'no-more-falls': return quiet([200, 'giant-nomore'], [3800, 'runner-notyet'])

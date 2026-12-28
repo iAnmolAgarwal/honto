@@ -5,7 +5,7 @@
 import { ROUNDS, type Badge, type DayEntry, type HostView, type LeaderboardView, type Outcome, type PhoneView, type ResultRole, type Run, type ScreenView, type Speaker } from './contract'
 import { byRank, canPause, helpActions, isAwake, mayGuess, spiritCount, startPool } from './machine'
 import { SPIRITS } from './names'
-import { endingOf, goalOf, habitOf, isSafe, standings, survivedIn } from './scoring'
+import { endingOf, goalOf, habitOf, isSafe, marksOf, revealOf, standings, survivedIn } from './scoring'
 import { type DayRun, type PersonId, type Result, type RunStage, type RunState, type State, type Voice } from './state'
 
 const spiritBadge = (index: number): Badge => SPIRITS[index]!
@@ -33,7 +33,7 @@ const roundOf = (stage: RunStage): number => Math.max(1, stage.run.played.length
 function runView(stage: RunStage): Run {
   const falling = stage.kind === 'leap' || stage.kind === 'fall'
   const played = falling ? stage.run.played.slice(0, -1) : stage.run.played
-  return { runner: stage.run.badge, marks: played.map((round) => (isSafe(round) ? 'safe' : 'fell')), round: roundOf(stage), goal: goalOf(played) }
+  return { runner: stage.run.badge, marks: marksOf(played), round: roundOf(stage), goal: goalOf(played) }
 }
 
 const joined = (state: State): number => Object.values(state.people).filter((person) => !person.away?.gone).length
@@ -143,7 +143,7 @@ export function phoneView(state: State, id: PersonId): PhoneView | null {
       if (role === 'runner') return { kind: 'round-result', you, role: { kind: 'runner' }, outcome: outcomeOf(stage.result) }
       if (newcomer) return { kind: 'rule', you, role }
       const place = standings(state, run.runner).findIndex(([other]) => other === id) + 1
-      return { kind: 'rank', you, place, points, outOf: round }
+      return { kind: 'rank', you, place, points, outOf: round, last: resultRole(stage.result, id, role) }
     }
     case 'handover':
       if (stage.who === id) return { kind: 'offer', you, points }
@@ -182,7 +182,7 @@ function warnings(state: State): readonly Warning[] {
   const after = (ms: number, text: string): Warning => ({ at: stage.at + ms, text })
   switch (stage.kind) {
     case 'lobby': return joined(state) > 0 ? [after(45_000, 'Enough people? Start, or wait for more.')] : []
-    case 'opening':
+    case 'opening': return [after(18_000, 'The opening is over. Press NEXT.')]
     case 'rule': return [after(15_000, 'Everyone has seen it. Press NEXT.')]
     case 'called': return [after(12_000, `Call out for ${badgeOf(state, stage.who).name}. Not here? HELP picks someone else.`)]
     case 'secret': return [{ at: stage.deadline - 30_000, text: '30 seconds left. Do they need help?' }, { at: stage.deadline - 10_000, text: '10 seconds left' }]
@@ -256,8 +256,10 @@ function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
     case 'spirit': return press('WAIT', `${spiritBadge(stage.index).name} is thinking`, 'A spirit answers by itself')
     case 'faceoff': {
       const able = Object.keys(state.people).filter((id) => mayGuess(state, id) && (isAwake(state, id) || id in stage.guesses)).length
-      const note = `${Object.keys(stage.guesses).length} of ${able} have guessed`
-      return stage.choice ? press('REVEAL', `${stage.run.badge.name} has chosen`, note) : press('WAIT', `${stage.run.badge.name} is choosing`, note)
+      const guessed = `${Object.keys(stage.guesses).length} of ${able} have guessed`
+      if (stage.choice) return press('REVEAL', `${stage.run.badge.name} has chosen`, `REVEAL closes the guesses. ${guessed}.`)
+      const { voice } = stage.speech
+      return press('WAIT', `${stage.run.badge.name} is choosing`, voice.kind === 'person' ? `Bring ${voice.badge.name} to the runner. They must look each other in the eye. ${guessed}.` : `${guessed}.`)
     }
     case 'leap':
     case 'fall': return press('WAIT', 'Watch the towers', 'The crowd’s result comes by itself')
@@ -273,6 +275,7 @@ function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
 
 /** How long the big screen has been telling what it shows. The leap, the fall and the board are one story, and it begins at REVEAL. */
 export function elapsed({ stage, paused, pace }: State, now: number): number {
-  const before = stage.kind === 'fall' ? pace.leap : stage.kind === 'board' ? pace.leap + pace.fall : 0
+  const times = stage.kind === 'fall' || stage.kind === 'board' ? revealOf(stage.run.played, pace.alone) : null
+  const before = !times ? 0 : stage.kind === 'fall' ? times.told : times.over
   return before + Math.max(0, (paused?.at ?? now) - stage.at)
 }

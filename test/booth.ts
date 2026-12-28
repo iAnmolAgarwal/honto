@@ -1,6 +1,7 @@
 import type { Guess, HelpAction, HostView, PhoneMessage, PhoneView, ScreenView, Side } from '../src/game/contract'
 import { newBooth, nextTimer, step } from '../src/game/machine'
-import { BOOTH_PACE, type Command, type State } from '../src/game/state'
+import { FULL, timetable } from '../src/shared/reveal'
+import { type Command, type State } from '../src/game/state'
 import { hostView, leaderboardView, phoneView, screenView } from '../src/game/views'
 
 /** The same seed always plays the same game, so a failure can be replayed. */
@@ -92,7 +93,7 @@ export class Booth {
     this.wait(1000)
     this.tap(this.who('choose')!, { kind: 'choose', side })
     this.press()
-    this.wait(BOOTH_PACE.leap + BOOTH_PACE.fall + 1000)
+    this.wait(timetable(FULL, 'fell', false).over + 1000)
   }
 
   /** Plays the rest of the current round so that it ends the way the test wants, then presses NEXT. */
