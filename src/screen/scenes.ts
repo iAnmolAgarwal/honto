@@ -8,7 +8,7 @@ import type { Point } from '../shared/bubble'
 import { el } from '../shared/dom'
 import { picture, type Picture } from '../shared/pictures'
 import { opening } from '../opening/scene'
-import { FILM } from '../shared/reveal'
+import { FILM, WIND_UP } from '../shared/reveal'
 import type { Leap } from './beats'
 
 export interface Cue {
@@ -127,7 +127,12 @@ function leap(side: Side): () => Scene {
       play({ leap: now, at, filmAt }) {
         const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
         element.classList.toggle('dusty', now?.still === true)
-        if (!now) { showing(calm ? 'jump' : 'ready'); return }
+        if (!now) {
+          showing(calm ? 'jump' : 'ready')
+          // A short reveal comes into the film a little later. Both films go there now, so nothing has to jump when one of them starts, and which one it will be can't be told.
+          if (filmAt < 0) for (const each of Object.values(films)) if (each) each.currentTime = (WIND_UP.short.at - filmAt) / 1000
+          return
+        }
         if (!begun) {
           begun = true
           const wanted = films[now.how]
@@ -152,7 +157,7 @@ function leap(side: Side): () => Scene {
 /** Starts a film as far in as the story already is. A finished film stays on its last picture. */
 function roll(film: HTMLVideoElement, at: number, failed: () => void): void {
   const last = FILM.ends - 1000 / 24 / 2
-  if (at > 100 || film.currentTime > 0) film.currentTime = Math.max(0, Math.min(at, last)) / 1000
+  if (Math.abs(at - film.currentTime * 1000) > 100) film.currentTime = Math.max(0, Math.min(at, last)) / 1000
   // `stop` interrupts `play`, which isn't a failure.
   if (at < last) film.play().catch((error: unknown) => { if (!(error instanceof DOMException && error.name === 'AbortError')) failed() })
 }

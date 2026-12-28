@@ -68,7 +68,7 @@ body { display: grid; place-items: center }
 .tower:disabled:not(.chosen) { opacity: 1; filter: none; background: #77726b; color: #2b2926 }
 .tower.chosen:disabled { opacity: 1; filter: none }
 
-.eyes { position: absolute; top: 23cqw; width: 25cqw; aspect-ratio: 3.4; overflow: hidden; border: .4cqw solid var(--paper); background: var(--ink) }
+.eyes { position: absolute; top: 23.4cqw; width: 25cqw; aspect-ratio: 3.4; overflow: hidden; border: .4cqw solid var(--paper); background: var(--ink) }
 .eyes.left { left: 4% }
 .eyes.right { right: 4% }
 .eyes.flip { transform: scaleX(-1) }
@@ -101,11 +101,15 @@ body { display: grid; place-items: center }
 
 @media (max-aspect-ratio: 1/1) {
   .stage { width: 100vw; height: 100dvh; aspect-ratio: auto }
-  .back { inset: 0 0 auto; height: 88cqw }
+  .stage { --picture: 88cqw }
+  /* The face-off has the most to say, so on a short phone its picture gives way. */
+  [data-scene^='spirit'] { --picture: min(88cqw, 100cqh - 111cqw) }
+  [data-scene='waiting'] { --picture: min(88cqw, 100cqh - 102cqw) }
+  .back { inset: 0 0 auto; height: var(--picture) }
   /* The opening is nothing but film, so it gets the whole phone and shows its whole width. */
   [data-scene='opening'] .back { height: 100% }
   .opening img, .opening canvas { object-fit: contain }
-  .front { inset: 88cqw 0 0; overflow: visible; padding: 3cqw 5cqw calc(19cqw + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: safe center; align-items: center; gap: 3cqw }
+  .front { inset: var(--picture) 0 0; overflow: visible; padding: 3cqw 5cqw calc(19cqw + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: safe center; align-items: center; gap: 3cqw }
   .words { display: contents }
   .front .word { position: static; margin: 0 !important; translate: none; width: 90cqw; font-size: calc(min(var(--size) * 2.1, 15) * var(--fit) * 1cqw) }
   .word:not(.big) { font-size: calc(6cqw * var(--fit, 1)) }
@@ -114,13 +118,13 @@ body { display: grid; place-items: center }
   .title::before { display: none }
   .title img { height: 38cqw; margin: -22cqw auto 0 }
   .title span { font-size: 10cqw }
-  .speech, .speech.with-card, [data-scene^='spirit'] .speech { position: static; width: auto; height: auto; font-size: 13cqw; gap: 6cqw }
+  .speech, .speech.with-card, [data-scene^='spirit'] .speech { position: static; width: auto; height: auto; font-size: 12cqw; gap: 6cqw }
   .speech .card-name { font-size: 5.5cqw }
-  .eyes, .eyes.left, .eyes.right { position: relative; inset: auto; width: 76cqw; border-width: .8cqw }
+  .eyes, .eyes.left, .eyes.right { position: relative; inset: auto; width: 72cqw; flex: none; border-width: .8cqw }
   .towers { position: static; width: 100% }
   .towers:not(.open) { display: none }
   .towers.open { display: flex; gap: 4cqw }
-  .tower, .open .tower { position: static; flex: 1; width: auto; padding: 8cqw 0; font-size: 9.5cqw }
+  .tower, .open .tower { position: static; flex: 1; width: auto; padding: 7cqw 0; font-size: 9.5cqw }
   .table { position: static; font-size: 6cqw; text-align: center }
   .strip { height: calc(16cqw + env(safe-area-inset-bottom)); inset: auto 0 0; padding: 0 5cqw env(safe-area-inset-bottom); flex-wrap: wrap; align-content: center; gap: 1.5cqw 3cqw; font-size: 4.4cqw; position: absolute }
   .marks { order: 3; width: 100%; gap: 1.6cqw }

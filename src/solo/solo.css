@@ -2,6 +2,8 @@
 .controls button { pointer-events: auto }
 .go { position: absolute; right: 6%; bottom: 12%; width: 27cqw; padding: 2.6cqw 0; background: var(--paper); color: var(--ink); font-size: 6.4cqw; line-height: 1 }
 .go:hover { background: #fff }
+/* Its place is kept, or the drawing would shine through. */
+.go:disabled { opacity: 1; filter: none; background: #77726b; color: #2b2926; font-size: 4.6cqw; padding: 3.5cqw 0 }
 .go.again { right: 5%; bottom: 11%; width: 34cqw; padding: 1.6cqw 0; font-size: 4.2cqw }
 .go:focus-visible { outline-offset: .5cqw }
 .keys { white-space: nowrap; position: absolute; right: 6%; bottom: 5.5%; width: 27cqw; text-align: center; font-size: 2cqw; text-shadow: 0 0 .5cqw var(--ink), 0 0 1.2cqw var(--ink) }
@@ -12,6 +14,7 @@
 @media (max-aspect-ratio: 1/1) {
   .controls { inset: auto 0 calc(6cqw + env(safe-area-inset-bottom)); height: 24cqw }
   .go, .go.again { left: 5cqw; right: 5cqw; bottom: 9cqw; width: auto; padding: 6cqw 0; font-size: 12cqw }
+  .go:disabled { font-size: 9cqw; padding: 7.5cqw 0 }
   .go.again { bottom: 12cqw; padding: 5cqw 0; font-size: 9cqw }
   .front:has(.table) { padding-bottom: 44cqw; gap: 2cqw }
   .keys, [data-scene='rule'] .keys { left: 5cqw; right: 5cqw; translate: none; bottom: 0; width: auto; font-size: 4.4cqw }

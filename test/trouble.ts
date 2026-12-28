@@ -131,6 +131,7 @@ async function main(): Promise<void> {
   assert.ok(Math.abs(told - LEAP_MS) < 700, `phones were told after ${Math.round(told)} ms`)
   console.log(`A screen opened late joins at ${joined} ms. After an old save, phones are still told only after ${Math.round(told)} ms`)
 
+  await until('NEXT ROUND', () => host.view!.button.label === 'NEXT ROUND')
   await press(); await until('round 2', () => again.view?.kind === 'new-round')
   const second = await until('someone to be picked', () => crowd.find((phone) => phone.view?.kind === 'picked'))
   await sleep(600); second.send({ kind: 'accept-pick' })

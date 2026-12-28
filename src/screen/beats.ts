@@ -157,7 +157,7 @@ function faceoff(run: Run, speaker: Speaker, says: Side): Beat {
     // The drawing points right with its face just off the middle, so everything else goes on the other side.
     return {
       ...base, scene: speaker.eyes === says ? 'spirit-looks-along' : 'spirit-looks-away', flip: says === 'left', eyes: speaker.eyes, speech: { says, card: null },
-      words: [small(['Its eyes sometimes', 'show the safe tower.'], { side: 'left', in: 4, top: 16.6, size: 2.8, width: 30 })],
+      words: [small(['Its eyes sometimes', 'show the safe tower.'], { side: 'left', in: 4, top: 16.1, size: 2.7, width: 30 })],
     }
   }
   return { ...base, scene: 'faceoff', speech: { says, card: speaker.kind === 'person' ? speaker.badge : null } }

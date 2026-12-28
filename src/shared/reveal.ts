@@ -29,7 +29,7 @@ export function tellingOf(before: readonly Mark[], mark: Mark, short = SHORT_REV
 }
 
 /** When the film comes on, and how far into itself it is then. */
-const WIND_UP = { full: { at: 500, from: 0 }, short: { at: 100, from: 700 } } as const
+export const WIND_UP = { full: { at: 500, from: 0 }, short: { at: 100, from: 700 } } as const
 /** The sounds of the landing have faded this long after it, and the silence begins. The short one also leaves out the giant's question. */
 const RINGS_MS = { full: FILM.ends - FILM.landed, short: 600 } as const
 const QUESTION_MS = { full: 1600, short: 0 } as const
