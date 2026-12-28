@@ -1,4 +1,4 @@
-/** The big moment, in milliseconds from REVEAL: the leap, the hit, the landing, silence, the giant's question, the verdict, and only then the words and the true face. */
+/** The big moment, in milliseconds from REVEAL: the leap, the hit, the landing, silence, the giant's question, the verdict, in which its true face breaks out, and only then the words. */
 import { ROUNDS, WIN_AT, type Mark } from '../game/contract'
 
 /** The one switch for the rhythm. `false` tells every round at full length. */
