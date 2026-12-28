@@ -25,6 +25,10 @@ const RECONNECTING_MS = 3000
 const DEAD_LINE_MS = 60_000
 /** An alarm this late means the computer was asleep, not just busy. */
 const OVERSLEPT_MS = 8000
+/** On a busy computer the runtime's alarm now and then came seconds late. After this long the booth's own timer steps in. */
+const ALARM_SLACK_MS = 300
+/** Worth a line in the server's log. */
+const LATE_MS = 1500
 /** More than any booth needs. It stops one visitor from opening lines without end, and a full hall can never shut out the host or the big screen. */
 const MOST_LINES: Readonly<Record<Role, number>> = { phone: 900, screen: 20, leaderboard: 20, host: 5 }
 /** Phone messages are filled up to a multiple of this, so their length says nothing about a secret. */
@@ -38,6 +42,7 @@ export class Booth extends DurableObject<Env> {
   private readonly lines = new Map<WebSocket, Line>()
   private state: State
   private alarmAt: number | null = null
+  private spare: number | null = null
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -95,7 +100,11 @@ export class Booth extends DurableObject<Env> {
   override async webSocketClose(socket: WebSocket): Promise<void> { this.wakeUp(); this.hangUp(socket) }
   override async webSocketError(socket: WebSocket): Promise<void> { this.wakeUp(); this.hangUp(socket) }
 
-  override async alarm(): Promise<void> {
+  override async alarm(): Promise<void> { this.ring('alarm') }
+
+  private ring(by: 'alarm' | 'spare timer'): void {
+    const late = this.alarmAt === null ? 0 : Date.now() - this.alarmAt
+    if (late > LATE_MS) console.warn(`The clock is late by ${late} ms, rung by the ${by}, in ${this.state.stage.kind}`)
     this.wakeUp()
     this.alarmAt = null
     this.dropDeadLines()
@@ -190,6 +199,8 @@ export class Booth extends DurableObject<Env> {
     if (this.alarmAt !== null && this.alarmAt <= at) return
     this.alarmAt = at
     void this.ctx.storage.setAlarm(at)
+    clearTimeout(this.spare)
+    this.spare = setTimeout(() => this.ring('spare timer'), at - now + ALARM_SLACK_MS)
   }
 }
 
