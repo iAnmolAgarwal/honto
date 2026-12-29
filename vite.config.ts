@@ -69,7 +69,7 @@ function song(): Plugin {
 // While working on a page, run `npm run booth` and `npm run dev` side by side. The page then reloads by itself and talks to the real server.
 export default defineConfig({
   plugins: [offline(), song()],
-  define: { __HAS_SONG__: JSON.stringify(HAS_SONG) },
+  define: { __HAS_SONG__: JSON.stringify(HAS_SONG), __SERVER__: JSON.stringify(process.env.HONTO_SERVER ?? '') },
   build: { rolldownOptions: { input: pages.map((page) => `${page}.html`) } },
   server: { proxy: { '/ws': { target: 'ws://127.0.0.1:8787', ws: true } } },
 })

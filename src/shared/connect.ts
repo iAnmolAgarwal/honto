@@ -21,6 +21,12 @@ export interface Options<R extends Role> {
   readonly onStatus?: (status: Status) => void
 }
 
+declare const __SERVER__: string
+
+/** The booth's server. A booth serves its own pages, so it is where the page came from. The public site keeps its pages somewhere else and says at build time where the server is. */
+export const serverAt = (named: string, page: { readonly protocol: string; readonly host: string }): string =>
+  named || `${page.protocol === 'https:' ? 'wss' : 'ws'}://${page.host}`
+
 const RETRY_MS = [200, 500, 1000, 2000]
 const SILENT_MS = 3000
 const DEAD_MS = 7000
@@ -28,7 +34,7 @@ const DEAD_MS = 7000
 export function connect<R extends Role>(options: Options<R>): { send(message: Devices[R]['message']): void; close(): void } {
   const { role, booth, onView, onStatus } = options
   const query = role === 'phone' ? `?token=${myToken()}` : role === 'host' ? `?key=${encodeURIComponent(options.key ?? '')}` : ''
-  const address = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/${booth}/${role}${query}`
+  const address = `${serverAt(__SERVER__, location)}/ws/${booth}/${role}${query}`
   let socket: WebSocket | null = null
   let version = 0
   let heard = 0

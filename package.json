@@ -11,7 +11,8 @@
     "test": "vitest run",
     "booth": "node src/server/start-booth.mjs",
     "live": "node test/live.ts",
-    "trouble": "node test/trouble.ts"
+    "trouble": "node test/trouble.ts",
+    "publish": "node src/server/publish.mjs"
   },
   "dependencies": {
     "qrcode": "^1.5.4",
