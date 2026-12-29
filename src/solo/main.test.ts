@@ -160,7 +160,7 @@ it('round one waits until it can be told, whoever skips or not, and the rule sta
   expect(now().kind).toBe('rule')
   await wait(600)
   page.buttons['Skip']!()
-  await wait(7000)
+  await wait(30_000)
   expect(now().kind).toBe('rule')
   page.ready = true
   await wait(100)

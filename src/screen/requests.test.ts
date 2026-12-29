@@ -230,9 +230,11 @@ it('decides once whether films will come in time, so no line is wasted on half o
 })
 
 it('on a line that is too slow for films the drawings are complete before the first choice', async () => {
-  const slow = await visit(1, { mbit: 4 }, true)
-  const drawn = ['leap', 'leap-left', 'safe', 'safe-truth', 'fallen', 'fallen-truth', 'left/safe', 'left/safe-truth', 'left/fallen', 'left/fallen-truth'].map((name) => `/pictures/${name}.webp`)
-  expect(before(slow, slow.chosen).map(([, url]) => url)).toEqual(expect.arrayContaining(drawn))
+  for (const mbit of [3, 4, 7]) {
+    const slow = await visit(1, { mbit }, true)
+    const drawn = ['leap', 'leap-left', 'safe', 'safe-truth', 'fallen', 'fallen-truth', 'left/safe', 'left/safe-truth', 'left/fallen', 'left/fallen-truth'].map((name) => `/pictures/${name}.webp`)
+    expect(before(slow, slow.chosen).map(([, url]) => url)).toEqual(expect.arrayContaining(drawn))
+  }
 })
 
 it('never fetches anything twice, nor what one player never sees', async () => {

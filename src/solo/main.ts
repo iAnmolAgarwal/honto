@@ -18,8 +18,10 @@ import { keepOffline } from './keep'
 
 /** A key held down, or the second half of a double click, must not run on into the next screen. */
 const SETTLE_MS = 350
-/** On a slow line somebody waits for the opening or the first round, but never longer than this. */
+/** On a slow line somebody waits for the opening, but never longer than this. Without it the still picture tells it. */
 const PATIENCE_MS = 10_000
+/** A round needs its pictures, or the big moment would be empty. This only ends the wait on a line that has stopped answering. */
+const ROUND_PATIENCE_MS = 45_000
 
 dress()
 calmStyles()
@@ -78,7 +80,7 @@ function next(): void {
   else onward((run) => soloSkip(run, now(), Math.random))
 }
 
-const patiently = (ready: Promise<void>): Promise<void> => Promise.race([ready, new Promise<void>((resolve) => { setTimeout(resolve, PATIENCE_MS) })])
+const patiently = (ready: Promise<void>, ms: number): Promise<void> => Promise.race([ready, new Promise<void>((resolve) => { setTimeout(resolve, ms) })])
 
 function begin(): void {
   if (menus.open || !settled() || loading) return
@@ -95,7 +97,7 @@ function open(begun = (): void => {}): void {
   if (!awake) { awake = true; keepAwake() }
   play.textContent = 'Loading'
   play.disabled = true
-  void patiently(stage.opens()).then(() => {
+  void patiently(stage.opens(), PATIENCE_MS).then(() => {
     loading = false
     menus.home.inert = false
     play.disabled = false
@@ -112,7 +114,7 @@ function onward(move: (run: State) => State): void {
   if (kind !== 'rule' || stage.ready) { update(move(game)); return }
   const mine = waits = {}
   showControls()
-  void patiently(stage.hurry()).then(() => {
+  void patiently(stage.hurry(), ROUND_PATIENCE_MS).then(() => {
     if (waits !== mine) return
     waits = null
     showControls()
