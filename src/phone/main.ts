@@ -3,7 +3,7 @@ import './phone.css'
 import type { PhoneView } from '../game/contract'
 import { keepAwake } from '../shared/awake'
 import { claim, type Bubble } from '../shared/bubble'
-import { connect, type Status } from '../shared/connect'
+import { connect, publicServer, type Refusal, type Status } from '../shared/connect'
 import { booth, button, el, twoLines } from '../shared/dom'
 import { awakeCard, cardOf, statusCard, timeLeft, type Card, type Choice } from './cards'
 import { loadChime } from './chime'
@@ -12,9 +12,13 @@ import { loadChime } from './chime'
 const SETTLE_MS = 550
 const LONG_AWAY_MS = 15_000
 
+/** On https a phone stays awake without being asked. But one that was never tapped can't buzz or chime, and then the first person the giant picks may never notice. */
+const NEEDS_A_TAP = location.protocol === 'https:'
+
 let view: PhoneView | null = null
 let clock = 0
-let status: Status | 'connecting' = 'connecting'
+let status: Status | Refusal | 'connecting' = 'connecting'
+let tapped = false
 let longAway = false
 let away: ReturnType<typeof setTimeout> | undefined = setTimeout(stillAway, LONG_AWAY_MS)
 let shown = ''
@@ -25,6 +29,7 @@ page.ariaLive = 'polite'
 document.body.append(page)
 
 const awake = keepAwake(show)
+if (NEEDS_A_TAP) document.addEventListener('click', () => { if (!tapped) { tapped = true; show() } })
 const chime = loadChime()
 const line = connect({
   role: 'phone',
@@ -46,13 +51,34 @@ function stillAway(): void { longAway = true; show() }
 
 function press({ send }: Choice): void {
   if (send === 'use-this-one') location.reload()
-  // The tap itself starts the video: see shared/awake.ts.
+  // The tap itself is what was needed: see shared/awake.ts and NEEDS_A_TAP.
   else if (send !== 'stay-awake') line.send(send)
 }
 
+function tapCard(view: PhoneView): Card | null {
+  if (awake.needsTap()) return awakeCard(view)
+  const card = NEEDS_A_TAP && !tapped ? awakeCard(view) : null
+  return card && { ...card, text: 'Tap once, so this phone can call you.' }
+}
+
+/** What the phone says while there is no game to show. */
+function problemCard(): Card | null {
+  const plain = { tone: 'ink', colour: '#f7f1e9' } as const
+  switch (status) {
+    case 'no-booth':
+    case 'wrong-key': return { ...plain, title: 'No game here', text: 'Scan the code on the big screen again.' }
+    case 'over': return { ...plain, title: 'Game closed', text: 'Nobody played for a long time. The big screen can open a new game.' }
+    case 'full': return { ...plain, title: 'It’s full', text: 'Keep this page open. You join when there is room.' }
+    case 'too-fast': return { ...plain, title: 'Too many taps', text: 'Wait a moment, then go on.', buttons: { kind: 'one', choice: { label: 'Go on', send: 'use-this-one' } } }
+    default: {
+      const card = statusCard(status, view?.you.colour ?? null, longAway)
+      return card && longAway && publicServer() ? { ...card, text: 'Still connecting. Is your internet on?' } : card
+    }
+  }
+}
+
 function show(): void {
-  const problem = statusCard(status, view?.you.colour ?? null, longAway)
-  const card = problem ?? (view && ((awake.needsTap() && awakeCard(view)) || cardOf(view)))
+  const card = problemCard() ?? (view && (tapCard(view) ?? cardOf(view)))
   if (!card) return
   const key = JSON.stringify(card)
   if (key === shown) return
