@@ -19,7 +19,8 @@ vi.mock('../shared/dom', async (original) => {
   }
   return { ...await original<typeof import('../shared/dom')>(), booth: () => 'main', el, button: (look: string, _press: () => void, ...children: readonly unknown[]) => el('button', look, ...children) }
 })
-vi.mock('../shared/connect', () => ({
+vi.mock('../shared/connect', async (original) => ({
+  ...await original<typeof import('../shared/connect')>(),
   connect: ({ onView, onStatus }: { onView: (view: PhoneView, clock: number) => void; onStatus: (status: string) => void }) => { phone.show = (view, clock) => { onStatus('live'); onView(view, clock) }; return { send() {}, close() {} } },
 }))
 vi.mock('../shared/awake', () => ({ keepAwake: () => ({ needsTap: () => false }) }))
@@ -30,6 +31,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 it('makes the whole card fit again when the last twenty seconds appear, and counts down to one second', async () => {
   vi.useFakeTimers({ now: 1_000_000 })
   vi.stubGlobal('document', { body: { append() {} }, documentElement: { dataset: {}, style: { setProperty() {} } }, fonts: { ready: Promise.resolve() }, addEventListener() {} })
+  vi.stubGlobal('location', { protocol: 'http:', search: '' })
   vi.stubGlobal('getComputedStyle', () => ({ paddingLeft: '0', paddingRight: '0' }))
   vi.stubGlobal('ResizeObserver', class { observe() {} })
   await import('./main')

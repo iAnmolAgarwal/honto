@@ -20,10 +20,10 @@ vi.mock('../shared/dom', async (original) => ({
   button: (_look: string, onPress: () => void, label: string) => { page.buttons[label] = onPress; return { hidden: false, disabled: false, textContent: label } },
   el: (_tag: string, look: string) => (look === 'keys' ? page.hint : {}),
 }))
-vi.mock('../screen/films', () => ({ fetchFilms: () => Promise.resolve() }))
+vi.mock('../screen/films', async (original) => ({ ...await original<typeof import('../screen/films')>(), fetchFilms: () => Promise.resolve() }))
 vi.mock('../shared/awake', () => ({ keepAwake: () => {} }))
 vi.mock('../shared/sound', () => ({ extraSound: () => {}, loadSounds: () => Promise.resolve(), muteButton: () => ({}) }))
-vi.mock('../shared/calm', () => ({ calmStyles: () => {} }))
+vi.mock('../shared/calm', () => ({ calm: () => false, calmStyles: () => {} }))
 vi.mock('../shared/world', () => ({ dress: () => {}, WORLD: 'ink', WORLDS: { ink: { films: null } } }))
 
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
