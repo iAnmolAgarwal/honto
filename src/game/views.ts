@@ -71,7 +71,7 @@ export function screenView(state: State, joinUrl: string): ScreenView {
     case 'called':
     case 'secret': return { kind: stage.kind, run, picked: badgeOf(state, stage.who), limit: stage.deadline - stage.at }
     case 'spirit': return { kind: 'secret', run, picked: spiritBadge(stage.index), limit: null }
-    case 'faceoff': return { kind: 'faceoff', run, speaker: speakerOf(stage.speech.voice), says: stage.speech.says }
+    case 'faceoff': return { kind: 'faceoff', run, speaker: speakerOf(stage.speech.voice), says: stage.speech.says, chosen: stage.choice !== null }
     case 'leap':
     case 'fall': return { kind: 'reveal', run, outcome: outcomeOf(stage.result) }
     case 'board': {

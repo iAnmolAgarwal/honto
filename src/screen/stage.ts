@@ -143,7 +143,10 @@ export class Stage {
     if (beat.speech && this.bubble) {
       // Let the short ink wipe clear both speakers before the balloon opens.
       if (WORLD === 'ink' && before?.scene === 'secret') this.bubble.element.style.setProperty('--speech-delay', '270ms')
-      parts.push(speech(this.bubble, beat.speech))
+      const hangs = speech(this.bubble, beat.speech)
+      // Something else has changed. The bubble is up already, so it doesn't open again.
+      hangs.classList.toggle('said', before?.scene === beat.scene)
+      parts.push(hangs)
     }
     if (beat.words.length > 0) parts.push(words)
     if (beat.eyes) parts.push(eyes(beat, this.eyes[beat.scene === 'spirit-looks-along' ? 'along' : 'away']))
@@ -159,12 +162,12 @@ export class Stage {
     if (beat.towers) parts.push(this.towers())
     if (beat.qr) { const code = qrCode(beat.qr); code.classList.toggle('large', beat.scene === 'waiting'); if (beat.crowd) code.classList.add(flipped('right', beat.flip)); parts.push(code) }
     if (beat.strip) {
-      const { name, marks } = beat.strip
+      const { name, marks, does } = beat.strip
       const boxes = Array.from({ length: ROUNDS }, (_, i) => el('i', marks[i] ?? ''))
       const row = el('div', 'marks', ...boxes)
       row.role = 'img'
       row.ariaLabel = `${marks.filter((mark) => mark === 'safe').length} safe, ${marks.filter((mark) => mark === 'fell').length} fallen`
-      parts.push(el('div', 'strip', el('b', '', name), row))
+      parts.push(el('div', 'strip', el('b', '', name), does ? el('span', does === 'has chosen' ? 'chosen' : '', does) : null, row))
     }
     return parts
   }

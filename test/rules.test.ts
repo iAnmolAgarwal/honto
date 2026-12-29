@@ -225,6 +225,20 @@ describe('guessing and points', () => {
     expect(booth.phone(late)).toMatchObject({ role: { guess: 'truth' } })
     expect(booth.phone(tooLate)).toMatchObject({ role: { guess: null, correct: false } })
   })
+  it('the big screen says that the runner has chosen when the host’s phone does, and looks the same for both towers', () => {
+    const screens = (['left', 'right'] as const).map((side) => {
+      const booth = new Booth(crowd)
+      booth.start('p0')
+      booth.untilFaceoff()
+      expect(booth.screen).toMatchObject({ kind: 'faceoff', chosen: false })
+      expect(booth.host.now).toContain('is choosing')
+      booth.tap('p0', { kind: 'choose', side })
+      expect(booth.screen).toMatchObject({ chosen: true })
+      expect(booth.host.now).toContain('has chosen')
+      return booth.screen
+    })
+    expect(screens[0]).toEqual(screens[1])
+  })
   it('gives one point for a correct guess, and one to the picked person if the runner falls', () => {
     for (const end of ['safe', 'fell'] as const) {
       const booth = new Booth(crowd)

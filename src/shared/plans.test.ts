@@ -70,7 +70,7 @@ it('the opening goes silent before the giant rises, and hits with the song', () 
 
 it('a face-off sounds the same wherever a spirit looks', () => {
   for (const says of ['left', 'right'] as const) {
-    const moments = (['left', 'right'] as const).map((eyes) => beatOf({ kind: 'faceoff', run, says, speaker: { kind: 'spirit', badge, eyes } }, { alone: true, part: 'ready', films: true }).moment)
+    const moments = (['left', 'right'] as const).map((eyes) => beatOf({ kind: 'faceoff', run, says, chosen: false, speaker: { kind: 'spirit', badge, eyes } }, { alone: true, part: 'ready', films: true }).moment)
     expect(moments[0]).toBe(moments[1])
   }
   for (const alone of [true, false]) for (const round of [1, 2, 3, 10]) expect(planOf('says-left', listener({ alone, round }))).toEqual(planOf('says-right', listener({ alone, round })))

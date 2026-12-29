@@ -92,6 +92,7 @@ body { display: grid; place-items: center; padding: var(--room-top) var(--room-r
     animation: speak 240ms ease-out var(--speech-delay, 0ms) backwards;
   }
 }
+@media (prefers-reduced-motion: no-preference) { :root:not(.calm-pictures) .stage .speech.said .voice { animation: none } }
 @keyframes speak {
   from { transform: scale(.54, .74); opacity: 0 }
   35% { opacity: 1 }
@@ -145,6 +146,9 @@ body { display: grid; place-items: center; padding: var(--room-top) var(--room-r
 
 .strip { position: absolute; inset: auto 0 0; height: 4.3cqw; padding: 0 2cqw; display: flex; align-items: center; gap: 1.4cqw; background: var(--ink); font-size: 2.1cqw; font-weight: 800 }
 .strip b { text-transform: uppercase }
+/* Everybody waits for the runner, so it has to be read from the back row. */
+@media (aspect-ratio > 1/1) { .strip:has(span) { gap: .8cqw; font-size: 2.8cqw } }
+.strip .chosen { color: var(--warn) }
 .strip .marks { margin-left: auto }
 .marks { display: flex; gap: .7cqw }
 .marks i { width: 2.4cqw; height: 2.4cqw; border: .25cqw solid var(--paper); display: grid; place-items: center }

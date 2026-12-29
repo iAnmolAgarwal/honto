@@ -42,7 +42,7 @@ it('the score takes the new mark only when the tower has fallen', () => {
 })
 
 it('a spirit points where it says and looks where its eyes go', () => {
-  const beat = (says: Side, eyes: Side) => beatOf({ kind: 'faceoff', run, says, speaker: { kind: 'spirit', badge, eyes } }, { alone: true, part: 'leap', films: false })
+  const beat = (says: Side, eyes: Side) => beatOf({ kind: 'faceoff', run, says, chosen: false, speaker: { kind: 'spirit', badge, eyes } }, { alone: true, part: 'leap', films: false })
   expect(beat('right', 'left')).toMatchObject({ scene: 'spirit-looks-away', flip: false })
   expect(beat('left', 'right')).toMatchObject({ scene: 'spirit-looks-away', flip: true })
   expect(beat('left', 'left')).toMatchObject({ scene: 'spirit-looks-along', flip: true })
@@ -108,4 +108,13 @@ it('does not tell a solo winner with one fall that they saw through everybody', 
   const words = (alone: boolean) => beatOf({ kind: 'ending', run, ending: 'win', survived: 9, rank: 1, today: [] }, { alone, part: 'ready', films: true }).words.map(({ lines }) => lines.join(' '))
   expect(words(true)).toEqual(['9/10', 'You beat the spirits'])
   expect(words(false)).toEqual(['9/10', 'You beat the crowd'])
+})
+
+it('says that the runner is choosing and has chosen, and changes nothing else', () => {
+  const beat = (chosen: boolean, alone = false) => beatOf({ kind: 'faceoff', run, says: 'left', chosen, speaker: person }, { alone, part: 'ready', films: true })
+  expect(beat(false).strip).toMatchObject({ name: 'Night Wolf', does: 'is choosing' })
+  expect(beat(true)).toEqual({ ...beat(false), strip: { ...beat(false).strip, does: 'has chosen' } })
+  // Alone nobody waits for anybody else.
+  expect(beat(true, true)).toEqual(beat(false, true))
+  expect(beat(true, true).strip).not.toHaveProperty('does')
 })

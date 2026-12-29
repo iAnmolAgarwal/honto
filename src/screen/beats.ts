@@ -32,8 +32,13 @@ export interface Speech {
   readonly card: Badge | null
 }
 
-/** The runner on the left and their ten rounds on the right. No words: the boxes say it all. */
-export interface Strip { readonly name: string; readonly marks: readonly Mark[] }
+/** The runner on the left and their ten rounds on the right. */
+export interface Strip {
+  readonly name: string
+  readonly marks: readonly Mark[]
+  /** What the runner is doing, right after the name. Only while everybody waits for them. */
+  readonly does?: 'is choosing' | 'has chosen'
+}
 
 export interface Beat {
   readonly scene: SceneName
@@ -134,7 +139,7 @@ function tell(view: ScreenView, { alone, part, films, waited = 0 }: Told): Beat 
         words: [...headline(`${view.picked.name} knows`, 'which tower will fall', view.picked.colour), ...(left ? [small(left, { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] : [])],
       }
     }
-    case 'faceoff': return faceoff(view.run, view.speaker, view.says)
+    case 'faceoff': return faceoff(view.run, view.speaker, view.says, alone ? {} : { does: view.chosen ? 'has chosen' : 'is choosing' })
     case 'reveal': return part === 'told' ? told(view.run, view.outcome, alone, films) : leap(view.run, view.outcome, part, alone, films)
     case 'board': {
       if (alone) return told(beforeResult(view.run), view.outcome, alone, films)
@@ -188,8 +193,8 @@ export function spinning(beat: Beat, name: string): Beat {
 
 const pickedName = (name: string, colour: string): Word => big(twoLines(name), { side: 'left', in: 4, top: 14, size: 10.5, width: 41, colour })
 
-function faceoff(run: Run, speaker: Speaker, says: Side): Beat {
-  const base = { ...EMPTY, moment: `says-${says}`, towers: true, strip: strip(run) } as const
+function faceoff(run: Run, speaker: Speaker, says: Side, runner: Pick<Strip, 'does'>): Beat {
+  const base = { ...EMPTY, moment: `says-${says}`, towers: true, strip: { ...strip(run), ...runner } } as const
   if (speaker.kind === 'spirit') {
     // The drawing points right. The bubble hangs on the side it names, and the eyes on the free side.
     return {

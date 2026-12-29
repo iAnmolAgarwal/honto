@@ -73,7 +73,8 @@ export type ScreenView =
   | { readonly kind: 'called'; readonly run: Run; readonly picked: Badge; readonly limit: number }
   /** A spirit has no `limit`, because it always answers. */
   | { readonly kind: 'secret'; readonly run: Run; readonly picked: Badge; readonly limit: number | null }
-  | { readonly kind: 'faceoff'; readonly run: Run; readonly speaker: Speaker; readonly says: Side }
+  /** `chosen` says that the runner has locked a tower, never which one. The host's phone says it at the same moment. */
+  | { readonly kind: 'faceoff'; readonly run: Run; readonly speaker: Speaker; readonly says: Side; readonly chosen: boolean }
   | { readonly kind: 'reveal'; readonly run: Run; readonly outcome: Outcome }
   | { readonly kind: 'board'; readonly run: Run; readonly outcome: Outcome; readonly correct: number; readonly wrong: number; /* people only */ readonly leaders: readonly Standing[]; readonly joinUrl: string }
   | { readonly kind: 'comeback'; readonly run: Run }

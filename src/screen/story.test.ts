@@ -105,7 +105,7 @@ it('a page that opens in the middle of the big moment joins in there, and ends w
 })
 
 it('a page that opens late does not start sounds that are long over', () => {
-  story.show({ kind: 'faceoff', run, speaker: { kind: 'person', badge }, says: 'left' }, 14_000)
+  story.show({ kind: 'faceoff', run, speaker: { kind: 'person', badge }, says: 'left', chosen: false }, 14_000)
   expect(drawn[0]!.now.heardFor).toBe(14_000)
 })
 
