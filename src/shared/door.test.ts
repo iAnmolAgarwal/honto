@@ -60,6 +60,32 @@ it('begins with a group when the one before it is here, or lost', async () => {
   expect(asked.at(-1)).toBe('/d.webp')
 })
 
+it('counts what has arrived of a file that is still coming, and forgets it when the line breaks', async () => {
+  let send!: ReadableStreamDefaultController<Uint8Array>
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response(new ReadableStream({ start(to) { send = to } }))))
+  door.inOrder([['/a.mp4', '/b.mp4']])
+  await quiet()
+  const film = door.bytes('/b.mp4')
+  send.enqueue(new Uint8Array(700))
+  await vi.advanceTimersByTimeAsync(100)
+  expect([door.arrived(['/a.mp4']), door.arrived(['/b.mp4']), door.arrived(['/a.mp4', '/b.mp4'])]).toEqual([0, 700, 700])
+  expect(door.speed()).toBeGreaterThan(0)
+  expect(door.here(['/b.mp4'])).toBe(false)
+  send.enqueue(new Uint8Array(300))
+  send.close()
+  expect((await film).size).toBe(1000)
+  expect(door.arrived(['/b.mp4'])).toBe(1000)
+
+  door.inOrder([['/c.mp4']])
+  await quiet()
+  send.enqueue(new Uint8Array(500))
+  await quiet()
+  expect(door.arrived(['/c.mp4'])).toBe(500)
+  send.error(new TypeError('no network'))
+  await quiet()
+  expect(door.arrived(['/c.mp4'])).toBe(0)
+})
+
 it('gives the line to two films or to many sounds', () => {
   door.inOrder([['/a.mp4', '/b.part', '/c.mp4', '/d.mp3']])
   expect(asked).toEqual(['/a.mp4', '/b.part'])

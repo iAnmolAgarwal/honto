@@ -9,6 +9,8 @@ interface File {
   readonly miss: (why: unknown) => void
   state: 'waiting' | 'coming' | 'here' | 'lost'
   tries: number
+  /** How many bytes of it have arrived. */
+  came: number
   stop: AbortController | null
 }
 const files = new Map<string, File>()
@@ -43,7 +45,7 @@ function file(url: string): File {
   let take!: File['take'], miss!: File['miss']
   const blob = new Promise<Blob>((resolve, reject) => { take = resolve; miss = reject })
   blob.catch(() => { /* whoever waits for it hears of it */ })
-  const made: File = { blob, take, miss, state: 'waiting', tries: 0, stop: null }
+  const made: File = { blob, take, miss, state: 'waiting', tries: 0, came: 0, stop: null }
   files.set(url, made)
   return made
 }
@@ -56,11 +58,19 @@ async function get(url: string, it: File): Promise<void> {
   try {
     const answer = await fetch(url, { signal: stop.signal })
     if (!answer.ok) { it.tries = TRIES; throw new Error(`${url}: ${answer.status}`) }
-    const blob = await answer.blob()
-    line.bytes += blob.size
+    const parts: BlobPart[] = []
+    for (const reader = answer.body!.getReader(); ;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      parts.push(value)
+      it.came += value.length
+      line.bytes += value.length
+    }
+    const blob = new Blob(parts, { type: answer.headers.get('content-type') ?? '' })
     it.state = 'here'
     it.take(blob)
   } catch (why) {
+    it.came = 0
     // Called off, because something else comes first now. That was no try.
     if (stop.signal.aborted) { it.tries--; it.state = 'waiting' }
     else if (list && it.tries < TRIES) { it.state = 'waiting'; it.stop = null; counts(-1); setTimeout(pass, AGAIN_MS * it.tries); return }
@@ -110,6 +120,8 @@ export function hold(still: boolean): void {
   pass()
 }
 
+/** How many bytes of these have arrived, half-loaded ones included. */
+export const arrived = (urls: readonly string[]): number => urls.reduce((sum, url) => sum + (files.get(url)?.came ?? 0), 0)
 export const here = (urls: readonly string[]): boolean => urls.every((url) => files.get(url)?.state === 'here')
 /** They have come, or never will. */
 export const over = (urls: readonly string[]): boolean => urls.every((url) => ['here', 'lost'].includes(files.get(url)?.state ?? ''))

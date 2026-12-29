@@ -2,12 +2,12 @@
 import type { Cue, Scene } from '../screen/scenes'
 import { calm } from '../shared/calm'
 import { el } from '../shared/dom'
-import { settled, speed, takesTurns } from '../shared/door'
+import { arrived, settled, speed, takesTurns } from '../shared/door'
 import { Pace } from '../shared/pace'
 import { picture, pictureUrl } from '../shared/pictures'
 import { WORLD } from '../shared/world'
 import type { OpeningFilm } from './film.js'
-import { smallOpening } from './files'
+import { drawingUrl, FLIGHTS, LANDING, smallOpening } from './files'
 import { follow } from './quiet'
 
 const LARGE = { width: 1920, height: 1080, shrink: false } as const
@@ -18,11 +18,14 @@ const WIDTHS = [1920, 1600, 1280, 960] as const
 const LET_GO_MS = 3000
 /** The end of a game has its big entrance first. Then the opening loads, in small steps. */
 const COME_BACK_MS = 4000
-/** What the opening needs soon after its beginning: how many bytes, and by when. If the line can't bring that in time, the opening waits for it before it begins. */
-const SOON = {
-  large: [[1_260_000, 2400], [2_880_000, 4500]],
-  small: [[310_000, 2400], [910_000, 4500]],
-} as const
+/** What the opening needs soon after its beginning: which drawings, by when, and how many bytes they have at each size. It begins once the line will bring them in time. */
+const SOON = [
+  { names: LANDING, ms: 2400, large: 1_260_000, small: 310_000 },
+  { names: [...LANDING, ...FLIGHTS], ms: 4500, large: 2_880_000, small: 910_000 },
+] as const
+/** A line is never quite as fast as it has been. */
+const SURELY = 0.85
+const LOOK_MS = 50
 
 export function opening(): Scene {
   const fresh = (): HTMLCanvasElement => {
@@ -101,8 +104,14 @@ export function opening(): Scene {
 
   async function opens(): Promise<void> {
     await get()
-    if (film) { if (SOON[smallOpening() ? 'small' : 'large'].some(([weight, ms]) => weight > speed() * ms)) await film.flights?.catch(() => { /* the still tells them */ }) }
-    else if (takesTurns()) await settled([pictureUrl('platform', WORLD)])
+    if (film?.flights) {
+      const small = smallOpening()
+      let over = false
+      const ends = () => { over = true }
+      void film.flights.then(ends, ends) // without them the still tells those moments
+      const late = () => SOON.some(({ names, ms, [small ? 'small' : 'large']: weight }) => weight - arrived(names.map((name) => drawingUrl(name, small))) > speed() * ms * SURELY)
+      while (!over && late()) await new Promise((resolve) => { setTimeout(resolve, LOOK_MS) })
+    } else if (takesTurns()) await settled([pictureUrl('platform', WORLD)])
   }
 
   return {

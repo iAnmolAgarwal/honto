@@ -92,6 +92,18 @@ class Media extends Element_ {
   load(): void {}
 }
 
+/** A file as heavy as the real one, without its bytes. A part of a film says which other film it belongs to. */
+class Packed {
+  readonly size: number
+  private readonly url: string
+  constructor(parts: readonly { readonly length?: number; readonly size?: number; readonly url?: string }[] = []) {
+    this.size = parts.reduce((sum, { length, size }) => sum + (length ?? size ?? 0), 0)
+    this.url = parts[0]?.url ?? ''
+  }
+  slice(): Packed { return this }
+  arrayBuffer(): Promise<ArrayBuffer> { return Promise.resolve(new Uint32Array([sizeOf(this.url.replace('fall.part', 'safe.mp4'))]).buffer) }
+}
+
 /** One player presses PLAY a second after the title, takes LEFT two and a half seconds after the spirit has spoken, and watches to the end of round one. */
 async function visit(seed: number, { mbit, phone = false, search = '', refuses = false, missing }: Line, skips = false): Promise<Visit> {
   vi.useFakeTimers({ now: 1_000_000 })
@@ -100,12 +112,24 @@ async function visit(seed: number, { mbit, phone = false, search = '', refuses =
   const now = () => Math.round(performance.now() - began)
   const began = performance.now()
   let free = 0, random = seed * 7919 + 1
-  const come = (url: string, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
-    it.asked.push([now(), url])
-    free = Math.max(free, performance.now()) + (sizeOf(url) * 8) / (mbit * 1000)
-    const timer = setTimeout(resolve, free - performance.now() + 30)
+  /** So many bytes, one after the other for everybody. */
+  const carry = (bytes: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+    free = Math.max(free, performance.now()) + (bytes * 8) / (mbit * 1000)
+    const timer = setTimeout(resolve, free - performance.now())
     signal?.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason) })
   })
+  const come = (url: string) => { it.asked.push([now(), url]); return carry(sizeOf(url)) }
+  /** A large file comes in pieces, and the page may count them. */
+  const read = (url: string, signal: AbortSignal) => {
+    let left = sizeOf(url)
+    return { read: async () => {
+      if (left === 0) return { done: true }
+      const length = Math.min(left, 500_000)
+      left -= length
+      await carry(length, signal)
+      return { done: false, value: { length, url } }
+    } }
+  }
   Media.refuses = refuses
   // A picture that is on the page already isn't fetched again.
   Media.direct = (url) => (it.asked.some((each) => each[1] === url) ? Promise.resolve() : come(url))
@@ -123,7 +147,12 @@ async function visit(seed: number, { mbit, phone = false, search = '', refuses =
     OfflineAudioContext: class { decodeAudioData() { return Promise.resolve({ duration: 1 }) } }, createImageBitmap: () => Promise.resolve({ width: 1, height: 1, close() {} }),
     navigator: { vendor: '', wakeLock: { request: () => Promise.resolve({ released: false }) } }, addEventListener: () => {},
     dispatchEvent: ({ type, detail }: CustomEvent<string>) => { if (type === 'honto-moment') it.moments.push([now(), detail]) },
-    fetch: async (url: string, { signal }: { signal: AbortSignal }) => { await come(url, signal); return url === missing ? { ok: false, status: 404 } : { ok: true, blob: () => Promise.resolve({ size: sizeOf(url), slice: () => new Blob([new Uint32Array([sizeOf(url.replace('fall.part', 'safe.mp4'))])]), arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }) } },
+    fetch: async (url: string, { signal }: { signal: AbortSignal }) => {
+      it.asked.push([now(), url])
+      await new Promise((resolve) => { setTimeout(resolve, 30) })
+      return url === missing ? { ok: false, status: 404 } : { ok: true, headers: new Headers(), body: { getReader: () => read(url, signal) } }
+    },
+    Blob: Packed,
   })) vi.stubGlobal(name, value)
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:here')
   vi.spyOn(Math, 'random').mockImplementation(() => { random = (random * 16807) % 2147483647; return random / 2147483647 })
@@ -190,6 +219,14 @@ it('round one is told by films on a line of 10 Mbit/s, with everything it needs 
   expect(names(slow).slice(0, 2).sort()).toEqual(['/pictures/giant.webp', '/pictures/title.webp'])
   expect(names(slow).indexOf('/opening/P1.webp')).toBeLessThan(names(slow).indexOf('/pictures/pick.webp'))
   expect(names(slow).indexOf('/pictures/pick.webp')).toBeLessThan(names(slow).indexOf('/films/safe.mp4'))
+})
+
+it('decides once whether films will come in time, so no line is wasted on half of one', async () => {
+  for (const [mbit, filmed] of [[6, false], [8.5, true], [9.5, true]] as const) {
+    const all = names(await visit(1, { mbit }))
+    expect(all.indexOf('/films/safe.mp4') < all.indexOf('/pictures/fallen.webp'), `${mbit} Mbit/s`).toBe(filmed)
+    expect(new Set(all).size).toBe(all.length)
+  }
 })
 
 it('on a line that is too slow for films the drawings are complete before the first choice', async () => {

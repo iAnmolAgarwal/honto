@@ -6,7 +6,7 @@ import { urlOf } from '../alive/alive'
 import { BEGINNING, type Drawing, drawingUrl, FLIGHTS, LANDING, LAST, RELIEFS, reliefUrl, smallOpening } from '../opening/files'
 import { OPENING } from '../opening/cues'
 import { calm } from '../shared/calm'
-import { here, hold, inOrder, over, settled, speed } from '../shared/door'
+import { arrived, hold, inOrder, over, settled, speed } from '../shared/door'
 import { EXTRAS, planOf, SONG_URL, soundUrl, type Listener, type Moment } from '../shared/plans'
 import { LAST_PICTURES, pictureUrl, type Picture } from '../shared/pictures'
 import { FULL, type Telling } from '../shared/reveal'
@@ -37,22 +37,31 @@ const STILLS = pictures('leap', 'leap-left', ...Object.values(LAST_PICTURES).fla
 /** What a face-off can't do without. */
 const FACE_OFF = pictures('platform', 'pick', 'alone', 'alone-same')
 
-/** What both leaps weigh on both sides together, in bytes. They are what a first round waits for. A test compares it with the files. */
-export const LEAPS_WEIGH = { large: 13_100_000, small: 9_230_000 } as const
+/** What round one needs after the opening, up to both leaps on both sides, in bytes. A test compares it with the files. */
+export const ROUND_ONE_WEIGHS = { large: 19_190_000, small: 15_330_000 } as const
 
 export interface Device { readonly small: boolean; readonly smallOpening: boolean; readonly calm: boolean; readonly language: Listener['language'] }
 
+const filmsFor = (small: boolean): Films => (small ? smallFilms(WORLDS.ink.films!) : WORLDS.ink.films!)
+/** What the face-off needs, and the sounds. */
+const faceOff = (language: Listener['language']): readonly (readonly string[])[] => [
+  [...pictures('platform', 'reset'), ...parts('stage', 'handL', 'smokeA'), ...READY],
+  [...pictures('pick', 'alone', 'alone-same'), ...parts('knuckles', 'recess', 'glance', 'hollow', 'wraith', 'witness')],
+  sounds(HEARD_IN_ROUNDS, language),
+]
+/** Everything between the opening and the first leap. */
+export const roundOne = ({ small, language }: Omit<Device, 'calm'>): readonly string[] => [...faceOff(language).flat(), ...bothSides(filmsFor(small), ['safe', 'fell'])]
+
 /** Group by group. `drawnFirst`: the films won't be here for the next round, or never, so the drawings come before them. */
 export function turns({ small, smallOpening, calm, language }: Device, drawnFirst: boolean): readonly (readonly string[])[] {
-  const films = small ? smallFilms(WORLDS.ink.films!) : WORLDS.ink.films!
+  const films = filmsFor(small)
   const drawings = (names: readonly Drawing[]) => names.map((name) => drawingUrl(name, smallOpening))
   const heard = sounds(['opening'], language)
   const opening = [
     // In the order in which they are heard.
     [...heard.slice(0, 3), ...RELIEFS.map(reliefUrl), ...drawings(BEGINNING)], drawings(LANDING), drawings(FLIGHTS), [...heard, SONG_URL], drawings(LAST),
   ]
-  const rounds = sounds(HEARD_IN_ROUNDS, language)
-  if (calm) return [...opening, FACE_OFF, rounds, pictures('left/alone', 'left/alone-same'), STILLS, ...(drawnFirst ? [DRAWN] : []), pictures('reset', 'comeback', 'end', 'win')]
+  if (calm) return [...opening, FACE_OFF, sounds(HEARD_IN_ROUNDS, language), pictures('left/alone', 'left/alone-same'), STILLS, ...(drawnFirst ? [DRAWN] : []), pictures('reset', 'comeback', 'end', 'win')]
   const second = [...pictures('ready-late', 'left/ready-late'), ...parts('rise', 'tower')]
   const last = pictures('comeback', 'end', 'win')
   const filmed = [
@@ -62,9 +71,7 @@ export function turns({ small, smallOpening, calm, language }: Device, drawnFirs
   ]
   return [
     parts('buried'), ...opening,
-    [...pictures('platform', 'reset'), ...parts('stage', 'handL', 'smokeA'), ...READY],
-    [...pictures('pick', 'alone', 'alone-same'), ...parts('knuckles', 'recess', 'glance', 'hollow', 'wraith', 'witness')],
-    rounds,
+    ...faceOff(language),
     ...(drawnFirst ? [DRAWN, second, last, ...filmed] : [...filmed, second, DRAWN, last]),
   ]
 }
@@ -135,11 +142,9 @@ export class Supply {
     this.order()
   }
 
-  /** Whether both leaps will be here in so many milliseconds. */
+  /** Whether round one will be here in so many milliseconds, with both leaps. */
   private inTime(ms: number): boolean {
     if (calm() || this.films() === 'here') return true
-    const files = this.device.small ? smallFilms(WORLDS.ink.films!) : WORLDS.ink.films!
-    const missing = bothSides(files, ['safe', 'fell']).filter((url) => !here([url])).length / 4
-    return missing * LEAPS_WEIGH[this.device.small ? 'small' : 'large'] < speed() * ms
+    return ROUND_ONE_WEIGHS[this.device.small ? 'small' : 'large'] - arrived(roundOne(this.device)) < speed() * ms
   }
 }
