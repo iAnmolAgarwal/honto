@@ -103,7 +103,8 @@ export function cardOf(view: PhoneView): Card {
     case 'rank': {
       if (view.place < 1) return { ...ink, title: 'You joined', text: 'Guess every round. The best guesser plays next.' }
       const { last } = view
-      return { ...ink, hint: last.kind === 'crowd' ? guessed(last) : last.kind === 'picked' ? (last.point ? 'They fell: +1 point.' : 'They survived. No point.') : '', title: `${ordinal(view.place)} in the crowd`, text: `${plural(view.points, 'point')}. The best guesser plays next.` }
+      // Equal points share a place, and before the first point that would make everybody the first.
+      return { ...ink, hint: last.kind === 'crowd' ? guessed(last) : last.kind === 'picked' ? (last.point ? 'They fell: +1 point.' : 'They survived. No point.') : '', title: view.points === 0 ? 'No points yet' : `${ordinal(view.place)} in the crowd`, text: `${view.points === 0 ? '' : `${plural(view.points, 'point')}. `}The best guesser plays next.` }
     }
     case 'new-goal': {
       const title = view.goal.kind === 'comeback' ? 'Comeback' : 'No more falls'
@@ -118,7 +119,7 @@ export function cardOf(view: PhoneView): Card {
     case 'run-over': return runOverCard(view)
     case 'offer':
       return {
-        ...own, title: 'You’re next', text: 'Do you want to play?', glow: true, buzz: true,
+        ...own, title: 'You’re next', text: view.drawn ? 'Equal points. You were picked at random. Do you want to play?' : 'Do you want to play?', glow: true, buzz: true,
         buttons: { kind: 'offer', yes: { label: 'Play', send: { kind: 'accept-run' } }, no: { label: 'Pass', send: { kind: 'pass-run' } } },
       }
     case 'paused': return { ...ink, title: 'Paused', text: 'Keep this page open.' }
@@ -140,16 +141,20 @@ export function cardOf(view: PhoneView): Card {
     return { ...ink, title: truthful ? 'It was the truth' : fell && role.guess ? 'You believed the lie too' : 'It was a lie', text: guessed(role) }
   }
 
-  function runOverCard({ role, ending, survived, points, outOf }: Extract<PhoneView, { kind: 'run-over' }>): Card {
+  function runOverCard({ role, ending, survived, points, outOf, chances }: Extract<PhoneView, { kind: 'run-over' }>): Card {
     if (role === 'runner') {
       const text = { 'legend': 'Nobody fooled you. You’re a legend.', 'win': 'You beat the crowd.', 'came-back': 'You came back and reached the new goal.', 'ended': survived >= 6 ? 'So close. Come and try again.' : 'The crowd got you. Come and try again.' }[ending]
       return { ...paper, title: `${survived} of ${outOf}`, text: outOf < 10 ? 'This game ended early.' : text }
     }
-    const got = `You got ${points} of ${outOf}`
+    const got = `You got ${points} of ${chances}`
     if (outOf < 10) return { ...ink, title: 'Game over', text: 'It ended early. The best guesser plays next.' }
     if (ending === 'legend') return { ...paper, title: 'Nobody fooled them', text: 'You were beaten by a legend.' }
-    if (ending === 'win') return { ...paper, title: 'They beat the crowd', text: `${got}.` }
-    return { ...ink, title: got, text: points > survived ? 'Better than the runner.' : points === survived ? 'As good as the runner.' : `The runner got ${survived}.` }
+    if (ending === 'win') return { ...paper, title: 'They beat the crowd', text: chances === 0 ? `The runner got ${survived} of ${outOf}.` : `${got}.` }
+    const runner = `The runner got ${survived}`
+    // Somebody who came later had fewer rounds than the runner, so the two numbers say nothing about who was better.
+    if (chances === 0) return { ...ink, title: 'Game over', text: `${runner} of ${outOf}.` }
+    if (chances < outOf) return { ...ink, title: got, text: `${runner} of ${outOf}.` }
+    return { ...ink, title: got, text: points > survived ? 'Better than the runner.' : points === survived ? 'As good as the runner.' : `${runner}.` }
   }
 }
 

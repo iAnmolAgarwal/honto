@@ -88,7 +88,7 @@ const letEveryoneIn = (state: State, now: number): State =>
 function join(state: State, id: PersonId, now: number, random: Random): State {
   const room = makeRoom(state)
   const badge = newBadge(new Set(Object.values(room.people).map((person) => person.badge.name)), random)
-  const person: Person = { badge, admittedAt: doorsOpen(room.stage) ? now : null, away: null, volunteered: false, points: 0, lot: random(), timesPicked: 0 }
+  const person: Person = { badge, admittedAt: doorsOpen(room.stage) ? now : null, away: null, volunteered: false, points: 0, chances: 0, lot: random(), timesPicked: 0 }
   return { ...room, people: { ...room.people, [id]: person } }
 }
 
@@ -182,6 +182,10 @@ export function mayGuess(state: State, id: PersonId): boolean {
   return id !== stage.run.runner && id !== voiceId(stage.speech.voice) && !(id in stage.run.replaced)
 }
 
+/** Whether a guess from them can still come. A phone that is locked can't send one, but one that was sent before counts. */
+export const canGuess = (state: State, id: PersonId): boolean =>
+  mayGuess(state, id) && (isAwake(state, id) || (state.stage.kind === 'faceoff' && id in state.stage.guesses))
+
 // ---------------------------------------------------------------- what the host may do
 
 function host(state: State, tap: Tap<HostMessage>, now: number, random: Random): State {
@@ -273,7 +277,7 @@ function start(state: State, now: number, random: Random): State {
   const runner = anyOf(startPool(state).ids, random)
   if (runner === undefined) return state
   const lastRun = state.today.at(-1)
-  const reset = updateAll(state, (person) => ({ ...person, points: 0, lot: random(), timesPicked: 0, volunteered: false }))
+  const reset = updateAll(state, (person) => ({ ...person, points: 0, chances: 0, lot: random(), timesPicked: 0, volunteered: false }))
   const run: RunState = { runner, badge: state.people[runner]!.badge, played: [], replaced: {}, spiritPicks: Array<number>(CROWD_SEATS).fill(0) }
   return enter({
     ...reset,
@@ -336,8 +340,10 @@ function reveal(state: State, stage: Extract<StageBody, { kind: 'faceoff' }>, ch
   const played = { says: speech.says, safe: speech.safe, choice, at: now }
   const fell = !isSafe(played)
   const scored = updateAll(state, (person, id) => {
-    const point = guesses[id] === answer || (fell && speech.voice.kind === 'person' && speech.voice.id === id)
-    return point ? { ...person, points: person.points + 1 } : person
+    const spoke = voiceId(speech.voice) === id
+    if (!spoke && !canGuess(state, id)) return person
+    const point = guesses[id] === answer || (fell && spoke)
+    return { ...person, chances: person.chances + 1, points: person.points + (point ? 1 : 0) }
   })
   const all = Object.values(guesses)
   const correct = all.filter((guess) => guess === answer).length
@@ -371,8 +377,12 @@ function record(state: State, run: RunState): State {
 /** Offers the next game to the best guesser. People who ran lately come last, and whoever just ran comes very last. */
 function offerNext(state: State, run: RunState, declined: readonly PersonId[], now: number): State {
   const ranked = [...standings(state, run.runner).map(([id]) => id), run.runner].filter((id) => isAwake(state, id) && !declined.includes(id))
-  const who = ranked.find((id) => !state.recent.includes(id)) ?? ranked[0]
-  return enter(state, who === undefined ? { kind: 'lobby', next: null } : { kind: 'handover', run, who, declined }, now)
+  const rested = ranked.filter((id) => !state.recent.includes(id))
+  const asked = rested.length > 0 ? rested : ranked
+  const [who] = asked
+  if (who === undefined) return enter(state, { kind: 'lobby', next: null }, now)
+  const drawn = who !== run.runner && asked.some((id) => id !== who && id !== run.runner && state.people[id]!.points === state.people[who]!.points)
+  return enter(state, { kind: 'handover', run, who, declined, drawn }, now)
 }
 
 // ---------------------------------------------------------------- everything that happens by itself

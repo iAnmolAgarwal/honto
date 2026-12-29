@@ -3,10 +3,10 @@
  * `safe` leaves here in two cases only: to the person holding the secret, and to everyone once the host has pressed REVEAL.
  */
 import { ROUNDS, type Badge, type DayEntry, type HostView, type LeaderboardView, type Outcome, type PhoneView, type ResultRole, type Run, type ScreenView, type Speaker } from './contract'
-import { byRank, canPause, helpActions, isAwake, mayGuess, spiritCount, startPool } from './machine'
+import { byRank, canGuess, canPause, helpActions, isAwake, mayGuess, spiritCount, startPool } from './machine'
 import { SPIRITS } from './names'
-import { endingOf, goalOf, habitOf, isSafe, marksOf, revealOf, standings, survivedIn } from './scoring'
-import { type DayRun, type PersonId, type Result, type RunStage, type RunState, type State, type Voice } from './state'
+import { endingOf, goalOf, habitOf, isSafe, marksOf, placeOf, revealOf, standings, survivedIn } from './scoring'
+import { type DayRun, type Person, type PersonId, type Result, type RunStage, type RunState, type State, type Voice } from './state'
 
 const spiritBadge = (index: number): Badge => SPIRITS[index]!
 
@@ -75,11 +75,12 @@ export function screenView(state: State, joinUrl: string): ScreenView {
     case 'leap':
     case 'fall': return { kind: 'reveal', run, outcome: outcomeOf(stage.result) }
     case 'board': {
-      const leaders = standings(state, stage.run.runner).slice(0, 3).map(([, { badge, points }]) => ({ badge, points }))
+      const crowd = standings(state, stage.run.runner)
+      const leaders = crowd.slice(0, 3).map(([, { badge, points }]) => ({ badge, points, place: placeOf(crowd, points) }))
       return { kind: 'board', run, outcome: outcomeOf(stage.result), correct: stage.result.correct, wrong: stage.result.wrong, leaders, joinUrl }
     }
     case 'ending': return { kind: 'ending', run, ending: endingOf(stage.run.played), survived: survivedIn(stage.run.played), rank: rankOf(state.today, stage.run), today: dayEntries(state.today, 10) }
-    case 'handover': return { kind: 'handover', next: badgeOf(state, stage.who), points: state.people[stage.who]?.points ?? 0 }
+    case 'handover': return { kind: 'handover', next: badgeOf(state, stage.who), points: state.people[stage.who]?.points ?? 0, drawn: stage.drawn }
   }
 }
 
@@ -143,18 +144,19 @@ export function phoneView(state: State, id: PersonId): PhoneView | null {
     case 'board': {
       if (role === 'runner') return { kind: 'round-result', you, role: { kind: 'runner' }, outcome: outcomeOf(stage.result) }
       if (newcomer) return { kind: 'rule', you, role }
-      const place = standings(state, run.runner).findIndex(([other]) => other === id) + 1
+      const crowd = standings(state, run.runner)
+      const place = crowd.some(([other]) => other === id) ? placeOf(crowd, points) : 0
       return { kind: 'rank', you, place, points, outOf: round, last: resultRole(stage.result, id, role) }
     }
     case 'handover':
-      if (stage.who === id) return { kind: 'offer', you, points }
-      return newcomer ? { kind: 'rule', you, role } : runOver(run, you, role, points)
-    case 'ending': return newcomer ? { kind: 'rule', you, role } : runOver(run, you, role, points)
+      if (stage.who === id) return { kind: 'offer', you, points, drawn: stage.drawn }
+      return newcomer ? { kind: 'rule', you, role } : runOver(run, person, role)
+    case 'ending': return newcomer ? { kind: 'rule', you, role } : runOver(run, person, role)
   }
 }
 
-const runOver = (run: RunState, you: Badge, role: 'crowd' | 'runner', points: number): PhoneView =>
-  ({ kind: 'run-over', you, role, ending: endingOf(run.played), survived: survivedIn(run.played), points, outOf: run.played.length })
+const runOver = (run: RunState, { badge, points, chances }: Person, role: 'crowd' | 'runner'): PhoneView =>
+  ({ kind: 'run-over', you: badge, role, ending: endingOf(run.played), survived: survivedIn(run.played), points, outOf: run.played.length, chances })
 
 /** What the picked person sees after answering. */
 const spokenFor = (voice: Voice, id: PersonId, says: Outcome['says'], you: Badge): PhoneView | null => (voice.kind === 'person' && voice.id === id ? { kind: 'said', you, says } : null)
@@ -255,7 +257,7 @@ function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
     }
     case 'spirit': return press('WAIT', `${spiritBadge(stage.index).name} is thinking`, 'A spirit answers by itself')
     case 'faceoff': {
-      const able = Object.keys(state.people).filter((id) => mayGuess(state, id) && (isAwake(state, id) || id in stage.guesses)).length
+      const able = Object.keys(state.people).filter((id) => canGuess(state, id)).length
       const guessed = `${Object.keys(stage.guesses).length} of ${able} have guessed`
       if (stage.choice) return press('REVEAL', `${stage.run.badge.name} has chosen`, `REVEAL closes the guesses. ${guessed}.`)
       const { voice } = stage.speech

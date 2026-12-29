@@ -56,9 +56,12 @@ export function habitOf(played: readonly Played[]): Habit | null {
   return { ignored: last.filter((round) => round.says !== round.choice).length, of: last.length }
 }
 
-/** The crowd from best guesser to worst. The runner and people who left long ago are not in it. */
+/** The crowd from best guesser to worst, equal ones in the order of their lots. The runner and people who left long ago are not in it. */
 export function standings(state: State, runner: PersonId): readonly (readonly [PersonId, Person])[] {
   return Object.entries(state.people)
     .filter(([id, person]) => id !== runner && person.admittedAt !== null && !person.away?.gone)
     .sort(([, a], [, b]) => b.points - a.points || a.lot - b.lot)
 }
+
+/** 1 for the best. Whoever has as many points has the same place. */
+export const placeOf = (crowd: ReturnType<typeof standings>, points: number): number => 1 + crowd.filter(([, person]) => person.points > points).length

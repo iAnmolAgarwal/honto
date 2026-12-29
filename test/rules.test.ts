@@ -280,6 +280,76 @@ describe('guessing and points', () => {
     expect(booth.phone(b)).toMatchObject({ kind: 'rank', last: { kind: 'crowd', guess: null, correct: false } })
     expect(booth.phone(id)).toMatchObject({ kind: 'rank', last: { kind: 'picked', point: false } })
   })
+  /** Everybody in `right` guesses what is true, `rounds` times, and nobody else guesses at all. */
+  const guessing = (people: string[], rounds: number, right: readonly string[]) => {
+    const booth = new Booth(people)
+    booth.start('p0')
+    for (let i = 0; i < rounds; i++) {
+      if (i > 0) booth.press()
+      booth.untilFaceoff()
+      const { stage } = booth.state
+      if (stage.kind !== 'faceoff') throw new Error(stage.kind)
+      for (const id of right) booth.guess(id, stage.speech.says === stage.speech.safe ? 'truth' : 'lie')
+      // The picked person gets nothing, because the runner is always safe.
+      booth.finishRound(stage.speech.safe)
+    }
+    return booth
+  }
+  it('gives equal points the same place, on the phones and on the big screen', () => {
+    const booth = guessing(['p0', 'p1', 'p2', 'p3'], 1, [])
+    expect(['p1', 'p2', 'p3'].map((id) => { const view = booth.phone(id); return view.kind === 'rank' ? view.place : view.kind })).toEqual([1, 1, 1])
+    for (let seed = 1; seed <= 10; seed++) {
+      const tied = new Booth(crowd, seed)
+      tied.start('p0')
+      tied.untilFaceoff()
+      const { stage } = tied.state
+      if (stage.kind !== 'faceoff') throw new Error(stage.kind)
+      const able = tied.ids.filter((id) => tied.phone(id).kind === 'guess')
+      for (const id of able.slice(0, 2)) tied.guess(id, stage.speech.says === stage.speech.safe ? 'truth' : 'lie')
+      tied.finishRound(stage.speech.safe)
+      expect(able.slice(0, 3).map((id) => { const view = tied.phone(id); return view.kind === 'rank' ? view.place : view.kind })).toEqual([1, 1, 3])
+      expect(tied.screen).toMatchObject({ leaders: [{ points: 1, place: 1 }, { points: 1, place: 1 }, { points: 0, place: 3 }] })
+    }
+  })
+  it('counts only the rounds in which somebody could win a point', () => {
+    const booth = guessing(crowd, 3, [])
+    booth.press()
+    booth.send({ kind: 'connect', id: 'late' })
+    booth.tap('p5', { kind: 'hidden' })
+    booth.untilFaceoff()
+    booth.finishRound('left')
+    booth.tap('p5', { kind: 'here' })
+    const chances = (id: string) => booth.state.people[id]!.chances
+    expect([chances('p0'), chances('late'), chances('p5'), chances('p4')]).toEqual([0, 0, 3, 4])
+    for (let i = 4; i < 10; i++) { booth.press(); booth.untilFaceoff(); booth.finishRound('left') }
+    booth.press()
+    expect(booth.phone('late')).toMatchObject({ kind: 'run-over', chances: 6, outOf: 10 })
+    expect(booth.phone('p4')).toMatchObject({ kind: 'run-over', chances: 10, outOf: 10 })
+    for (const id of booth.ids) expect(booth.state.people[id]!.points).toBeLessThanOrEqual(chances(id))
+  })
+  it('tells whoever is asked next if the lot decided between equal points', () => {
+    const asked = (right: readonly string[]) => {
+      const booth = guessing(crowd, 1, right)
+      booth.help('hand-over')
+      const id = booth.who('offer')!
+      return { booth, id, phone: booth.phone(id), screen: booth.screen }
+    }
+    // Nobody has a point: everybody is equal.
+    expect(asked([])).toMatchObject({ phone: { drawn: true }, screen: { kind: 'handover', drawn: true } })
+    // The same seed picks the same person, so these can guess in every one of these games.
+    const same = new Booth(crowd)
+    same.start('p0')
+    same.untilFaceoff()
+    const [best, second] = same.ids.filter((id) => same.phone(id).kind === 'guess') as [string, string]
+    expect(asked([best])).toMatchObject({ id: best, phone: { drawn: false }, screen: { drawn: false } })
+    // The two best: the first to be asked was drawn. After a no, nobody else is left with as many points.
+    const two = asked([best, second])
+    expect([best, second]).toContain(two.id)
+    expect(two.phone).toMatchObject({ drawn: true })
+    two.booth.wait(1000)
+    two.booth.tap(two.id, { kind: 'pass-run' })
+    expect(two.booth.phone(two.booth.who('offer')!)).toMatchObject({ kind: 'offer', drawn: false })
+  })
   it('keeps points through a reload', () => {
     const booth = new Booth(crowd)
     booth.start('p0')

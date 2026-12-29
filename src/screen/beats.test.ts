@@ -135,7 +135,7 @@ it('shows a leaderboard and a best guesser only when somebody can guess', () => 
     // More people can still join, and the round is still told.
     expect(alone.qr).toBe('x')
     expect(JSON.stringify(alone.words)).toContain('It was a lie.')
-    const crowd = board([{ badge, points: 0 }], films)
+    const crowd = board([{ badge, points: 0, place: 1 }], films)
     expect(crowd.crowd?.leaders).toHaveLength(1)
     expect(JSON.stringify(crowd.words)).toContain('Best guesser plays next')
   }

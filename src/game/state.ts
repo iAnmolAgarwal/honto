@@ -11,6 +11,8 @@ export interface Person {
   readonly away: { readonly since: number; readonly silent: boolean; readonly gone: boolean } | null
   readonly volunteered: boolean
   readonly points: number
+  /** Rounds of this game in which they could win a point: by a guess, or as the picked person. */
+  readonly chances: number
   /** Drawn at random every game, so ties are settled once and the board doesn't shuffle. */
   readonly lot: number
   readonly timesPicked: number
@@ -71,7 +73,8 @@ export type StageBody =
   | { readonly kind: 'leap' | 'fall'; readonly run: RunState; readonly result: Result; readonly until: number }
   | { readonly kind: 'board'; readonly run: RunState; readonly result: Result }
   | { readonly kind: 'ending'; readonly run: RunState }
-  | ({ readonly kind: 'handover'; readonly who: PersonId } & Asked)
+  /** `drawn`: somebody else who could be asked has as many points, so the lot has decided. */
+  | ({ readonly kind: 'handover'; readonly who: PersonId; readonly drawn: boolean } & Asked)
 
 /** `from` is the version at which this stage began. A tap made on an older version belongs to an older stage. */
 export type Stage = StageBody & { readonly at: number; readonly from: number }

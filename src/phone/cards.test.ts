@@ -16,7 +16,7 @@ const everyView: readonly PhoneView[] = [
   ...(['open', 'you', 'someone-else'] as const).flatMap((runner) => [true, false].map((volunteered) => ({ kind: 'lobby', you, runner, volunteered }) as const)),
   ...(['crowd', 'runner'] as const).flatMap((role): PhoneView[] => [
     { kind: 'rule', you, role }, { kind: 'watch', you, role, picked: wolf }, ...goals.flatMap(([goal, round]): PhoneView[] => [{ kind: 'next-round', you, role, round, goal }, { kind: 'new-goal', you, role, runner: 'Night Wolf', goal, round }]),
-    ...(['legend', 'win', 'came-back', 'ended'] as const).map((ending) => ({ kind: 'run-over', you, role, ending, survived: 7, points: 5, outOf: 10 }) as const),
+    ...(['legend', 'win', 'came-back', 'ended'] as const).map((ending) => ({ kind: 'run-over', you, role, ending, survived: 7, points: 5, outOf: 10, chances: 10 }) as const),
   ]),
   ...sides.flatMap((side): PhoneView[] => [
     { kind: 'secret', you, safe: side, habit: { ignored: 3, of: 4 }, deadline: 1 }, { kind: 'said', you, says: side },
@@ -27,7 +27,7 @@ const everyView: readonly PhoneView[] = [
     ...(['truth', 'lie', null] as const).map((guess) => ({ kind: 'round-result', you, outcome, role: { kind: 'crowd', guess, correct: guess === (outcome.truthful ? 'truth' : 'lie') } }) as const),
   ]),
   { kind: 'wait-for-round', you }, { kind: 'picked', you, deadline: 1 }, { kind: 'replaced', you }, { kind: 'guesses-closed', you, yours: null }, { kind: 'guesses-closed', you, yours: 'lie' },
-  ...([{ kind: 'runner' }, { kind: 'picked', point: true }, { kind: 'crowd', guess: 'lie', correct: true }, { kind: 'crowd', guess: null, correct: false }] as const).map((last) => ({ kind: 'rank', you, place: 3, points: 4, outOf: 5, last }) as const), { kind: 'offer', you, points: 9 }, { kind: 'paused', you },
+  ...([{ kind: 'runner' }, { kind: 'picked', point: true }, { kind: 'crowd', guess: 'lie', correct: true }, { kind: 'crowd', guess: null, correct: false }] as const).map((last) => ({ kind: 'rank', you, place: 3, points: 4, outOf: 5, last }) as const), { kind: 'offer', you, points: 9, drawn: false }, { kind: 'offer', you, points: 9, drawn: true }, { kind: 'paused', you },
 ]
 
 const plain = (words = ''): string => words.replaceAll('\u00a0', ' ')
@@ -132,4 +132,19 @@ it('says what a round before the comeback is for', () => {
   const text = (role: 'runner' | 'crowd', round: number) => cardOf({ kind: 'next-round', you, role, round, goal: { kind: 'comeback', needed: 4, left: 5 } }).text
   expect([5, 6].map((round) => text('runner', round))).toEqual(['This round is for your high score.', 'Two new towers. One will fall.'])
   expect([5, 6].map((round) => text('crowd', round))).toEqual(['This round is for points. The giant could pick you.', 'The giant could pick you.'])
+})
+
+it('tells somebody who came later how many rounds were theirs, and doesn’t compare them with the runner', () => {
+  const over = (points: number, chances: number, ending: 'ended' | 'win' = 'ended') => { const { title, text } = cardOf({ kind: 'run-over', you, role: 'crowd', ending, survived: 5, points, outOf: 10, chances }); return [title, text] }
+  expect(over(4, 6)).toEqual(['You got 4 of 6', 'The runner got 5 of 10.'])
+  expect(over(6, 10)).toEqual(['You got 6 of 10', 'Better than the runner.'])
+  expect(over(0, 0)).toEqual(['Game over', 'The runner got 5 of 10.'])
+  expect(over(4, 6, 'win')).toEqual(['They beat the crowd', 'You got 4 of 6.'])
+})
+
+it('tells the next player that it was drawn, and calls nobody the first who has no point', () => {
+  expect(cardOf({ kind: 'offer', you, points: 4, drawn: true }).text).toBe('Equal points. You were picked at random. Do you want to play?')
+  expect(cardOf({ kind: 'offer', you, points: 4, drawn: false }).text).toBe('Do you want to play?')
+  const rank = (place: number, points: number) => cardOf({ kind: 'rank', you, place, points, outOf: 1, last: { kind: 'crowd', guess: 'lie', correct: false } }).title
+  expect([rank(1, 0), rank(1, 2), rank(2, 1)]).toEqual(['No points yet', '1st in the crowd', '2nd in the crowd'])
 })

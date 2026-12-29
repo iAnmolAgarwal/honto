@@ -14,7 +14,7 @@ export class Store {
     const { sql } = this.storage
     const parts = Object.fromEntries(sql.exec<{ name: string; value: string }>('SELECT name, value FROM part').toArray().map(({ name, value }) => [name, JSON.parse(value)]))
     if (parts['shape'] !== SHAPE) return null
-    const people = Object.fromEntries(sql.exec<{ id: string; value: string }>('SELECT id, value FROM person').toArray().map(({ id, value }) => [id, JSON.parse(value) as Person]))
+    const people = Object.fromEntries(sql.exec<{ id: string; value: string }>('SELECT id, value FROM person').toArray().map(({ id, value }) => [id, { chances: 0, ...JSON.parse(value) } as Person]))
     // The timing belongs to the program, not to the day: a save from before an update would bring the old one back.
     return { ...parts['rest'], today: parts['today'], people, pace: BOOTH_PACE } as State
   }

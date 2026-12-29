@@ -152,7 +152,7 @@ export class Stage {
     if (beat.eyes) parts.push(eyes(beat, this.eyes[beat.scene === 'spirit-looks-along' ? 'along' : 'away']))
     if (beat.crowd) {
       const { leaders, side, look } = beat.crowd
-      const list = leaders.map(({ badge, points }) => { const name = el('span', '', badge.name); name.style.color = badge.colour; return el('li', '', name, el('b', '', String(points))) })
+      const list = leaders.map(({ badge, points, place }) => { const name = el('span', '', badge.name); name.style.color = badge.colour; return el('li', '', `${place}.`, name, el('b', '', String(points))) })
       parts.push(el('div', `crowd ${flipped(side, beat.flip)} ${look}`, el('p', 'big', 'Leaderboard'), el('ol', '', ...list)))
     }
     if (beat.table) {

@@ -50,6 +50,8 @@ export interface Outcome {
 export interface Standing {
   readonly badge: Badge
   readonly points: number
+  /** 1 is best. Equal points share a place. */
+  readonly place: number
 }
 
 export interface DayEntry {
@@ -80,7 +82,7 @@ export type ScreenView =
   | { readonly kind: 'comeback'; readonly run: Run }
   | { readonly kind: 'new-round'; readonly run: Run }
   | { readonly kind: 'ending'; readonly run: Run; readonly ending: Ending; readonly survived: number; readonly rank: number; readonly today: readonly DayEntry[] }
-  | { readonly kind: 'handover'; readonly next: Badge; readonly points: number }
+  | { readonly kind: 'handover'; readonly next: Badge; readonly points: number; /* others had as many, so it was drawn by lot */ readonly drawn: boolean }
   | { readonly kind: 'paused' }
 
 // ---------------------------------------------------------------- the leaderboard on its own monitor
@@ -114,8 +116,8 @@ export type PhoneView =
   /** The second fall has just given the runner another goal. `round` is the next one. */
   | { readonly kind: 'new-goal'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly runner: string; readonly goal: Goal; readonly round: number }
   | { readonly kind: 'next-round'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly round: number; readonly goal: Goal }
-  | { readonly kind: 'run-over'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly ending: Ending; readonly survived: number; readonly points: number; readonly outOf: number }
-  | { readonly kind: 'offer'; readonly you: Badge; readonly points: number }
+  | { readonly kind: 'run-over'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly ending: Ending; readonly survived: number; readonly points: number; /* rounds played */ readonly outOf: number; /* rounds in which this person could win a point */ readonly chances: number }
+  | { readonly kind: 'offer'; readonly you: Badge; readonly points: number; readonly drawn: boolean }
   | { readonly kind: 'paused'; readonly you: Badge }
 
 /** Shown to the picked person from round 3, so they can bluff against the runner's habit. */

@@ -178,6 +178,7 @@ function tell(view: ScreenView, { alone, part, films, waited = 0 }: Told): Beat 
         ...EMPTY, scene: 'next-player', moment: 'next-player', colour: view.next.colour,
         words: [
           big(twoLines(view.next.name), { side: 'left', in: 4, top: 7, size: 10.5, width: 34, colour: view.next.colour }),
+          ...(view.drawn ? [small(['Equal points.', 'Picked at random.'], { side: 'left', in: 4, bottom: 12.4, size: 2.8, width: 34 })] : []),
           big('You play next', { side: 'left', in: 4, bottom: 5, size: 4.4, width: 38, look: 'paper' }),
         ],
       }

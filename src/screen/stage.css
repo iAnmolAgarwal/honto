@@ -128,10 +128,9 @@ body { display: grid; place-items: center; padding: var(--room-top) var(--room-r
 .crowd.left { left: 3% }
 .crowd.right { right: 3% }
 .crowd p { font-size: 3.3cqw; line-height: 1.15 }
-.crowd ol { list-style: none; padding: 0; counter-reset: place }
+.crowd ol { list-style: none; padding: 0 }
 .crowd ol:not(:empty) { margin-top: 1.1cqw }
-.crowd li { counter-increment: place; display: flex; gap: .8cqw; font-size: 2.6cqw; line-height: 1.4; font-weight: 800 }
-.crowd li::before { content: counter(place) '.' }
+.crowd li { display: flex; gap: .8cqw; font-size: 2.6cqw; line-height: 1.4; font-weight: 800 }
 .crowd li b { margin-left: auto }
 /* Beside the face of the films there is less room. */
 .crowd.narrow { width: 28cqw; padding: 1.4cqw 1.8cqw }
