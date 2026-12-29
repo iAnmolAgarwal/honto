@@ -111,7 +111,9 @@ export type PhoneView =
   | { readonly kind: 'choose'; readonly you: Badge; readonly speaker: Speaker; readonly says: Side; readonly yours: Side | null }
   | { readonly kind: 'round-result'; readonly you: Badge; readonly role: ResultRole; readonly outcome: Outcome }
   | { readonly kind: 'rank'; readonly you: Badge; readonly place: number; readonly points: number; readonly outOf: number; readonly last: ResultRole }
-  | { readonly kind: 'next-round'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly round: number }
+  /** The second fall has just given the runner another goal. `round` is the next one. */
+  | { readonly kind: 'new-goal'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly runner: string; readonly goal: Goal; readonly round: number }
+  | { readonly kind: 'next-round'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly round: number; readonly goal: Goal }
   | { readonly kind: 'run-over'; readonly you: Badge; readonly role: 'crowd' | 'runner'; readonly ending: Ending; readonly survived: number; readonly points: number; readonly outOf: number }
   | { readonly kind: 'offer'; readonly you: Badge; readonly points: number }
   | { readonly kind: 'paused'; readonly you: Badge }

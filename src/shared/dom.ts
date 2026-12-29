@@ -30,4 +30,6 @@ export function ordinal(n: number): string {
   return `${n}${ending}`
 }
 
+export const sentence = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}.`
+
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`

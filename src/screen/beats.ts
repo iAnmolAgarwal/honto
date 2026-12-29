@@ -1,9 +1,9 @@
 /** Turns what the server says into what the big screen shows: one scene, a few words, the score. No drawing happens here. */
 import { ROUNDS, type Badge, type DayEntry, type Mark, type Outcome, type Run, type ScreenView, type Side, type Speaker, type Standing } from '../game/contract'
-import { plural, twoLines } from '../shared/dom'
+import { plural, sentence, twoLines } from '../shared/dom'
 import type { Moment } from '../shared/plans'
 import type { Part } from '../shared/reveal'
-import { timeLeft } from '../shared/words'
+import { countsFor, goalInWords, timeLeft } from '../shared/words'
 import type { Ending } from './films'
 import type { SceneName } from './scenes'
 
@@ -153,21 +153,21 @@ function tell(view: ScreenView, { alone, part, films, waited = 0 }: Told): Beat 
     case 'comeback': {
       const { goal } = view.run
       const comeback = goal.kind === 'comeback'
-      const left = ROUNDS - view.run.round + 1
-      const which = left === 1 ? 'the last round' : `the last ${left} rounds`
-      // After two early falls some rounds that don't count are still ahead, so it names the ones that do.
-      const some = comeback && left > goal.left ? `rounds ${ROUNDS - goal.left + 1} to ${ROUNDS}` : which
-      const text = comeback && goal.needed < goal.left ? `Survive ${goal.needed} of ${some}.` : `Survive ${which}.`
+      const text = sentence(goalInWords(goal, view.run.round))
       return {
         ...EMPTY, scene: 'comeback', moment: comeback ? 'comeback' : 'no-more-falls', strip: strip(view.run),
         words: [big(comeback ? 'Comeback' : ['No more', 'falls'], { side: 'left', in: 4, top: 10, size: 7, width: 38 }), small(text, { side: 'left', in: 4, top: comeback ? 19 : 27, size: 3, width: 31 })],
       }
     }
     case 'new-round': {
-      const lost = view.run.goal.kind === 'play-on' && view.run.goal.justNow
+      const { goal, round } = view.run
+      const lost = goal.kind === 'play-on' && goal.justNow
+      // Alone there are no points, and the round begins too soon to read this.
+      const extra = !alone && !countsFor(goal, round)
+      const why = lost ? ['Too many falls.', 'Play for a high score.'] : extra ? ['This round is for points', 'and the high score.'] : null
       return {
         ...EMPTY, scene: 'new-round', moment: 'new-round', strip: strip(view.run),
-        words: [big(`Round ${view.run.round}`, { side: 'left', in: 4, top: 3.5, size: 7, width: 33 }), ...(lost ? [small(['Too many falls.', 'Play for a high score.'], { side: 'left', in: 4, top: 13, size: 2.8, width: 31 })] : [])],
+        words: [big(`Round ${round}`, { side: 'left', in: 4, top: 3.5, size: 7, width: 33 }), ...(why ? [small(why, { side: 'left', in: 4, top: 13, size: 2.8, width: 31 })] : [])],
       }
     }
     case 'ending': return ending(view, alone)

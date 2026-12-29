@@ -1,6 +1,7 @@
 /** What each phone shows, as data: one short card for every view the server can send. No drawing happens here. */
 import type { Guess, PhoneMessage, PhoneView, ResultRole, Side, Speaker } from '../game/contract'
-import { ordinal, plural } from '../shared/dom'
+import { ordinal, plural, sentence } from '../shared/dom'
+import { countsFor, goalInWords } from '../shared/words'
 import type { Status } from '../shared/connect'
 
 /** The background. `own` is the person's own colour, so their phone is the one that glows. */
@@ -104,10 +105,16 @@ export function cardOf(view: PhoneView): Card {
       const { last } = view
       return { ...ink, hint: last.kind === 'crowd' ? guessed(last) : last.kind === 'picked' ? (last.point ? 'They fell: +1 point.' : 'They survived. No point.') : '', title: `${ordinal(view.place)} in the crowd`, text: `${plural(view.points, 'point')}. The best guesser plays next.` }
     }
-    case 'next-round':
-      return view.role === 'runner'
-        ? { ...paper, title: `Round ${view.round}`, text: 'Two new towers. One will fall.' }
-        : { ...ink, title: `Round ${view.round}`, text: 'The giant could pick you.' }
+    case 'new-goal': {
+      const title = view.goal.kind === 'comeback' ? 'Comeback' : 'No more falls'
+      const goal = goalInWords(view.goal, view.round)
+      return view.role === 'runner' ? { ...paper, title, text: sentence(goal) } : { ...ink, title, text: `${view.runner} has to ${goal}.` }
+    }
+    case 'next-round': {
+      const title = `Round ${view.round}`
+      if (view.role === 'runner') return { ...paper, title, text: countsFor(view.goal, view.round) ? 'Two new towers. One will fall.' : 'This round is for your high score.' }
+      return { ...ink, title, text: countsFor(view.goal, view.round) ? 'The giant could pick you.' : 'This round is for points. The giant could pick you.' }
+    }
     case 'run-over': return runOverCard(view)
     case 'offer':
       return {

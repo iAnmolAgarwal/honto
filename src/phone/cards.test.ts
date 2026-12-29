@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { Outcome, PhoneView, Side } from '../game/contract'
+import type { Goal, Outcome, PhoneView, Side } from '../game/contract'
 import { timeLeft } from '../shared/words'
 import { awakeCard, cardOf, statusCard, type Card } from './cards'
 
@@ -10,10 +10,12 @@ const sides: readonly Side[] = ['left', 'right']
 const outcomes: readonly Outcome[] = sides.flatMap((says) => sides.flatMap((choice) => sides.map((safe) => (
   { speaker: person, says, choice, safe, truthful: says === safe, mark: choice === safe ? 'safe' : 'fell' } as const))))
 
+const goals: readonly (readonly [Goal, number])[] = [[{ kind: 'win' }, 6], [{ kind: 'comeback', needed: 4, left: 5 }, 4], [{ kind: 'comeback', needed: 4, left: 5 }, 6], [{ kind: 'no-more-falls', left: 2 }, 9]]
+
 const everyView: readonly PhoneView[] = [
   ...(['open', 'you', 'someone-else'] as const).flatMap((runner) => [true, false].map((volunteered) => ({ kind: 'lobby', you, runner, volunteered }) as const)),
   ...(['crowd', 'runner'] as const).flatMap((role): PhoneView[] => [
-    { kind: 'rule', you, role }, { kind: 'watch', you, role, picked: wolf }, { kind: 'next-round', you, role, round: 6 },
+    { kind: 'rule', you, role }, { kind: 'watch', you, role, picked: wolf }, ...goals.flatMap(([goal, round]): PhoneView[] => [{ kind: 'next-round', you, role, round, goal }, { kind: 'new-goal', you, role, runner: 'Night Wolf', goal, round }]),
     ...(['legend', 'win', 'came-back', 'ended'] as const).map((ending) => ({ kind: 'run-over', you, role, ending, survived: 7, points: 5, outOf: 10 }) as const),
   ]),
   ...sides.flatMap((side): PhoneView[] => [
@@ -117,4 +119,17 @@ it('keeps the next runner visible and sends even non-voters to the reveal', () =
   expect(awakeCard({kind: 'lobby', you, volunteered: false, runner: 'you'})).toBeNull()
   for (const yours of ['truth','lie',null] as const)
     expect(cardOf({kind:'guesses-closed', you, yours}).text).toBe('Look at the big screen.')
+})
+
+it('names the new goal to the runner and to the crowd, in the words of the big screen', () => {
+  const words = (role: 'runner' | 'crowd', goal: Goal, round: number) => { const { title, text } = cardOf({ kind: 'new-goal', you, role, runner: 'Night Wolf', goal, round }); return [title, text] }
+  expect(words('runner', { kind: 'comeback', needed: 4, left: 5 }, 4)).toEqual(['Comeback', 'Survive 4 of rounds 6 to 10.'])
+  expect(words('crowd', { kind: 'comeback', needed: 4, left: 5 }, 4)).toEqual(['Comeback', 'Night Wolf has to survive 4 of rounds 6 to 10.'])
+  expect(words('crowd', { kind: 'no-more-falls', left: 2 }, 9)).toEqual(['No more falls', 'Night Wolf has to survive the last 2 rounds.'])
+})
+
+it('says what a round before the comeback is for', () => {
+  const text = (role: 'runner' | 'crowd', round: number) => cardOf({ kind: 'next-round', you, role, round, goal: { kind: 'comeback', needed: 4, left: 5 } }).text
+  expect([5, 6].map((round) => text('runner', round))).toEqual(['This round is for your high score.', 'Two new towers. One will fall.'])
+  expect([5, 6].map((round) => text('crowd', round))).toEqual(['This round is for points. The giant could pick you.', 'The giant could pick you.'])
 })

@@ -375,6 +375,14 @@ describe('the runner’s goal', () => {
     expect(play('ff').goals.slice(-2)).toEqual([{ kind: 'comeback', needed: 4, left: 5 }, 'shown'])
     expect(play('fsssssf').goals.slice(-2)).toEqual([{ kind: 'comeback', needed: 3, left: 3 }, 'shown'])
   })
+  it('is on every phone once, at the same moment as on the big screen', () => {
+    const { booth } = play('ff')
+    expect(booth.screen.kind).toBe('comeback')
+    for (const id of booth.ids) expect(booth.phone(id)).toMatchObject({ kind: 'new-goal', role: id === 'p0' ? 'runner' : 'crowd', runner: booth.phone('p0').you.name, goal: { kind: 'comeback', needed: 4, left: 5 }, round: 3 })
+    booth.wait(4000)
+    expect(booth.screen.kind).toBe('new-round')
+    for (const id of booth.ids) expect(booth.phone(id)).toMatchObject({ kind: 'next-round', round: 3, goal: { kind: 'comeback' } })
+  })
   it('becomes no more falls when both falls came in rounds 6 to 10', () => {
     expect(play('sssssff').goals.slice(-2)).toEqual([{ kind: 'no-more-falls', left: 3 }, 'shown'])
   })

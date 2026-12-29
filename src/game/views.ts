@@ -113,12 +113,12 @@ export function phoneView(state: State, id: PersonId): PhoneView | null {
   switch (stage.kind) {
     case 'opening':
     case 'rule': return { kind: 'rule', you, role }
-    case 'comeback':
+    case 'comeback': return { kind: 'new-goal', you, role, runner: run.badge.name, goal: goalOf(run.played), round }
     case 'new-round':
     case 'searching':
     case 'spinning':
       if (replaced) return { kind: 'replaced', you }
-      return round === 1 ? { kind: 'rule', you, role } : { kind: 'next-round', you, role, round }
+      return round === 1 ? { kind: 'rule', you, role } : { kind: 'next-round', you, role, round, goal: goalOf(run.played) }
     case 'called':
       if (stage.who === id) return { kind: 'picked', you, deadline: stage.deadline }
       return replaced ? { kind: 'replaced', you } : { kind: 'watch', you, role, picked: badgeOf(state, stage.who) }
