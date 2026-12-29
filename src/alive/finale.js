@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Pace } from '../shared/pace.ts'
+import { introduce, packed as bytes } from './load.js'
 
 const files = {
   'lie-caught':'last-safe-lie', 'truth-believed':'last-safe-truth',
@@ -336,7 +337,7 @@ export function create(canvas,options) {
     failed=true;stop();options.fallback()
   }
   function error(e){console.error(e);fallback()}
-  function setup(){
+  async function setup(){
     if(options.webgl===false)return fallback()
     const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,depth:false})
     if(!gl)return fallback()
@@ -349,11 +350,13 @@ export function create(canvas,options) {
     }))
     mesh.frustumCulled=false;scene.add(mesh)
     chips=fragments(u);scene.add(chips);quality()
+    await introduce(renderer,scene,camera,options)
+    if(dead||failed)return
     // One picture that nobody sees: the first one takes the graphics chip longest.
     const nothing=new T.DataTexture(new Uint8Array(4),1,1);nothing.needsUpdate=true
     u.art.value=nothing;renderer.render(scene,camera);u.art.value=null;nothing.dispose()
   }
-  const ready=Promise.resolve().then(()=>{if(!dead)setup()}).catch(error)
+  const ready=Promise.resolve().then(()=>{if(!dead)return setup()}).catch(error)
   function draw(s){
     if(!active||dead||failed)return
     time=s
@@ -385,7 +388,7 @@ export function create(canvas,options) {
   // All of them are fetched at the start, packed, so that nothing is asked for when the end is known.
   // Unpacking happens in the background: an ordinary image would be unpacked on its way to the graphics chip, and everything would stand still for 50 ms.
   const packed=new Map([...new Set([...Object.values(files),...Object.values(left)])].map(file=>[file,
-    fetch(options.url(file+'.webp')).then(got=>got.ok?got.blob():Promise.reject(Error(file+' '+got.status)))]))
+    bytes(options,file+'.webp')]))
   for(const each of packed.values())each.catch(()=>{}) // told when it is needed
   const unpack=async file=>createImageBitmap(await packed.get(file),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
   // Preparation may overlap a still-loading entrance. Only an explicit

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { introduce } from './load.js'
 
 // Domain in drawing pixels: (1360,190) bottom left. Velocity in drawing px/s.
 /** `lean`: 1 bends the flame to the side, as on the first screen. 0 lets it rise straight. */
@@ -83,6 +84,12 @@ export function furnace(renderer,width,previous,lean=1) {
   }
   return {
     snapshot(){return {a,b,tick}},
+    /** Gets its shaders ready before it burns. What they draw into `temp` is drawn over by the first step. */
+    introduce(options){
+      const all=new T.Scene()
+      for(const material of materials){const each=new T.Mesh(quad.geometry,material);each.frustumCulled=false;all.add(each)}
+      return introduce(renderer,all,camera,options,temp)
+    },
     sample(t,u){
       const n=Math.floor(t*30)
       if(tick>n)reset()

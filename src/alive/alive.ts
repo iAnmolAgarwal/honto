@@ -4,6 +4,8 @@
  * The still drawing is what people see who asked for less motion, or whose browser can't draw it or draws it too slowly.
  */
 import { calm } from '../shared/calm'
+import { bytes, takesTurns } from '../shared/door'
+import { quiet } from '../opening/quiet'
 import { el } from '../shared/dom'
 import { picturesOf } from '../shared/pictures'
 
@@ -24,6 +26,12 @@ export interface Living {
 export interface LivingOptions {
   /** Where a picture of the module is. */
   readonly url: (file: string) => string
+  /** The same picture from the page's one door, packed. */
+  readonly packed: (file: string) => Promise<Blob>
+  /** Settles when a hitch of three pictures would not be seen. */
+  readonly quiet: () => Promise<void>
+  /** One player: the files come in turns. What only a later round needs comes later, and what one player never sees doesn't come at all. */
+  readonly inTurns: boolean
   /** The size it starts at: 0 is 1920 wide, 1 is 1600, 2 is 1280 and 3 is 960. A slow computer goes on from there by itself. */
   readonly level: number
   /** Called when the still has to take over for good. */
@@ -107,7 +115,7 @@ export class Alive<Module extends Living> {
   }
 
   private async load(): Promise<void> {
-    const module = await this.open(this.canvas, { url: urlOf, level: levelFor(innerWidth * devicePixelRatio), fallback: () => this.giveUp() })
+    const module = await this.open(this.canvas, { url: urlOf, packed: (file) => bytes(urlOf(file)), inTurns: takesTurns(), quiet, level: levelFor(innerWidth * devicePixelRatio), fallback: () => this.giveUp() })
     await module.ready
     if (this.broken) return
     this.module = module

@@ -4,6 +4,7 @@ import * as T from 'three'
 import {furnace} from './gas.js'
 import {vertex,fragment} from './arena-paint.js'
 import { Pace } from '../shared/pace.ts'
+import { bitmap, breath, introduce, kindle } from './load.js'
 
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 const act=(x,rise,hold,fall)=>ease(x/rise)-ease((x-rise-hold)/fall)
@@ -22,7 +23,7 @@ export function create(canvas,options){
  const calm=options.calm||matchMedia('(prefers-reduced-motion: reduce)').matches||new URLSearchParams(location.search).has('calm')
  const u={},resources=[],layers=[]
  let renderer,fire,final,frame,previous,seconds=0,dead=false,still=false
- let running=false
+ let running=false,whole=false
  const pace=new Pace(options.level??0)
  let mood=moods.includes(options.mood)?options.mood:'faceoff',since=0,rate=1,from=null,current,landing=null,landingMs=182,endings
  for(const k of 't breath lean jaw blink hot last mixTime gaze crack grip drop rise dust dim motion shock press curl0 curl1 curl2 curl3 curl4'.split(' '))u[k]={value:0}
@@ -38,14 +39,16 @@ export function create(canvas,options){
    draw(seconds)
  }
  async function setup(){
-   const files=['ready','ready-late','left/ready','left/ready-late','platform','reset']
-   if(!calm&&options.webgl!==false)files.push('stage','rise','handL','tower','smokeA')
-   const images={}
-   await Promise.all(files.map(async f=>{
-     const img=new Image();img.src=url(f);await img.decode();images[f]=img
-   }))
-   if(dead)return
    if(calm||options.webgl===false)return fallback()
+   // The later ones are for the second round. On the page for one player they may come after the films.
+   const wanted=files=>files.map(file=>[file,bitmap(options,file+'.webp')])
+   const first=new Map(wanted(['stage','handL','smokeA','reset','ready','left/ready']))
+   const later=new Map(wanted(['rise','tower','ready-late','left/ready-late']))
+   const complete=Promise.all(later.values())
+   complete.catch(()=>{}) // told below
+   await Promise.all(first.values())
+   if(!options.inTurns)await complete
+   if(dead)return
    // The game takes a last picture of it when a cut goes from one act to another.
    const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false})
    if(!gl?.getExtension('EXT_color_buffer_float'))return fallback()
@@ -59,10 +62,20 @@ export function create(canvas,options){
    })
    const trace=new T.DataTexture(rows,1,350,T.RedFormat,T.FloatType)
    trace.needsUpdate=true;resources.push(trace);u.trace={value:trace}
+   const maps=new Map()
    function map(file){
-     const tex=new T.Texture(images[file])
-     tex.flipY=false;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;tex.needsUpdate=true
-     resources.push(tex);return tex
+     if(maps.has(file))return maps.get(file)
+     const tex=new T.Texture()
+     tex.flipY=false;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter
+     maps.set(file,tex);resources.push(tex);return tex
+   }
+   async function upload(files){
+     for(const [file,coming] of files){
+       const tex=map(file),art=await coming
+       await breath()
+       if(dead||still)return
+       tex.image=art;tex.needsUpdate=true;renderer.initTexture(tex);art.close()
+     }
    }
    function add(geometry,mat){
      const mesh=new T.Mesh(geometry,mat)
@@ -133,10 +146,18 @@ export function create(canvas,options){
        float ink=smoothstep(0.,.006,k+hair), dry=smoothstep(.20,.215,k+hair*2.6);
        gl_FragColor=mix(vec4(next,smoothstep(0.,.30,k)),vec4(mix(vec3(.02),next,dry),ink),inkCut);}`}))
    endings={full:map('ready'),late:map('ready-late'),left:map('left/ready'),leftLate:map('left/ready-late')};final.material.uniforms.art.value=endings.full
-   quality(0);for(const each of Object.values(endings))renderer.initTexture(each);renderer.compile(scene,camera)
+   await upload(first)
+   if(!options.inTurns)await upload(later)
+   if(dead||still)return
+   quality(0)
+   await fire.introduce(options);await introduce(renderer,scene,camera,options)
+   await kindle(fire,u,()=>dead||still)
+   if(dead||still)return
    // Everything is drawn once while nobody sees it: the first time takes 50 ms, and that would be the first new round.
    for(const mesh of layers)mesh.visible=true
    renderer.render(scene,camera);draw(0)
+   if(!options.inTurns)whole=true
+   else complete.then(()=>upload(later)).then(()=>{whole=!dead&&!still},()=>{}) // without them the still drawings tell those moments
  }
  function performanceAt(t){
    const s=(t-since)*rate, hunt=mood==='searching',wait=mood==='faceoff',rule=mood==='rule',reset=mood==='newRound',pause=mood==='paused'
@@ -225,11 +246,13 @@ export function create(canvas,options){
  /** `cut`: something else was on the screen, so nothing blends into it. `at`: how many seconds of it are over already. */
  function set(next,{cut=false,at=0,speed=1}={}){
    if(!moods.includes(next))return
+   if(next==='newRound'&&!whole&&!still)next='faceoff'
    if(landing!==null){landing=null;if(pace.level&&!still)quality(seconds)}
    since=seconds-at;from=cut?null:current;mood=next;rate=speed
  }
  /** Becomes the drawing in which the leap begins. `mirrored`: that drawing is turned over, and this scene isn't. */
  function settle({late=false,mirrored=false,ms=182}={}){
+   if(late&&!whole&&!still)return
    const final=layers.at(-1).material.uniforms
    final.art.value=mirrored?(late?endings.leftLate:endings.left):(late?endings.late:endings.full);final.mirrored.value=+mirrored
    // The late frame is already in a lower stance. Mask that change too.

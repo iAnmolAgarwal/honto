@@ -2,6 +2,7 @@
 
 import * as T from 'three'
 import { Pace } from '../shared/pace.ts'
+import { bitmap, breath, image, introduce } from './load.js'
 
 // Both eyes are clipped once in source space. The cue never enters the motion rig.
 export function eyes(art,glance,along){
@@ -148,9 +149,11 @@ export function create(canvas,options){
  }
  function quality(){renderer.setSize([1920,1600,1280,960][pace.level],[1080,900,720,540][pace.level],false)}
  async function setup(){
-   await Promise.all((still?['alone','glance']:['alone','glance','hollow','wraith','witness','smokeA']).map(async name=>{
-     const im=new Image();im.src=options.url(name+'.webp');await im.decode();images[name]=im
-   }))
+   const art={}
+   await Promise.all([
+     ...['alone','glance'].map(async name=>{images[name]=await image(options,name+'.webp')}),
+     ...(still?[]:['alone','hollow','wraith','witness','smokeA']).map(async name=>{art[name]=await bitmap(options,name+'.webp')}),
+   ])
    if(dead)return
    const gl=!still&&canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false})
    if(!gl)return fallback()
@@ -163,7 +166,7 @@ export function create(canvas,options){
      const geo=keep(k>2?new T.PlaneGeometry(w,h):new T.PlaneGeometry(w,h,Math.ceil(w/5),Math.ceil(h/5)))
      geo.translate(x+w/2,y+h/2,0)
      const mat=keep(new T.ShaderMaterial({vertexShader,fragmentShader,transparent:true,depthTest:false,side:T.DoubleSide,forceSinglePass:true,
-       uniforms:{...u,art:{value:maps[name]??=texture(images[name])},kind:{value:k},box:{value:box}}}))
+       uniforms:{...u,art:{value:maps[name]??=texture(art[name])},kind:{value:k},box:{value:box}}}))
      const mesh=new T.Mesh(geo,mat);mesh.frustumCulled=false;mesh.renderOrder=scene.children.length;scene.add(mesh)
    }
    layer('hollow',0,0,0,1672,941)
@@ -172,6 +175,10 @@ export function create(canvas,options){
    layer('smokeA',3,354,382,573,400)
    layer('smokeA',3,817,368,515,410)
    layer('witness',2,490,370,430,490)
+   for(const tex of [...cues,...Object.values(maps)]){await breath();if(dead||still)return;renderer.initTexture(tex)}
+   for(const each of Object.values(art))each.close()
+   await introduce(renderer,scene,camera,options)
+   if(dead||still)return
    quality();draw(0)
  }
  function draw(t){

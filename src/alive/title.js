@@ -4,6 +4,7 @@ import * as T from 'three'
 import {furnace} from './gas.js'
 import {face,people,vertex,fragment} from './paint.js'
 import { Pace } from '../shared/pace.ts'
+import { image, introduce, kindle } from './load.js'
 
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 const act=(x,rise,hold,fall)=>ease(x/rise)-ease((x-rise-hold)/fall)
@@ -69,9 +70,9 @@ export function create(canvas,options={}){
 
   }
   async function setup(){
-    const [original,back]=await Promise.all(['giant.webp','buried.webp'].map(async f=>{
-      const img=new Image();img.src=url(f);await img.decode();return img
-    }))
+    // The giant is on the page already, as the still below this.
+    const giant=new Image();giant.src=url('giant.webp')
+    const [,back]=await Promise.all([giant.decode(),image({url,...options},'buried.webp')]),original=giant
     if(dead)return
     if(calm||options.webgl===false){fallback();draw(0);return}
     const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false})
@@ -102,7 +103,11 @@ export function create(canvas,options={}){
       hair.translate(0,i%2?4:-4);hair.lineWidth=.72;hair.strokeStyle='#191619';hair.stroke(new Path2D(path))
       layer(hair,6+i,1380,0,360,180)
     })
-    quality(0);draw(0)
+    quality(0)
+    await fire.introduce(options);await introduce(renderer,scene,camera,options)
+    await kindle(fire,u,()=>dead||still,25)
+    if(dead||still)return
+    draw(0)
   }
   function draw(t){
     seconds=t

@@ -2,6 +2,7 @@
 import * as T from 'three'
 import {furnace} from './gas.js'
 import { Pace } from '../shared/pace.ts'
+import { breath, image, introduce, kindle } from './load.js'
 
 const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
 // Trace in a 1000 x 600 window starting at (610,320). The last arc of
@@ -170,29 +171,35 @@ export function create(canvas,options){
  }
  async function setup(){
    if(options.webgl===false||options.calm||matchMedia('(prefers-reduced-motion: reduce)').matches||new URLSearchParams(location.search).has('calm'))return fallback()
-   const [open,runner,base,recess]=await Promise.all(['pick','next','knuckles','recess'].map(async name=>{
-     const img=new Image();img.src=options.url(name+'.webp');await img.decode();return img
-   }))
+   // One player alone never sees somebody else being lifted up, so there that drawing never comes.
+   const runner=image(options,'next.webp');runner.catch(()=>{})
+   const [open,base,recess]=await Promise.all(['pick','knuckles','recess'].map(name=>image(options,name+'.webp')))
+   const lifted=options.inTurns?null:await runner
    if(dead)return
    const gl=canvas.getContext('webgl2',{antialias:false,depth:false})
    if(!gl?.getExtension('EXT_color_buffer_float'))return fallback()
    renderer=new T.WebGLRenderer({canvas,context:gl})
    renderer.debug.onShaderError=(_,program,v,f)=>{throw Error(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f))}
    canvas.addEventListener('webglcontextlost',fallback)
-   layer(recess,0,-610,-320,1640,923)
+   layer(recess,0,-610,-320,1640,923);await breath()
    layer(base,5,689,180,620,580,'M690 234 Q934 177 1309 491 L1309 756 Q942 594 690 418Z')
-   layer(base,1,100,120,830,430,palm)
+   layer(base,1,100,120,830,430,palm);await breath()
    layer(open,3,473,50,238,236,'M475 245 L560 54 L707 50 L683 229 L643 260 L657 284 L542 284 L562 256Z')
    stars()
    for(const [x,y,w,h,...data] of fingers)digits.push(layer(open,2,x,y,w,h,data[4],data.slice(0,4)))
-   next=layer(runner,4,-610,-320,1640,923)
-   quality();renderer.compile(scene,camera);renderer.render(scene,camera);draw(0) // once with everything visible, so that nothing has to be sent to the graphics chip later
+   if(lifted)next=layer(lifted,4,-610,-320,1640,923)
+   for(const map of resources.filter(each=>each.isTexture)){await breath();if(dead||still)return;renderer.initTexture(map)}
+   quality()
+   await fire.introduce(options);await introduce(renderer,scene,camera,options)
+   await kindle(fire,u,()=>dead||still)
+   if(dead||still)return
+   renderer.render(scene,camera);draw(0) // once with everything visible, so that nothing has to be sent to the graphics chip later
  }
  function draw(t){
    if(dead||still)return
    time=t
    const a=Math.max(0,t-since)*rate,raise=mode==='raise',searching=mode==='search'
-   next.visible=raise
+   if(next)next.visible=raise
    for(const mesh of pick)mesh.visible=!raise
    u.t.value=t;u.breath.value=Math.sin(1.43*t+.42*Math.sin(.91*t))
    u.lift.value=1-ease(a/.92)-.045*Math.sin(4*a)*Math.exp(-a)
