@@ -185,7 +185,5 @@ function fetchFilm(url: string): Promise<string> {
   return known
 }
 
-/** Settles when every film has arrived or failed to: first those for RIGHT, then those for LEFT. */
-export async function fetchFilms(films: Films | null): Promise<void> {
-  for (const side of films ? [films, leftFilms(films)] : []) await Promise.allSettled(Object.values(side).map(fetchFilm))
-}
+/** Settles when every film has arrived or failed to. */
+export const fetchFilms = (films: Films | null): Promise<unknown> => Promise.allSettled(Object.values(films ?? {}).map(fetchFilm))

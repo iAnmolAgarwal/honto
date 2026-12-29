@@ -41,8 +41,6 @@ const hasKeys = !matchMedia('(pointer: coarse)').matches
 stage.controls.append(play, again, skip, keys)
 document.body.append(stage.element, muteButton())
 const loaded = Promise.allSettled([loadSounds({ quietWhenHidden: true }), fetchFilms(WORLDS[WORLD].films)])
-// Everything is in its place before the tap, because an iPhone opens a video only while it handles one.
-void loaded.then(() => stage.ready())
 stage.show({ kind: 'title', joinUrl: '' })
 showControls()
 
