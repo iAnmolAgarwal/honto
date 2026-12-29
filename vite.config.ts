@@ -1,32 +1,16 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { defineConfig, type Plugin } from 'vite'
-import { picturesOf, pictureUrl } from './src/shared/pictures.ts'
-import { WORLDS, type WorldName } from './src/shared/world.ts'
-
+import { existsSync, readFileSync } from 'node:fs'
+import { defineConfig, runnerImport, type Plugin } from 'vite'
 // index is the page for one player. It is also the front page. friends is where a visitor of the public site opens a booth.
 const pages = ['index', 'friends', 'phone', 'host', 'screen', 'leaderboard']
 
-const inFolder = (folder: string): readonly string[] => readdirSync(`public/${folder}`, { withFileTypes: true })
-  .flatMap((entry) => entry.isDirectory() ? inFolder(`${folder}/${entry.name}`) : [`/${folder}/${entry.name}`])
-
-/** Everything in public/ that the solo page needs in one world. Nobody fetches the drawings or films of a world they aren't in. */
-const filesOf = (world: WorldName): readonly string[] => [
-  ...new Set(picturesOf(world).map((name) => pictureUrl(name, world))),
-  ...(WORLDS[world].films ? inFolder('films') : []),
-  ...(world === 'ink' ? inFolder('alive') : []),
-  ...(WORLDS[world].opening === 'film' ? inFolder('opening') : SHARED_BY_SHOTS),
-  ...inFolder('sounds'), ...['reggae-one', 'encode-sans-condensed-600', 'encode-sans-condensed-800'].map((font) => `/fonts/${font}.woff2`),
-]
-/** What the shots of an opening take from the film: the title in strokes, and the stones. */
-const SHARED_BY_SHOTS = ['/opening/title.png', '/opening/rocks.webp']
-
-/** Writes offline.js with the names of every file the solo page needs, for each world. */
+/** Writes offline.js with the names of every file the solo page needs, for each copy. */
 function offline(): Plugin {
   return {
     name: 'honto-offline',
     apply: 'build',
-    generateBundle(_options, bundle) {
+    async generateBundle(_options, bundle) {
+      const { module: { COPIES } } = await runnerImport<typeof import('./src/solo/copies')>('./src/solo/copies.ts')
       const needed = new Set<string>()
       const add = (file: string): void => {
         const chunk = bundle[file]
@@ -36,14 +20,18 @@ function offline(): Plugin {
         for (const each of [...chunk.imports, ...chunk.dynamicImports, ...(chunk.viteMetadata?.importedCss ?? [])]) add(each)
       }
       for (const [file, chunk] of Object.entries(bundle)) if (chunk.type === 'chunk' && chunk.isEntry && chunk.name === 'index') add(file)
-      const listOf = (world: WorldName) => {
-        const fixed = [...filesOf(world)]
+      const digests = new Map<string, string>()
+      const digestOf = (file: string): string => {
+        if (!digests.has(file)) digests.set(file, createHash('sha256').update(readFileSync(file === '/song.mp3' ? SONG : `public${file}`)).digest('hex'))
+        return digests.get(file)!
+      }
+      const listOf = (copy: readonly string[]) => {
+        const fixed = copy.filter((file) => file !== '/song.mp3' || HAS_SONG)
         const hash = createHash('sha256').update(readFileSync('index.html')).update([...needed].sort().join())
-        for (const file of fixed) hash.update(readFileSync(`public${file}`))
-        if (HAS_SONG) { fixed.push('/song.mp3'); hash.update(readFileSync(SONG)) }
+        for (const file of fixed) hash.update(digestOf(file))
         return { name: `honto-${hash.digest('hex').slice(0, 12)}`, files: ['/', ...[...needed].map((file) => `/${file}`), ...fixed] }
       }
-      const lists = Object.fromEntries((Object.keys(WORLDS) as WorldName[]).map((world) => [world, listOf(world)]))
+      const lists = Object.fromEntries(Object.entries(COPIES).map(([name, files]) => [name, listOf(files)]))
       const source = readFileSync('src/solo/offline.js', 'utf8').replace('__LISTS__', JSON.stringify(lists))
       this.emitFile({ type: 'asset', fileName: 'offline.js', source })
     },

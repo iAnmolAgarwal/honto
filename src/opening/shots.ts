@@ -196,7 +196,7 @@ export async function openShots(canvas: HTMLCanvasElement, gl: WebGL2RenderingCo
   const bonesOf = (name: Picture): Bones | undefined => (name === 'hood' ? LOOKS[world].bones : BONES[name])
   const names = ['hood', 'platform', 'giant'] as const
   const images = names.map((name) => picture(name))
-  await Promise.all([load(['title', 'rocks'], shrink), document.fonts.load('100px Big'), ...images.map((image) => image.decode())])
+  await Promise.all([load(['title', 'rocks'], shrink).whole, document.fonts.load('100px Big'), ...images.map((image) => image.decode())])
 
   const renderer = new THREE.WebGLRenderer({ canvas, context: gl })
   renderer.setPixelRatio(1)
@@ -300,7 +300,7 @@ export async function openShots(canvas: HTMLCanvasElement, gl: WebGL2RenderingCo
     cuts.draw(shot.cut, before.texture, after.texture, (t - shot.at + h) / (2 * h), { ...shot.how, calm })
   }
   // A warm-up uploads every picture and compiles every shader. It takes a breath after each frame, so the page stays alive meanwhile.
-  cuts.warm()
+  await cuts.compile()
   for (const shot of shots) for (const late of [0, 0.5, 1.6]) { await breath(); renderAt(shot.at + late, false) }
   return { renderAt }
 }

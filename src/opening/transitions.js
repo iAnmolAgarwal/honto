@@ -91,8 +91,7 @@ export function makeTransitions(renderer) {
       if (id === 'T1' && !calm && soft <= 0 && p > 0 && p < 1) { pass('SMALL', a, tmp); pass('BLUR', tmp.texture, As); pass('SMALL', b, tmp); pass('BLUR', tmp.texture, Bs); u.A.value = a; u.As.value = As.texture; u.Bs.value = Bs.texture; }
       quad.material = mat(p <= 0 || p >= 1 ? 'PLAIN' : calm ? 'CALM' : id); renderer.setRenderTarget(target); renderer.render(scene, cam); renderer.setRenderTarget(null);
     },
-    ids: Object.keys(BODY),
-    /** Builds the shader of one cut, or of all. */
-    warm(only) { for (const id of only ? [only] : Object.keys(BODY)) { quad.material = mat(id); renderer.compile(scene, cam); } },
+    /** Compiles the shaders of all cuts in the background. */
+    compile() { const all = new THREE.Scene(); for (const id of Object.keys(BODY)) all.add(new THREE.Mesh(quad.geometry, mat(id))); return renderer.compileAsync(all, cam); },
   };
 }

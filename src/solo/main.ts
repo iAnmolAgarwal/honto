@@ -7,17 +7,18 @@ import { menu } from './menu'
 import type { Side } from '../game/contract'
 import { newSolo, soloChoice, soloChoose, soloHearsIn, soloPlayAgain, soloSkip, soloTick, soloView, soloWake } from '../game/solo'
 import { SOLO_PACE, type State } from '../game/state'
-import { fetchFilms } from '../screen/films'
 import { Stage } from '../screen/stage'
 import { keepAwake } from '../shared/awake'
 import { button, el } from '../shared/dom'
 import { browserScores } from '../shared/scores'
 import { extraSound, loadSounds, muteButton, pauseSound, resumeSound } from '../shared/sound'
 import { calmStyles } from '../shared/calm'
-import { dress, WORLD, WORLDS } from '../shared/world'
+import { dress } from '../shared/world'
+import { keepOffline } from './keep'
 
 /** A key held down, or the second half of a double click, must not run on into the next screen. */
 const SETTLE_MS = 350
+/** On a slow line somebody waits for the opening or the first round, but never longer than this. */
 const PATIENCE_MS = 10_000
 
 dress()
@@ -36,8 +37,9 @@ const now = () => (frozen ?? Date.now()) - breaks
 let changedAt = 0
 let kind = ''
 let loading = false
-/** The opening and the films have arrived, or have been waited for long enough. */
-let opened = false
+let awake = false
+/** Somebody wants to go on to a round that isn't here yet. */
+let waits: object | null = null
 
 const stage = new Stage({ alone: true, pace: SOLO_PACE, onChoose: choose })
 const play = button('go big', begin, 'Play alone')
@@ -54,7 +56,7 @@ new ResizeObserver(([entry]) => {
   const height = entry?.borderBoxSize[0]?.blockSize
   if (height) stage.element.style.setProperty('--menu-height', height + 'px')
 }).observe(menus.home)
-const loaded = Promise.allSettled([loadSounds({ quietWhenHidden: true }), fetchFilms(WORLDS[WORLD].films)])
+void loadSounds({ quietWhenHidden: true })
 stage.show({ kind: 'title', joinUrl: '' })
 showControls()
 
@@ -73,31 +75,50 @@ stage.element.addEventListener('click', (event) => { if (game && kind !== 'endin
 function next(): void {
   if (menus.open || !settled()) return
   if (!game || kind === 'ending') begin()
-  else update(soloSkip(game, now(), Math.random))
+  else onward((run) => soloSkip(run, now(), Math.random))
 }
+
+const patiently = (ready: Promise<void>): Promise<void> => Promise.race([ready, new Promise<void>((resolve) => { setTimeout(resolve, PATIENCE_MS) })])
 
 function begin(): void {
   if (menus.open || !settled() || loading) return
-  if (!opened) {
-    // On a slow line they may still be on their way. They are worth a few seconds, but never more.
-    loading = true
-    menus.home.inert = true
-    stage.touch()
-    keepAwake()
-    play.textContent = 'Loading'
-    play.disabled = true
-    void Promise.race([stage.ready(), new Promise((resolve) => { setTimeout(resolve, PATIENCE_MS) })]).then(() => {
-      loading = false
-      menus.home.inert = false
-      opened = true
-      play.disabled = false
-      play.textContent = 'Play alone'
-      begin()
-    })
-    return
-  }
-  if (!game) history.pushState({ solo: true }, '')
-  update(game ? soloPlayAgain(game, now(), Math.random) : newSolo(scores, now(), Math.random))
+  if (game) update(soloPlayAgain(game, now(), Math.random))
+  else open()
+}
+
+/** A new game from its opening. The rest of the game arrives while that plays, so only the opening itself is waited for: whoever started without it would miss its beginning. */
+function open(begun = (): void => {}): void {
+  loading = true
+  menus.home.inert = true
+  waits = null
+  stage.touch()
+  if (!awake) { awake = true; keepAwake() }
+  play.textContent = 'Loading'
+  play.disabled = true
+  void patiently(stage.opens()).then(() => {
+    loading = false
+    menus.home.inert = false
+    play.disabled = false
+    play.textContent = 'Play alone'
+    if (!history.state?.solo) history.pushState({ solo: true }, '')
+    update(newSolo(scores, now(), Math.random))
+    begun()
+  })
+}
+
+/** Moves the game on. Round one begins once it can be told from beginning to end. Whoever watches the opening never notices, but somebody may skip it on a slow line. */
+function onward(move: (run: State) => State): void {
+  if (!game || waits) return
+  if (kind !== 'rule' || stage.ready) { update(move(game)); return }
+  const mine = waits = {}
+  showControls()
+  void patiently(stage.hurry()).then(() => {
+    if (waits !== mine) return
+    waits = null
+    showControls()
+    // After a pause the clock moves the game on by itself.
+    if (game && frozen === null) update(move(game))
+  })
 }
 
 function choose(side: Side): void {
@@ -117,6 +138,7 @@ function update(changed: State): void {
   game = changed
   const view = soloView(game)
   if (view.kind !== kind) { kind = view.kind; changedAt = now() }
+  if (kind === 'ending') keepOffline()
   stage.show(view)
   stage.choose(pending ?? soloChoice(game))
   showControls()
@@ -125,13 +147,15 @@ function update(changed: State): void {
   if (wake === null) return
   // The board goes on by itself, but nothing here hurries the giant.
   const wait = view.kind === 'board' ? stage.busyFor() : 0
-  timer = setTimeout(() => { if (game) update(soloTick(game, scores, now(), Math.random)) }, Math.max(wait, wake - now()))
+  timer = setTimeout(() => onward((run) => soloTick(run, scores, now(), Math.random)), Math.max(wait, wake - now()))
 }
 
 function showControls(): void {
   menus.show(!game, kind === 'ending')
   again.hidden = kind !== 'ending'
   skip.hidden = kind !== 'opening' && kind !== 'rule'
+  skip.disabled = waits !== null
+  skip.textContent = waits ? 'Loading' : 'Skip'
   // The towers are buttons that say LEFT and RIGHT, so only the keys need a word, and only once.
   keys.hidden = !(hasKeys && game?.stage.kind === 'faceoff' && game.stage.run.played.length === 0)
 }
@@ -158,17 +182,18 @@ function resume(): void {
 }
 
 function restart(): void {
-  pending = null
+  pending = waits = null
   unfreeze()
-  // Even restarting during the opening must give the story a fresh start.
-  if (kind === 'opening') stage.show({ kind: 'title', joinUrl: '' })
+  // Even restarting during the opening must give the story a fresh start. The title stays up for as long as the opening needs to be ready again.
+  game = null
   kind = ''
-  update(newSolo(scores, now(), Math.random))
-  resumeSound()
+  stage.show({ kind: 'title', joinUrl: '' })
+  showControls()
+  open(resumeSound)
 }
 
 function title(): void {
-  pending = null
+  pending = waits = null
   unfreeze()
   game = null
   kind = ''
@@ -194,6 +219,3 @@ document.addEventListener('visibilitychange', () => {
 function storage(): Pick<Storage, 'getItem' | 'setItem'> {
   try { return localStorage } catch { return { getItem: () => null, setItem: () => {} } }
 }
-
-// The copy for playing offline comes last, so it doesn't slow down the first game.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) void loaded.then(() => navigator.serviceWorker.register(WORLD === 'ink' ? '/offline.js' : `/offline.js?world=${WORLD}`)).catch(() => { /* it still plays while online */ })

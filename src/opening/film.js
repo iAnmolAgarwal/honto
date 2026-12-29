@@ -4,19 +4,24 @@ import { THREE, ASP, clamp, lerp, seg, smooth, outExpo, outCubic, inCubic, outBa
 import { makeTransitions, seconds, seen } from './transitions.js';
 import { ribbon } from './ribbon.js';
 import { OPENING } from './cues.ts';
+import { BEGINNING, FLIGHTS, LANDING, LAST } from './files.ts';
 
 const AT = Object.fromEntries(Object.entries(OPENING).map(([name, ms]) => [name, ms / 1000]));
 /** Lets the page draw two pictures of its own. The film is loaded again while the end of a game is on the screen, and nobody may notice. */
 const pause = () => new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r))); setTimeout(r, 150); /* a hidden page draws nothing */ });
 
-/** Loads and prepares everything. `gl` is the canvas's own WebGL context. Resolves when the first play will be as smooth as the second. */
-export async function openFilm(canvas, gl, { width, height, shrink, hurry = () => false }) {
+/** Loads and prepares everything. `gl` is the canvas's own WebGL context. Resolves when the first play will be as smooth as the second. With `early` it may begin before the drawings of its later shots are here. */
+export async function openFilm(canvas, gl, { width, height, shrink, hurry = () => false, early = false }) {
 const breath = () => hurry() ? new Promise(r => setTimeout(r)) : pause();
 const renderer = new THREE.WebGLRenderer({ canvas, context: gl });
 renderer.setPixelRatio(1); renderer.setSize(width, height, false); renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, ASP, .1, 4000), post = makePost(renderer, width, height), cuts = makeTransitions(renderer), V = (x, y, z) => new THREE.Vector3(x, y, z);
-await Promise.all([load(['P1', 'towerL', 'towerR', 'handL', 'handR', 'platform', 'crouch', 'hoodcut', 'eye', 'smokeA', 'smokeB', 'rocks', 'title', 'roof'], shrink), document.fonts.load('100px Big')]);
-for (const t of Object.values(tex)) { await breath(); renderer.initTexture(t); }
+const { drawn, reliefs } = load([...BEGINNING, ...LANDING, ...FLIGHTS, ...LAST], shrink), drawings = { ...tex }, here = new Set(); let gone = false;
+const send = async names => { for (const name of names) { await drawn.get(name); await breath(); if (gone) return; renderer.initTexture(drawings[name]); here.add(name); } };
+const beginning = send(BEGINNING); beginning.catch(() => { /* told below */ });
+const flights = beginning.then(() => send(LANDING)).then(() => send(FLIGHTS)), rest = flights.then(() => send(LAST)); rest.catch(() => { /* `has` says what is missing */ });
+if (!early) await rest;
+await Promise.all([reliefs, document.fonts.load('100px Big')]);
 
 // ---------- one world, one size ----------
 // The runner and the platform are drawn at size 1. The towers and the giant are the same drawings, 6 times farther away and 6 times bigger:
@@ -44,7 +49,7 @@ add('crouch', card('crouch', { rect: {x:456,y:535,w:680,h:406}, d: 10.6, puff: .
 const scarf = ribbon(); scene.add(scarf);
 const knot = 19 * (columns + 1) + 91;
 add('hood', card('hoodcut', { d: 10, puff: 3.4, map: { s: 3, ox: 836 - 431 * 3, oy: 470.5 - 278 * 3 }, pivot: [431, 278], order: 5, nx: 110, ny: 118 }));
-for (const t of Object.values(tex)) delete t.userData.z; // the reliefs are bent, nobody asks for the heights again
+for (const t of Object.values(drawings)) delete t.userData.z; // the reliefs are bent, nobody asks for the heights again
 C.crouch.userData.defaults.uStill.set(.27, .36); C.handL.userData.defaults.uGaps.set(.12, .28, .55, .84); C.handR.userData.defaults.uGaps.set(.165, .45, .725, .885);
 
 await breath();
@@ -194,11 +199,14 @@ function renderAt(t, calm) {
   CALM = calm; t = Math.max(0, t); const L = s => s.cut ? seconds(s.cut, CALM) / 2 : 0; let i = SHOTS.length - 1; while (i > 0 && t < SHOTS[i].at - L(SHOTS[i])) i--;
   const s = SHOTS[i], h = L(s); if (h && t < s.at + h) { const p = (t - s.at + h) / (2 * h), [a, b] = seen(s.cut, p, CALM); if (a) drawShot(SHOTS[i - 1], t, picA); if (b) drawShot(s, t, picB); cuts.draw(s.cut, picA.texture, picB.texture, p, { ...s.opt, calm: CALM }); } else drawShot(s, t, null);
 }
-// A warm-up uploads every picture and compiles every shader. It takes a breath after each frame, so the page stays alive meanwhile.
-for (const id of cuts.ids) { await breath(); cuts.warm(id); } for (const s of SHOTS) for (const d of [0, .5, 1.6]) { await breath(); renderAt(s.at + d, false); }
+// A warm-up draws every shot, once every shader has been compiled in the background and the first drawings are here. It takes a breath after each frame, so the page stays alive meanwhile.
+await Promise.all([renderer.compileAsync(scene, cam), post.compile(), renderer.compileAsync(title, cam), cuts.compile(), beginning]);
+for (const s of SHOTS) for (const d of [0, .5, 1.6]) { await breath(); renderAt(s.at + d, false); }
+const FROM = [[AT.whipDown, LANDING], [AT.clothPasses, FLIGHTS], [AT.rushIn, ['handR']], [AT.title, ['title']]];
 return {
-  renderAt,
+  renderAt, flights,
+  has: t => FROM.every(([from, names]) => t < from - .5 || names.every(name => here.has(name))),
   resize(w, h) { renderer.setSize(w, h, false); post.resize(w, h); picA.setSize(w, h); picB.setSize(w, h); },
-  dispose() { for (const name of Object.keys(tex)) delete tex[name]; },
+  dispose() { gone = true; for (const name of Object.keys(tex)) if (tex[name] === drawings[name]) delete tex[name]; },
 };
 }

@@ -39,7 +39,7 @@ export const WORLDS: Readonly<Record<WorldName, World>> = {
     pictures: '/pictures',
     films: {
       'safe': '/films/safe.mp4',
-      'fell': '/films/fall.mp4',
+      'fell': '/films/fall.part',
       'lie-caught': '/films/safe-lie.mp4',
       'truth-believed': '/films/safe-truth.mp4',
       'lie-believed': '/films/fall-lie.mp4',

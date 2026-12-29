@@ -1,7 +1,7 @@
-// Keeps the solo page on this device, so it opens and plays with no internet after the first visit.
-// The build puts in a list of files for each world, and a name that changes whenever any of them does. It keeps the world that was opened last.
+// Keeps the solo page on this device, so it opens and plays with no internet after a whole game.
+// The build puts in a list of files for each world and kind of device, and a name that changes whenever any of them does. It keeps the one that was opened last.
 const LISTS = __LISTS__
-const { name: NAME, files: FILES } = LISTS[new URL(self.location.href).searchParams.get('world') ?? 'ink']
+const { name: NAME, files: FILES } = LISTS[new URL(self.location.href).searchParams.get('for')] ?? LISTS.large
 
 // 'no-cache' asks the server whether a file has changed, so what the page has just loaded isn't loaded a second time.
 self.addEventListener('install', (event) => {

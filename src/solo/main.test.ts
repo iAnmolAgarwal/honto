@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ScreenView, Side } from '../game/contract'
 
 /** The page itself, with its keys and its clock. Only the drawing, the sound and the browser are made up. */
-const page = vi.hoisted(() => ({ back: () => {}, audio: [] as string[], views: [] as ScreenView[], marked: null as Side | null, buttons: {} as Record<string, () => void>, hint: { hidden: false }, press: (_key: string) => {} }))
+const page = vi.hoisted(() => ({ opens: () => {}, ready: true, back: () => {}, audio: [] as string[], views: [] as ScreenView[], marked: null as Side | null, buttons: {} as Record<string, () => void>, hint: { hidden: false }, press: (_key: string) => {} }))
 
 vi.mock('../screen/stage', () => ({
   Stage: class {
@@ -12,7 +12,9 @@ vi.mock('../screen/stage', () => ({
     choose(side: Side | null) { page.marked = side }
     touch() {}
     busyFor() { return 0 }
-    ready() { return Promise.resolve() }
+    opens() { return new Promise<void>((resolve) => { page.opens = resolve; if (page.ready) resolve() }) }
+    get ready() { return page.ready }
+    async hurry() { while (!page.ready) await new Promise((resolve) => { setTimeout(resolve, 100) }) }
   },
 }))
 vi.mock('../shared/dom', async (original) => ({
@@ -22,7 +24,6 @@ vi.mock('../shared/dom', async (original) => ({
     prepend() {}, append() {}, replaceChildren() {}, addEventListener() {}, showModal() {}, close() {}, querySelector() { return null },
   }),
 }))
-vi.mock('../screen/films', async (original) => ({ ...await original<typeof import('../screen/films')>(), fetchFilms: () => Promise.resolve() }))
 vi.mock('../friends/door', () => ({ friendsLink: () => null }))
 vi.mock('../shared/awake', () => ({ keepAwake: () => {} }))
 vi.mock('../shared/sound', () => ({ extraSound: () => {}, pauseSound: () => page.audio.push('pause'), resumeSound: () => page.audio.push('resume'), loadSounds: () => Promise.resolve(), muteButton: () => ({}) }))
@@ -35,7 +36,7 @@ const now = (): ScreenView => page.views.at(-1)!
 beforeEach(async () => {
   vi.useFakeTimers({ now: 1_000_000 })
   vi.resetModules()
-  Object.assign(page, { audio: [], views: [], marked: null, buttons: {}, hint: { hidden: false } })
+  Object.assign(page, { ready: true, audio: [], views: [], marked: null, buttons: {}, hint: { hidden: false } })
   vi.stubGlobal('ResizeObserver', class { observe() {} })
   vi.stubGlobal('history', { pushState: vi.fn(), back: vi.fn() })
   vi.stubGlobal('addEventListener', (event: string, fn: () => void) => { if (event === 'popstate') page.back = fn })
@@ -127,5 +128,63 @@ it('Back offers a way to stay and leaving cancels the run', async () => {
   await wait(60_000)
   expect(now().kind).toBe('title')
   page.buttons['Play alone']!()
+  await wait(0)
   expect(now().kind).toBe('opening')
+})
+
+it('PLAY waits for the opening, so nobody misses its beginning, but never longer than ten seconds', async () => {
+  page.ready = false
+  page.buttons['Play alone']!()
+  await wait(3000)
+  expect(now().kind).toBe('title')
+  page.opens()
+  await wait(0)
+  expect(now().kind).toBe('opening')
+
+  page.buttons['Pause']!()
+  page.buttons['Leave game']!()
+  page.buttons['Leave for title']!()
+  await wait(1000)
+  page.buttons['Play alone']!()
+  await wait(9900)
+  expect(now().kind).toBe('title')
+  await wait(200)
+  expect(now().kind).toBe('opening')
+})
+
+it('round one waits until it can be told, whoever skips or not, and the rule stays up until then', async () => {
+  page.buttons['Play alone']!()
+  await wait(600)
+  page.ready = false
+  page.buttons['Skip']!()
+  expect(now().kind).toBe('rule')
+  await wait(600)
+  page.buttons['Skip']!()
+  await wait(7000)
+  expect(now().kind).toBe('rule')
+  page.ready = true
+  await wait(100)
+  expect(now().kind).toBe('picking')
+})
+
+it('somebody who leaves while round one is still on its way can start again', async () => {
+  page.buttons['Play alone']!()
+  await wait(600)
+  page.ready = false
+  page.buttons['Skip']!()
+  await wait(600)
+  page.buttons['Skip']!()
+  page.buttons['Pause']!()
+  page.buttons['Leave game']!()
+  page.buttons['Leave for title']!()
+  page.ready = true
+  await wait(1000)
+  expect(now().kind).toBe('title')
+  page.buttons['Play alone']!()
+  await wait(0)
+  expect(now().kind).toBe('opening')
+  await wait(16_000)
+  expect(now().kind).toBe('rule')
+  await wait(5000)
+  expect(page.views.some(({ kind }) => kind === 'picking')).toBe(true)
 })

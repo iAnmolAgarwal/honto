@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { WORLDS } from '../shared/world'
-import { framesOf, Reel, type Film, type FilmName, type Frame } from './films'
+import { framesOf, joined, Reel, type Film, type FilmName, type Frame } from './films'
 
 /** Just enough of a video: it plays, stops and jumps, and writes down every jump. */
 class Fake implements Film {
@@ -10,12 +10,14 @@ class Fake implements Film {
   ended = false
   jumps: number[] = []
   refuse: Error | null = null
+  touched = false
   private at = 0
   private listeners: [string, () => void][] = []
   get currentTime(): number { return this.at }
   set currentTime(to: number) { this.at = to; this.ended = false; this.jumps.push(to) }
   play(): Promise<void> { if (this.refuse) return Promise.reject(this.refuse); this.paused = false; return Promise.resolve() }
   pause(): void { this.paused = true }
+  load(): void { this.touched = true }
   addEventListener(what: string, tell: unknown): void { this.listeners.push([what, tell as () => void]) }
   removeEventListener(what: string, tell: unknown): void { this.listeners = this.listeners.filter((each) => each[0] !== what || each[1] !== tell) }
   tell(what: string): void { for (const [each, tell] of [...this.listeners]) if (each === what) tell() }
@@ -124,26 +126,58 @@ it('on an iPhone the first tap opens every film, also one that arrives after it,
   played.mockRestore()
 })
 
-it('settles when every film can be shown or has failed', async () => {
-  const settled = vi.fn()
-  reel = new Reel(WORLDS.ink.films!, () => new Fake(), (url) => (url.includes('fall.mp4') ? Promise.reject(new Error('404')) : Promise.resolve(url)))
-  void reel.settled.then(settled)
-  await vi.waitFor(() => expect(reel.films.safe.src).not.toBe(''))
-  for (const name of ['safe', 'lie-caught', 'truth-believed', 'lie-believed'] as const) reel.films[name].tell('loadeddata')
-  await new Promise((resolve) => { setTimeout(resolve, 5) })
-  expect(settled).not.toHaveBeenCalled()
-  reel.films['truth-doubted'].tell('error')
-  await vi.waitFor(() => expect(settled).toHaveBeenCalled())
+it('has lost its hope when one film can’t be fetched, so the drawings tell the rounds', async () => {
+  expect(reel.hopeless).toBe(false)
+  reel = new Reel(WORLDS.ink.films!, () => new Fake(), (url) => (url.includes('fall-truth') ? Promise.reject(new Error('404')) : Promise.resolve(url)))
+  await vi.waitFor(() => expect(reel.hopeless).toBe(true))
+  allArrive()
+  expect(reel.ready).toBe(false)
 })
 
-it('settles when an iPhone that saves its battery refuses to open them, and the drawings tell the rounds', async () => {
-  const settled = vi.fn()
-  void reel.settled.then(settled)
+it('and when an iPhone that saves its battery refuses to open them', async () => {
   await vi.waitFor(() => expect(reel.films.safe.src).not.toBe(''))
   for (const film of Object.values(reel.films)) film.refuse = new DOMException('not now', 'NotAllowedError')
   reel.touch()
-  await vi.waitFor(() => expect(settled).toHaveBeenCalled())
+  await vi.waitFor(() => expect(reel.hopeless).toBe(true))
   expect(reel.ready).toBe(false)
+})
+
+it('the first tap reaches the films that are still on their way, or an iPhone would never open them', () => {
+  reel = new Reel(WORLDS.ink.films!, () => new Fake(), () => new Promise(() => {}))
+  reel.touch()
+  expect(Object.values(reel.films).every(({ touched }) => touched)).toBe(true)
+})
+
+it('for one player a round may begin while the endings are still coming, but never while a leap is', () => {
+  reel = new Reel(WORLDS.ink.films!, () => new Fake(), (url) => Promise.resolve(url), true)
+  arrives('safe')
+  arrives('truth-doubted')
+  expect(reel.ready).toBe(false)
+  arrives('fell')
+  expect(reel.ready).toBe(true)
+  reel.films['lie-caught'].tell('error')
+  expect(reel.ready).toBe(false)
+})
+
+it('an ending that comes late is shown whole, after the leap has stood on its last picture', async () => {
+  reel = new Reel(WORLDS.ink.films!, () => new Fake(), (url) => Promise.resolve(url), true)
+  arrives('safe')
+  arrives('fell')
+  reel.play([SAFE], failed)
+  reel.films.safe.finish(4.5)
+  reel.play([END, { ...LIE, at: 400 }], failed)
+  expect(playing()).toEqual([])
+  arrives('lie-caught')
+  await vi.waitFor(() => expect(playing()).toEqual(['lie-caught']))
+  expect(reel.films['lie-caught'].currentTime).toBe(0)
+  expect(failed).not.toHaveBeenCalled()
+})
+
+it('the fall is put together from its part and the half it shares with the safe leap', async () => {
+  const safe = new Blob(['HEADsharedREST'])
+  const part = new Blob([new Uint32Array([safe.size, 5, 4, 6]), 'head+', '-fallen'])
+  expect(await (await joined(safe, part)).text()).toBe('head+shared-fallen')
+  await expect(joined(new Blob(['another film']), part)).rejects.toThrow()
 })
 
 it('never shows a picture from before the beginning or after the end', () => {

@@ -2,10 +2,13 @@
 import type { Cue, Scene } from '../screen/scenes'
 import { calm } from '../shared/calm'
 import { el } from '../shared/dom'
+import { settled, speed, takesTurns } from '../shared/door'
 import { Pace } from '../shared/pace'
-import { picture } from '../shared/pictures'
+import { picture, pictureUrl } from '../shared/pictures'
 import { WORLD } from '../shared/world'
 import type { OpeningFilm } from './film.js'
+import { smallOpening } from './files'
+import { follow } from './quiet'
 
 const LARGE = { width: 1920, height: 1080, shrink: false } as const
 const SMALL = { width: 1280, height: 720, shrink: true } as const
@@ -15,6 +18,11 @@ const WIDTHS = [1920, 1600, 1280, 960] as const
 const LET_GO_MS = 3000
 /** The end of a game has its big entrance first. Then the opening loads, in small steps. */
 const COME_BACK_MS = 4000
+/** What the opening needs soon after its beginning: how many bytes, and by when. If the line can't bring that in time, the opening waits for it before it begins. */
+const SOON = {
+  large: [[1_260_000, 2400], [2_880_000, 4500]],
+  small: [[310_000, 2400], [910_000, 4500]],
+} as const
 
 export function opening(): Scene {
   const fresh = (): HTMLCanvasElement => {
@@ -30,12 +38,15 @@ export function opening(): Scene {
   /** It can't be drawn here, or not fast enough. The still tells it from now on. */
   let broken = false
   let zero: number | null = null
+  /** Somebody has pressed PLAY and is waiting for it. */
+  let wanted = false
   let frame = 0
   /** Lives as long as the page: what one opening has learned about this computer, the next one starts with. */
   const pace = new Pace()
   let leaving: ReturnType<typeof setTimeout> | undefined
   let coming: ReturnType<typeof setTimeout> | undefined
 
+  follow(() => zero === null || !film ? null : (performance.now() - zero) / 1000)
   const letGo = () => {
     cancelAnimationFrame(frame)
     clearTimeout(leaving)
@@ -64,13 +75,14 @@ export function opening(): Scene {
     if (step === 'still') { giveUp(); return }
     try {
       if (step === 'resize') resize()
-      film.renderAt((performance.now() - zero) / 1000, calm())
+      const at = (performance.now() - zero) / 1000
+      canvas.hidden = film.has?.(at) === false
+      if (!canvas.hidden) film.renderAt(at, calm())
     } catch (error) { console.error(error); giveUp() }
   }
   const roll = () => {
     if (!film || zero === null) return
     cancelAnimationFrame(frame)
-    canvas.hidden = false
     pace.begin(performance.now())
     resize()
     // The first picture is drawn now, or the last one of the time before would flash up.
@@ -80,19 +92,28 @@ export function opening(): Scene {
     if (broken) return Promise.resolve()
     const mine = canvas
     // While it loads, the game may have let go of it already. Then what arrives belongs to nobody.
-    return loading ??= load(mine, WIDTHS[pace.level] ?? 960, () => zero !== null).then((loaded) => {
+    return loading ??= load(mine, WIDTHS[pace.level] ?? 960, () => (wanted || zero !== null) && !film).then((loaded) => {
       if (mine !== canvas) { loaded?.dispose?.(); return }
       film = loaded
       if (loaded) roll(); else broken = true
     }, () => { if (mine === canvas) broken = true /* the still tells it instead */ })
   }
 
+  async function opens(): Promise<void> {
+    await get()
+    if (film) { if (SOON[smallOpening() ? 'small' : 'large'].some(([weight, ms]) => weight > speed() * ms)) await film.flights?.catch(() => { /* the still tells them */ }) }
+    else if (takesTurns()) await settled([pictureUrl('platform', WORLD)])
+  }
+
   return {
     element,
-    ready: get(),
+    prepare: get,
+    touch() { wanted = true },
+    opens,
     play({ at }: Cue) { clearTimeout(leaving); clearTimeout(coming); zero = performance.now() - at; void get(); roll() },
     stop(paused) {
       zero = null
+      wanted = false
       cancelAnimationFrame(frame)
       clearTimeout(leaving)
       if (!paused) leaving = setTimeout(letGo, LET_GO_MS)
@@ -106,8 +127,8 @@ export function opening(): Scene {
 }
 
 async function load(canvas: HTMLCanvasElement, most: number, hurry: () => boolean): Promise<(OpeningFilm & { width: number }) | null> {
-  const size = Math.max(screen.width, screen.height, innerWidth) * devicePixelRatio >= 1400 && !matchMedia('(pointer: coarse)').matches ? LARGE : SMALL
-  const width = Math.min(size.width, most), now = { ...size, width, height: width * 9 / 16, hurry }
+  const size = smallOpening() ? SMALL : LARGE
+  const width = Math.min(size.width, most), now = { ...size, width, height: width * 9 / 16, hurry, early: takesTurns() }
   // What it is made for. On a computer that was too slow for that last time, it starts smaller.
   canvas.width = now.width
   canvas.height = now.height

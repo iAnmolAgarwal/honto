@@ -2,18 +2,19 @@
 import { ROUNDS, type ScreenView, type Side } from '../game/contract'
 import type { Pace } from '../game/state'
 import { claim, type Bubble, type Point } from '../shared/bubble'
-import { calm } from '../shared/calm'
-import { prepareAll } from '../alive/modules'
+import { calm, whenCalmChanges } from '../shared/calm'
+import { prepareAll, prepareRound, title as livingTitle } from '../alive/modules'
 import { el, twoLines } from '../shared/dom'
 import { picture } from '../shared/pictures'
 import { qrCode } from '../shared/qr'
-import { extraSound, language, sound } from '../shared/sound'
+import { extraSound, language, sound, type Moment } from '../shared/sound'
 import { WORLD, WORLDS } from '../shared/world'
 import type { Beat, Word } from './beats'
 import { Changes } from './changes'
 import { cutFor } from './cuts'
 import { SCENES, type Scene, type SceneName } from './scenes'
 import { Story, type Now } from './story'
+import { Supply } from './turns'
 
 export interface StageOptions {
   readonly alone: boolean
@@ -24,6 +25,9 @@ export interface StageOptions {
 
 /** While one of these is up, nobody is running. */
 const BETWEEN_GAMES: ReadonlySet<SceneName> = new Set<SceneName>(['waiting', 'lobby', 'came-back', 'win', 'ended', 'next-player'])
+
+/** Somebody may have chosen, and the tower hasn't been hit yet. */
+const SECRET: ReadonlySet<Moment> = new Set<Moment>(['says-left', 'says-right', 'leap', 'paused'])
 
 export class Stage {
   readonly element = el('div', 'stage')
@@ -37,7 +41,10 @@ export class Stage {
   private readonly scenes = new Map<SceneName, Scene>()
   private readonly options: StageOptions
   private readonly story: Story
-  private readonly alive: Promise<void>
+  /** One player in black ink gets everything in turns, so that the title stands at once. */
+  private readonly supply: Supply | null
+  /** The spirit's eyes, close up, both ways. */
+  private readonly eyes: Readonly<Record<'away' | 'along', HTMLImageElement>>
   private beat: Beat | null = null
   private bubble: Bubble | null = null
   private aimed = ''
@@ -45,10 +52,16 @@ export class Stage {
 
   constructor(options: StageOptions) {
     this.options = options
-    this.story = new Story({ alone: options.alone, pace: options.pace, language: language(), calm, films: () => this.scenes.get('leap')?.films?.() === true, filmed: WORLDS[WORLD].films !== null, draw: (beat, now) => this.draw(beat, now) })
-    // Every scene is made now, so every picture is fetched now. Nothing that loads later can give an answer away.
-    for (const name of Object.keys(SCENES) as SceneName[]) this.scenes.set(name, SCENES[name]())
-    this.alive = WORLD === 'ink' ? prepareAll(options.alone) : Promise.resolve()
+    // First of all, so that no picture below is fetched before its turn.
+    this.supply = options.alone && WORLD === 'ink' ? new Supply(language(), () => this.films()) : null
+    this.eyes = { away: picture('alone'), along: picture('alone-same') }
+    this.story = new Story({ alone: options.alone, pace: options.pace, language: language(), calm, films: () => this.films() === 'here', filmed: WORLDS[WORLD].films !== null, draw: (beat, now) => this.draw(beat, now) })
+    // Every scene is made now, so every picture is asked for now. Nothing that loads later can give an answer away.
+    for (const name of Object.keys(SCENES) as SceneName[]) this.scenes.set(name, SCENES[name](options.alone))
+    if (!this.supply) {
+      void this.scenes.get('opening')!.prepare?.()
+      if (WORLD === 'ink') void prepareAll()
+    }
     this.element.append(this.views, this.controls)
     this.element.classList.toggle('alone', options.alone)
     new ResizeObserver(() => this.fit()).observe(this.element)
@@ -58,17 +71,35 @@ export class Stage {
   /** `elapsed`: how long this has been told already, for a page that opens in the middle. */
   show(view: ScreenView, elapsed = 0): void { this.story.show(view, elapsed) }
 
-  /** Settles when every scene has what it needs, or never will. */
-  async ready(): Promise<void> { await Promise.all([...[...this.scenes.values()].map((scene) => scene.ready), this.alive]) }
+  /** Settles when the opening can begin without missing anything. */
+  async opens(): Promise<void> { await this.scenes.get('opening')!.opens?.() }
+
+  /** Whether a round can be told from beginning to end. If it can't, `hurry` settles when it can. */
+  get ready(): boolean { return this.supply?.ready ?? true }
+  async hurry(): Promise<void> { await this.supply?.hurry() }
 
   /** Call it while the player's first tap is being handled. */
   touch(): void { for (const scene of this.scenes.values()) scene.touch?.() }
+
+  private films(): 'here' | 'coming' | 'never' { return this.scenes.get('leap')?.films?.() ?? 'never' }
+
+  /** The first screen has been drawn. Now the line belongs to what comes after it. */
+  private async begin(supply: Supply): Promise<void> {
+    const drawings = [...this.element.querySelectorAll('img')].filter((image) => image.src)
+    await Promise.allSettled([...drawings.map((image) => image.decode()), document.fonts.ready])
+    await new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); setTimeout(done, 150) /* a hidden page draws nothing */ })
+    supply.start()
+    const awake = async () => { void livingTitle.prepare(); await this.scenes.get('opening')!.prepare?.(); await prepareRound() }
+    whenCalmChanges(() => { supply.order(); void awake() })
+    await awake()
+  }
 
   /** How many milliseconds the picture still needs for the reveal that it is telling. */
   busyFor(): number { return this.story.left() }
 
   /** Marks the tower the player took. The other one can no longer be pressed, and looks it. */
   choose(side: Side | null): void {
+    if (side !== null) this.supply?.hold(true)
     for (const tower of this.front.querySelectorAll<HTMLElement>('.tower')) {
       tower.classList.toggle('chosen', tower.dataset['side'] === side)
       if (tower instanceof HTMLButtonElement) tower.disabled = side !== null
@@ -92,6 +123,9 @@ export class Stage {
     }
     scene.play({ moment: beat.moment, flip: beat.flip, colour: beat.colour, leap: beat.leap, people: beat.people, alone: this.options.alone, at, filmAt, endingAt, fromLeap: before?.leap?.still === true && !before.leap.film && beat.leap === null, failed: () => this.story.withoutFilms() })
     this.element.dataset['scene'] = beat.scene
+    if (!SECRET.has(beat.moment)) this.supply?.hold(false)
+    if (beat.scene === 'opening') this.supply?.opens()
+    if (this.supply && !before) void this.begin(this.supply)
     if (BETWEEN_GAMES.has(beat.scene)) for (const each of this.scenes.values()) each.soon?.()
     if (before?.moment !== beat.moment) sound(beat.moment, { alone: this.options.alone, round: beat.round, telling }, heardFor)
     if (beat.moment === 'lobby' && before?.moment === 'lobby' && beat.people.length > before.people.length) extraSound('someone-joined')
@@ -112,7 +146,7 @@ export class Stage {
       parts.push(speech(this.bubble, beat.speech))
     }
     if (beat.words.length > 0) parts.push(words)
-    if (beat.eyes) parts.push(eyes(beat))
+    if (beat.eyes) parts.push(eyes(beat, this.eyes[beat.scene === 'spirit-looks-along' ? 'along' : 'away']))
     if (beat.crowd) {
       const { leaders, side, look } = beat.crowd
       const list = leaders.map(({ badge, points }) => { const name = el('span', '', badge.name); name.style.color = badge.colour; return el('li', '', name, el('b', '', String(points))) })
@@ -220,8 +254,7 @@ function speech(bubble: Bubble, { says, card }: NonNullable<Beat['speech']>): HT
 }
 
 /** The spirit's eyes again, close up, because they are small in the drawing and they are the only clue. */
-function eyes(beat: Beat): HTMLElement {
-  const close = picture(beat.scene === 'spirit-looks-along' ? 'alone-same' : 'alone')
+function eyes(beat: Beat, close: HTMLImageElement): HTMLElement {
   const node = el('div', `eyes ${flipped('left', beat.flip)}`, close)
   node.classList.toggle('flip', beat.flip)
   return node

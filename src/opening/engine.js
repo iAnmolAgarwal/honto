@@ -1,5 +1,7 @@
 // The drawing engine of the opening: flat drawings bent into reliefs, moved by shaders. Made in lab/opening, where every part can be tried alone.
 import * as THREE from 'three';
+import { bytes } from '../shared/door.ts';
+import { drawingUrl, RELIEFS, reliefUrl } from './files.ts';
 export { THREE };
 export const W = 1672, H = 941, TAN = Math.tan(20 * Math.PI / 180), ASP = 16 / 9;
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -99,30 +101,35 @@ const meta = {
   handR: { x: 1087.5, y: 174, w: 542.5, h: 350.5 },
   platform: { x: 493.25, y: 822.75, w: 613.5, h: 118.25 },
   crouch: { x: 527.25, y: 541, w: 467.75, h: 389.25 },
-  tails: { x: 549, y: 587, w: 199, h: 99.25 },
   hoodcut: { x: 0, y: 0, w: 622, h: 668 },
   smokeA: { x: 0, y: 0, w: 215, h: 113 },
   smokeB: { x: 0, y: 0, w: 275, h: 124 },
 };
-/** The packed drawings stay, about 5 MB: after a game the film is made again, and the network may be gone by then. */
-const packed = new Map();
-const file = async src => { if (!packed.has(src)) { const got = await fetch(src); if (!got.ok) throw new Error(`${src}: ${got.status}`); packed.set(src, await got.blob()); } return packed.get(src); };
-/** `shrink` makes the textures half as wide and high, for phones. */
-export async function load(names, shrink) {
-  await Promise.all(names.map(async n => {
-    const src = `/opening/${n}.${n === 'title' ? 'png' : 'webp'}`; let t;
-    if (shrink) { const im = new Image(); im.src = src; await im.decode(); t = new THREE.Texture(half(im)); t.premultiplyAlpha = true; }
-    else { // unpacked in the background, ready for the graphics chip. An ordinary image would be unpacked once more on the way there, and everything would stand still meanwhile
-      const im = await createImageBitmap(await file(src), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
-      t = new THREE.Texture(im); t.flipY = false; t.onUpdate = () => { t.onUpdate = null; im.close(); };
-    }
-    t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; tex[n] = t;
-    if (['title', 'roof', 'rocks', 'eye'].includes(n)) return; const z = await createImageBitmap(await file(`/opening/${n}.z.png`), { colorSpaceConversion: 'none' }); const c = document.createElement('canvas'); c.width = z.width; c.height = z.height; const g = c.getContext('2d'); g.drawImage(z, 0, 0); const d = g.getImageData(0, 0, z.width, z.height).data;
-    t.userData.z = (u, v) => { const x = clamp(u * (z.width - 1), 0, z.width - 1.001), y = clamp(v * (z.height - 1), 0, z.height - 1.001), i = x | 0, j = y | 0, a = x - i, b = y - j, q = (I, J) => d[(Math.min(J, z.height - 1) * z.width + Math.min(I, z.width - 1)) * 4] / 255; return lerp(lerp(q(i, j), q(i + 1, j), a), lerp(q(i, j + 1), q(i + 1, j + 1), a), b); };
-  }));
+/**
+ * Starts loading these drawings. In `tex` they are empty at first, so everything can be built with them, and each one fills when it arrives.
+ * `drawn` says when, one by one. The cards are bent by their `reliefs`, so those have to be here before the first card is made.
+ * `small` takes the drawings that are half as wide and high, for phones.
+ */
+export function load(names, small) {
+  const drawn = new Map(names.map(name => { const t = tex[name] = new THREE.Texture(); return [name, unpack(t, drawingUrl(name, small), small)]; }));
+  const reliefs = Promise.all(names.filter(name => RELIEFS.includes(name)).map(name => relief(tex[name], reliefUrl(name))));
+  for (const each of [reliefs, ...drawn.values()]) each.catch(() => { /* whoever waits for it hears of it */ });
+  return { drawn, reliefs, whole: Promise.all([reliefs, ...drawn.values()]) };
 }
-
-const half = im => { const c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); return c; };
+async function unpack(t, url, small) {
+  const packed = await bytes(url);
+  if (small) { const im = new Image(), at = URL.createObjectURL(packed); im.src = at; await im.decode(); URL.revokeObjectURL(at); t.image = sheet(im); t.premultiplyAlpha = true; }
+  else { // unpacked in the background, ready for the graphics chip. An ordinary image would be unpacked once more on the way there, and everything would stand still meanwhile
+    const im = await createImageBitmap(packed, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
+    t.image = im; t.flipY = false; t.onUpdate = () => { t.onUpdate = null; im.close(); };
+  }
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
+}
+async function relief(t, url) {
+  const z = await createImageBitmap(await bytes(url), { colorSpaceConversion: 'none' }); const c = document.createElement('canvas'); c.width = z.width; c.height = z.height; const g = c.getContext('2d'); g.drawImage(z, 0, 0); const d = g.getImageData(0, 0, z.width, z.height).data;
+  t.userData.z = (u, v) => { const x = clamp(u * (z.width - 1), 0, z.width - 1.001), y = clamp(v * (z.height - 1), 0, z.height - 1.001), i = x | 0, j = y | 0, a = x - i, b = y - j, q = (I, J) => d[(Math.min(J, z.height - 1) * z.width + Math.min(I, z.width - 1)) * 4] / 255; return lerp(lerp(q(i, j), q(i + 1, j), a), lerp(q(i, j + 1), q(i + 1, j + 1), a), b); };
+}
+const sheet = im => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); return c; };
 
 /** A drawing turned into a relief: every vertex sits on its own viewing ray at its own depth, so from the base camera it is exactly the drawing. */
 export function card(name, { d = 24, map = { s: 1, ox: 0, oy: 0 }, depth, puff = 0, pivot, nx = 60, ny = 44, order = 3, rect, ext, ortho } = {}) {
@@ -179,7 +186,7 @@ export function makePost(renderer, width, height) {
       vec2 e=v-.5; c*=1.-uVig*smoothstep(.25,.95,dot(e,e)*2.2); c*=1.-uBot*smoothstep(.20,.0,v.y);
       c+=(n-.5)*.028; gl_FragColor=vec4(c*uFade,1.);}` });
   const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m)); const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); s.children[0].frustumCulled = false;
-  return { u, /** On a slow computer the edges of stones and birds go without smoothing: 15% of the work for 0.1% of the picture. */ resize(w, h) { rt.dispose(); rt.samples = w < 1920 ? 0 : 4; rt.setSize(w, h); }, draw(scene, camera, target = null, over = null) { renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(target); renderer.render(s, cam); if (over) { const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(over, cam); renderer.autoClear = ac; } renderer.setRenderTarget(null); }, reset() { u.uRad.value.set(.5, .5, 0); u.uDir.value.set(0, 0); u.uInk.value = 0; u.uInv.value = 0; u.uTh.value = .4; u.uFade.value = 1; u.uVig.value = .5; u.uLn.value.set(.5, .5, 0, 0); u.uLnC.value = 1; u.uCon.value = 1; u.uBot.value = 0; } };
+  return { u, compile: () => renderer.compileAsync(s, cam), /** On a slow computer the edges of stones and birds go without smoothing: 15% of the work for 0.1% of the picture. */ resize(w, h) { rt.dispose(); rt.samples = w < 1920 ? 0 : 4; rt.setSize(w, h); }, draw(scene, camera, target = null, over = null) { renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(target); renderer.render(s, cam); if (over) { const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(over, cam); renderer.autoClear = ac; } renderer.setRenderTarget(null); }, reset() { u.uRad.value.set(.5, .5, 0); u.uDir.value.set(0, 0); u.uInk.value = 0; u.uInv.value = 0; u.uTh.value = .4; u.uFade.value = 1; u.uVig.value = .5; u.uLn.value.set(.5, .5, 0, 0); u.uLnC.value = 1; u.uCon.value = 1; u.uBot.value = 0; } };
 }
 
 /** Drawn clouds all the way round the camera, so a whip of the camera never leaves the picture. */

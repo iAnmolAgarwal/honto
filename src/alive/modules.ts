@@ -10,7 +10,13 @@ export const spirit = new Alive(async (canvas, options) => (await import('./spir
 export const finale = new Alive(async (canvas, options) => (await import('./finale.js')).create(canvas, options))
 export type { Eyes, Mood }
 
-/** One after the other, so that the first screen moves first and a small computer isn't asked for everything at once. One player never sees the lobby. */
-export async function prepareAll(alone: boolean): Promise<void> {
-  for (const each of alone ? [title, arena, hand, spirit, finale] : [title, lobby, arena, hand, spirit, finale]) await each.prepare()
+/** One after the other, so that the first screen moves first and a small computer isn't asked for everything at once. */
+export async function prepareAll(): Promise<void> {
+  for (const each of [title, lobby, arena, hand, spirit, finale]) await each.prepare()
+}
+
+/** For one player, who never sees the lobby. The code comes first, so that nothing has to be asked for later on. Then each scene gets ready as soon as its pictures are here, while the opening plays. */
+export async function prepareRound(): Promise<void> {
+  void Promise.allSettled([import('./arena.js'), import('./hand.js'), import('./spirit.js'), import('./finale.js')])
+  for (const each of [arena, hand, spirit, finale]) await each.prepare()
 }

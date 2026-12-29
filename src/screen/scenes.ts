@@ -16,7 +16,7 @@ import { LivingLayer } from '../living/layer'
 import { opening } from '../opening/scene'
 import { WIND_UP } from '../shared/reveal'
 import { NOBODY, type Leap } from './beats'
-import { FILM_NAMES, framesOf, leftFilms, Reel, type Ending } from './films'
+import { FILM_NAMES, framesOf, leftFilms, Reel, smallFilms, type Ending } from './films'
 
 export interface Cue {
   /** What this beat is about. Some scenes play it differently: a legend's win is larger than a win. */
@@ -49,14 +49,16 @@ export interface Scene {
   play(cue: Cue): void
   /** Another scene has taken over. After a pause this one may go on from where it is. */
   stop(paused: boolean): void
-  /** Whether every film this scene could need is here. */
-  readonly films?: () => boolean
+  /** Whether every film this scene could need is here, or with less motion every still picture. `never`: something is missing for good. */
+  readonly films?: () => 'here' | 'coming' | 'never'
   /** Called while the player's first tap is being handled. */
   touch?(): void
   /** Where the speaker's mouth is right now, from 0 to 1 across and down the unflipped picture. Read on every frame, so a scene may move it. */
   readonly mouth?: Point
-  /** Settles when everything the scene needs has arrived, or has failed to. */
-  readonly ready?: Promise<void>
+  /** For a scene that has to be built. It gets ready in small steps. */
+  prepare?(): Promise<void>
+  /** Settles when it can begin without missing anything, or never will. */
+  opens?(): Promise<void>
   /** No game is running, and the next one may begin soon. For a scene that lets go of its pictures in between. */
   soon?(): void
 }
@@ -72,7 +74,8 @@ const layer = LIVING && new LivingLayer(LIVING)
 const QUICK = 1.9
 const SPIRIT_MOUTH: Point = { x: 0.529, y: 0.277 }
 
-export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
+/** `alone` is the page for one player. */
+export const SCENES: Readonly<Record<SceneName, (alone?: boolean) => Scene>> = {
   'waiting': over(title, 'giant', 'at-face'),
   'lobby': over(lobby, 'lobby', '', (module, { people }) => module.people(people)),
   'opening': opening,
@@ -98,23 +101,19 @@ export const SCENES: Readonly<Record<SceneName, () => Scene>> = {
   'paused': inArena('paused', 'platform', 'dim'),
 }
 
-/** A screen mirror changes the arm as well as the direction. Load the
- * alternate drawing with its partner, regardless of the player's choice. */
+/** A screen mirror changes the arm as well as the direction, so these have
+ * a partner. It is asked for with them, regardless of the player's choice. */
+const PAIRED = ['alone', 'alone-same', 'safe', 'safe-truth', 'fallen', 'fallen-truth'] as const
+const arrived = (image: HTMLImageElement): boolean => image.complete && image.naturalWidth > 0
 function drawing(name: Picture) {
   const original = picture(name)
-  let alternate: HTMLImageElement | undefined
-  const paired = WORLD === 'ink' && (name === 'alone' || name === 'alone-same' ||
-    name === 'safe' || name === 'safe-truth' || name === 'fallen' || name === 'fallen-truth')
-  const load = () => {
-    if (paired) alternate ??= picture(`left/${name}`)
-    return alternate
-  }
-  if (paired) original.addEventListener('load', load, { once: true })
+  const paired = WORLD === 'ink' && PAIRED.find((each) => each === name)
+  const alternate = paired ? picture(`left/${paired}`) : null
   let current = original
   return {
     original,
     face(mirrored: boolean) {
-      const target = (mirrored && load()) || original
+      const target = mirrored && alternate && arrived(alternate) ? alternate : original
       if (current === target) return
       current.replaceWith(target)
       current = target
@@ -189,7 +188,7 @@ const REWIND_AFTER_MS = 300
  * Everything from the crouch to the crowd's board, drawn for a leap to the right. It has to be one scene, because a film stops when it is taken off the page.
  * The films lie on top of each other in the order they are told, and each stays up under the next. So there is never a gap while the first picture of the next one is being put on the screen.
  */
-function leap(): Scene {
+function leap(alone = false): Scene {
   const makeFilm = () => {
     const film = el('video')
     film.muted = true
@@ -198,14 +197,17 @@ function leap(): Scene {
     film.disablePictureInPicture = true
     return film
   }
-  const right = FILMS && new Reel(FILMS, makeFilm)
-  let left: Reel | null = null
+  // The booth's big screen gets the large films, whatever it is.
+  const files = FILMS && alone && matchMedia('(pointer: coarse)').matches ? smallFilms(FILMS) : FILMS
+  // Both sides are asked for together, never the one that somebody has chosen.
+  const right = files && new Reel(files, makeFilm, undefined, alone)
+  const left = files && new Reel(leftFilms(files), makeFilm, undefined, alone)
   let reel = right
   const names = reel ? FILM_NAMES : []
   const shots = new Map(names.map((name) => [name, el('div', 'shot film', reel!.films[name])]))
   // For less motion: the picture on which each film ends, so the roof is as large as it is for everybody else.
   const stills = new Map(names.map((name) => [name, picture(LAST_PICTURES[name])]))
-  const mirroredStills = new Map<typeof names[number], HTMLImageElement>()
+  const mirroredStills = new Map(names.map((name) => [name, picture(`left/${LAST_PICTURES[name]}`)]))
   const stillShots = new Map([...stills].map(([name, still]) => [name, el('div', 'shot film', still)]))
   const dust = el('div', 'dust', ...Array.from({ length: 26 }, (_, i) => {
     const speck = el('i')
@@ -233,17 +235,7 @@ function leap(): Scene {
   const starts = (['ready', 'ready-late'] as const).map((name) => ({
     slot: drawings[name].element, right: drawings[name].element.firstElementChild!, name,
   }))
-  // Keep the initial page requests small. Start the whole second set at
-  // the first stage readiness check (even in the lobby), never per verdict.
-  const mirroredStarts = new Map<typeof starts[number]['name'], HTMLImageElement>()
-  function prepareLeft() {
-    if (!left && FILMS) {
-      left = new Reel(leftFilms(FILMS), makeFilm)
-      for (const name of names) mirroredStills.set(name, picture(`left/${LAST_PICTURES[name]}`))
-      for (const { name } of starts) mirroredStarts.set(name, picture(`left/${name}`))
-    }
-    return left
-  }
+  const mirroredStarts = new Map(files ? starts.map(({ name }) => [name, picture(`left/${name}`)]) : [])
   let up = false
   /** The ending that goes on, or will as soon as its film stands on its last picture. */
   let goesOn: Ending | null = null
@@ -265,12 +257,14 @@ function leap(): Scene {
   const prime = () => { if (up && !primed && element.dataset['shows']?.startsWith('ready')) { primed = true; shots.get('safe')!.classList.add('on') } }
   return {
     element,
-    films: () => right !== null && prepareLeft() !== null && (calm() ? [...stills.values(), ...mirroredStills.values()].every((still) => still.complete && still.naturalWidth > 0) : right.ready && left!.ready),
-    // Without films the drawings tell the round, so they are what a game waits for.
-    get ready() { return (right ? Promise.all([right.settled, prepareLeft()!.settled]) : Promise.allSettled([...element.querySelectorAll('img')].map((image) => image.decode()))).then(() => {}) },
-    touch: () => { right?.touch(); prepareLeft()?.touch() },
+    films() {
+      if (!right || !left) return 'never'
+      if (calm()) return [...stills.values(), ...mirroredStills.values()].every(arrived) ? 'here' : 'coming'
+      return right.ready && left.ready ? 'here' : right.hopeless || left.hopeless ? 'never' : 'coming'
+    },
+    touch() { right?.touch(); left?.touch() },
     play({ leap: now, flip, at, filmAt, endingAt, failed }) {
-      const selected = flip ? prepareLeft() : right
+      const selected = flip ? left : right
       if (selected && selected !== reel) {
         reel?.stop()
         reel?.films.safe.removeEventListener('seeked', prime)
