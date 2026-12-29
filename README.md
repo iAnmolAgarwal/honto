@@ -17,24 +17,15 @@
 
 <img alt="Code: MIT licence" src="https://img.shields.io/badge/code-MIT-ff5000?style=flat-square&labelColor=0c0c0c"> <img alt="Built with TypeScript and three.js" src="https://img.shields.io/badge/built_with-TypeScript_and_three.js-ff5000?style=flat-square&labelColor=0c0c0c"> <img alt="Server: Cloudflare Durable Objects" src="https://img.shields.io/badge/server-Cloudflare_Durable_Objects-ff5000?style=flat-square&labelColor=0c0c0c">
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/leap-still.webp">
-  <img src="docs/media/leap.webp" width="880" alt="The big screen during a round of a recorded game, drawn in black ink. A giant bends over two broken towers with a small hooded runner between them. Solar Kite has said that RIGHT is safe. The runner leaps to the left, the giant's fist smashes the tower on the other side, and the runner lands in a splash of colour. The giant's face breaks open in fury and the screen says: Solar Kite lied. Safe.">
-</picture>
+[<img src="docs/media/film.webp" width="880" alt="Cover of the film, drawn like a manga: the word 本当 in white brush strokes, a boy with headphones and a phone, and the words: This is Honto, means really, a game of truth or lie. A play sign is in the middle.">][film]
 
-<sub>One round on the big screen, from a recorded game. Solar Kite says that RIGHT is safe, but the player doesn't believe it and goes LEFT.</sub>
+<sub>The film explains the whole game in under three minutes. The people in it are drawn, and the game on their screens and phones is the real one.</sub>
 
 </div>
-
-## Watch the film
-
-[<img src="docs/media/film.webp" width="880" alt="Cover of the film, drawn like a manga: the word 本当 in white brush strokes, a boy with headphones and a phone, and the words: This is Honto, means really, a game of truth or lie. A play sign is in the middle.">][film]
 
 <!-- PLAYER: once the repository is public, drag the mp4 into any comment box on GitHub, and paste the address it gives you
      (https://github.com/user-attachments/assets/...) here, on a line of its own with an empty line above and below.
      GitHub then shows a player with sound, and the thumbnail above can go. The file may have 10 MB on a free account and 100 MB on a paid one. -->
-
-The film explains the whole game in under three minutes. The people in it are drawn, and the game on their screens and phones is the real one.
 
 ## Why we made it
 
