@@ -80,7 +80,8 @@ body:has(.alone .home[hidden]) {
 .finish { font-size: clamp(16px,1.7vw,26px) }
 @media (max-aspect-ratio: 1/1) {
   .alone:has(.home[hidden]) { width: 100vw; height: calc(100dvh - var(--rail)) }
-  .alone[data-scene^=spirit] { --picture: max(0px,min(88cqw,100cqh - 111cqw - env(safe-area-inset-bottom))) }
+  /* The bubble, the eyes and the two towers need this much under the picture, or the score covers the towers. */
+  .alone[data-scene^=spirit] { --picture: max(0px,min(88cqw,100cqh - 119cqw - env(safe-area-inset-bottom))) }
   .alone:is([data-scene=win],[data-scene=came-back],[data-scene=ended]) { --picture: max(0px,min(88cqw,100cqh - 112cqw - env(safe-area-inset-bottom))) }
 }
 @media (min-width: 960px) and (min-height: 700px) {

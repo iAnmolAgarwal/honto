@@ -27,9 +27,9 @@
      (https://github.com/user-attachments/assets/...) here, on a line of its own with an empty line above and below.
      GitHub then shows a player with sound, and the thumbnail above can go. The file may have 10 MB on a free account and 100 MB on a paid one. -->
 
-## Why we made it
+## Why I made it
 
-Our inspiration was that while one player plays at a gaming booth, everyone else is waiting. We wanted a game that everybody at the booth can play together, so that the people in the queue already have something to do.
+My inspiration was that while one player plays at a gaming booth, everyone else is waiting. I wanted a game that everybody at the booth can play together, so that the people in the queue already have something to do.
 
 In Honto, people scan a code on the big screen, get a name, and use their own phone as the controller. They don't have to install anything. In every round the game can pick any of them as the stranger who knows the secret, and all the others vote on whether that person is telling the truth. Whoever guesses best is asked to be the next player, so it's worth staying and watching people closely.
 
@@ -89,9 +89,9 @@ Now everybody sees who was honest. The runner leaps to the tower they chose, and
 
 ### How the runner wins
 
-A game has ten rounds. The runner wins with nine safe rounds, which means that they can fall once, and somebody who is safe in all ten becomes a legend. After a second fall they can't win any more, but the game gives them a new goal, which is usually to be safe in four of the last five rounds. Our two recorded games took between five and six minutes each.
+A game has ten rounds. The runner wins with nine safe rounds, which means that they can fall once, and somebody who is safe in all ten becomes a legend. After a second fall they can't win any more, but the game gives them a new goal, which is usually to be safe in four of the last five rounds. The two games I recorded took between five and six minutes each.
 
-If only a few people are at the booth, the computer plays the missing strangers, and we call those spirits. A spirit can lie as well, but its eyes point to the safe tower six times out of ten, so it pays to look at them.
+If only a few people are at the booth, the computer plays the missing strangers, and those are called spirits. A spirit can lie as well, but its eyes point to the safe tower six times out of ten, so it pays to look at them.
 
 ## Screens from the game
 
@@ -135,7 +135,7 @@ The best runners of the day have a page of their own, which is meant for a secon
 
 ### On your own
 
-[Open the game in your browser][play], turn the sound on and press PLAY. You play against spirits, and you choose a tower with the arrow keys, a click or a tap. A game takes about three minutes. After your first visit it also works without a connection.
+[Open the game in your browser][play], turn the sound on and press PLAY ALONE. You play against spirits, and you choose a tower with the arrow keys, a click or a tap. A game takes about three minutes. After your first visit it also works without a connection.
 
 ### With friends
 
@@ -145,7 +145,7 @@ One phone is enough to try it, because the computer plays the missing people. Th
 
 ### At a booth
 
-You need a computer that is connected to a big screen, [Node.js](https://nodejs.org) (we use version 26), and a network that the phones can join. Open a terminal in the folder of this repository and run:
+You need a computer that is connected to a big screen, [Node.js](https://nodejs.org) (I use version 26), and a network that the phones can join. Open a terminal in the folder of this repository and run:
 
 ```sh
 npm install
@@ -189,7 +189,7 @@ flowchart LR
 
 The big screen isn't told which tower will fall until the host presses REVEAL, so its pictures can't give the answer away. Even the messages to the phones are filled up to fixed sizes, so that nobody can tell from the length of a message who has the secret.
 
-The drawings were made from our own designs with OpenAI's image tool. We cut them into layers, and [three.js](https://threejs.org) bends, lights and moves those layers, so the giant seems to breathe and still looks drawn. The leaps are short films that we made in Blender from the same drawings.
+The drawings were made from my own designs with OpenAI's image tool and then cut into layers. [three.js](https://threejs.org) bends, lights and moves those layers, so the giant seems to breathe and still looks drawn. The leaps are short films, made in Blender from the same drawings.
 
 The rules are kept apart from the drawing and the network. That is why the same rules can run a booth with a full audience and the game for one player.
 
@@ -211,21 +211,21 @@ npm test
 
 Two more tests play against the real server. `npm run live` plays a whole game with 70 simulated phones and kills the server on the way, to check that everybody can carry on afterwards. `npm run trouble` plays a bad day at a booth, on which the computer falls asleep and a second screen opens in the middle of a reveal. They need the built pages, so run `npm run build` before them, and stop your own booth first.
 
-## How we used JetBrains tools
+## How I used JetBrains tools
 
-We opened the project in WebStorm, and a part of the game was built in JetBrains Air, which runs inside WebStorm. There the coding agent Codex worked from written tasks and built these parts:
+I opened the project in WebStorm, and a part of the game was built in JetBrains Air, which runs inside WebStorm. There the coding agent Codex worked from written tasks and built these parts:
 
 - the cuts between the screens, such as the brush stroke and the torn paper, with their tests ([`src/screen/cuts.ts`](src/screen/cuts.ts))
 - the ten ending scenes ([`src/alive/finale.js`](src/alive/finale.js))
 - five improvements that it proposed itself after inspecting the whole game ([its report](studio/INSPECTION.md))
 - the repair of the runner's scarf in the films of the leap
 
-WebStorm's inspections also checked the code after large changes. The two biggest checks reported 58 and 61 things. We fixed the real ones, such as names that a day of changes had left behind, and the rest were false alarms.
+WebStorm's inspections also checked the code after large changes. The two biggest checks reported 58 and 61 things. The real ones were fixed, such as names that a day of changes had left behind, and the rest were false alarms.
 
-The rules, the server and the first moving scenes were made outside JetBrains tools, with Claude Code and with Codex in a terminal, and so was the film. We didn't use Junie. AI agents wrote the code, while the decisions about the idea, the story and the look were made by a person, who tried the versions on their own screen and threw many of them away.
+The rules, the server and the first moving scenes were made outside JetBrains tools, with Claude Code and with Codex in a terminal, and so was the film. I didn't use Junie. AI agents wrote the code. The decisions about the idea, the story and the look are mine: I tried the versions on my own screen and threw many of them away.
 
 ## Credits and licence
 
-The code is free to use under the [MIT licence](LICENSE). The voices, the sound effects and the song are not covered by it, and all rights to them are reserved. The song isn't in this repository, because its licence doesn't allow us to hand the file out, and the game plays without it.
+The code is free to use under the [MIT licence](LICENSE). The voices, the sound effects and the song are not covered by it, and all rights to them are reserved. The song isn't in this repository, because its licence doesn't allow me to hand the file out, and the game plays without it.
 
 [CREDITS.md](CREDITS.md) says where the libraries, fonts, pictures and sounds come from, and which licence each of them has.
