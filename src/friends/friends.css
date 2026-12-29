@@ -1,0 +1,64 @@
+/* Three panels of a manga page, with slanted gutters. Everything hangs on .setup, because the big screen comes up in the same page. --u is a hundredth of the window's width, or less when the window is low. */
+.setup { --u: min(1vw, 1.72vh); --slant: calc(3.2 * var(--u)); position: fixed; inset: 0; display: flex; flex-direction: column; gap: calc(1.4 * var(--u)); padding: calc(1.6 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u)); background: var(--ink) }
+.setup header { display: flex; align-items: center; gap: calc(1.6 * var(--u)); height: calc(5 * var(--u)) }
+.setup header img { height: 100% }
+.setup h1 { font-size: calc(3.4 * var(--u)); white-space: nowrap }
+.setup .alone { margin-left: auto; padding: calc(.8 * var(--u)) calc(1.6 * var(--u)); color: var(--paper); font-size: calc(1.7 * var(--u)); font-weight: 800; text-decoration: none; white-space: nowrap }
+.setup .alone:hover { background: #3b3b40 }
+
+.setup .steps { flex: 1; min-height: 0; display: flex }
+.setup .step { position: relative; flex: 1; min-width: 0 }
+.setup .step::before { content: ''; position: absolute; inset: 0; background: var(--paper); clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%) }
+.setup .step + .step { margin-left: calc(1.1 * var(--u) - var(--slant)) }
+.setup .step + .step::before { clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%) }
+.setup .step:last-child:not(:first-child)::before { clip-path: polygon(var(--slant) 0, 100% 0, 100% 100%, 0 100%) }
+.setup .step.host { color: var(--ink) }
+.setup .step.screen::before { background: linear-gradient(0deg, #0d0d0e 8%, #0d0d0ed9 38%, #0d0d0e00 66%), url('/pictures/platform.webp') 44% 0 / auto 100% }
+.setup .step.players::before { background: linear-gradient(0deg, #0d0d0e 8%, #0d0d0ed9 38%, #0d0d0e00 66%), url('/pictures/lobby.webp') 30% 0 / auto 100% }
+
+.setup .inside { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: calc(1.3 * var(--u)); padding: calc(2.2 * var(--u)) calc(3.4 * var(--u)) calc(2.2 * var(--u)) calc(3 * var(--u)) }
+.setup h2 { display: flex; align-items: center; gap: .35em; font-size: calc(3.1 * var(--u)); font-weight: 400 }
+.setup h2 i { flex: none; width: 1.35em; height: 1.35em; display: grid; place-items: center; font-style: normal; background: var(--burn); color: var(--ink) }
+.setup p { font-size: calc(2.05 * var(--u)); line-height: 1.25; font-weight: 600; text-wrap: balance }
+.setup .host .inside { justify-content: flex-start }
+/* The two titles beside each other stay on one line, although one panel ends with a button and the other with words. */
+.setup .step:not(.host) .inside > :last-child { min-height: calc(6.4 * var(--u)) }
+
+/* As large as fits, with the empty border that a camera needs before the slanted edge. */
+.setup .code { container-type: size; flex: 1; min-height: 0; display: grid; place-items: center start }
+.setup .code svg { display: block; width: min(100cqw - 3.2 * var(--u), 100cqh) }
+.setup button { font-weight: 800 }
+.setup .here { flex: none; margin-right: calc(1.2 * var(--u)); padding: calc(1.1 * var(--u)) calc(1 * var(--u)); border: calc(.3 * var(--u)) solid var(--ink); font-size: calc(2 * var(--u)); line-height: 1.15 }
+.setup .here span { display: block; font-size: .78em; font-weight: 600 }
+.setup .here:hover { background: #e2dacd }
+.setup .show { flex: none; padding: calc(1.5 * var(--u)) calc(1 * var(--u)); background: var(--burn); color: var(--ink); font-size: calc(3.1 * var(--u)) }
+.setup .show { font-weight: 400 }
+.setup .show:hover { background: #ff6a3a }
+
+.setup .message::before { clip-path: none !important; background: linear-gradient(0deg, #0d0d0e 8%, #0d0d0ed9 38%, #0d0d0e00 66%), url('/pictures/platform.webp') 50% 0 / cover }
+.setup .message .inside { align-items: flex-start }
+.setup .message .show { padding-inline: calc(4 * var(--u)) }
+
+/* Held upright: the panels lie under each other. A phone is only told to open a laptop. */
+@media (max-aspect-ratio: 1/1) {
+  .setup { --u: min(1.9vw, 1.1vh) }
+  .setup .steps { flex-direction: column; gap: calc(1.4 * var(--u)) }
+  .setup .step::before, .setup .step + .step::before { clip-path: none !important }
+  .setup .step + .step { margin: 0 }
+  .setup .step.host { flex: 1.9 }
+  .setup h1 { font-size: calc(2.7 * var(--u)) }
+  .setup .step:not(.host, .message) p { max-width: 24ch }
+  /* The words stand on the left here, so that is where the drawing gets dark. */
+  .setup .step.screen::before { background: linear-gradient(90deg, #0d0d0e 42%, #0d0d0e00 78%), url('/pictures/platform.webp') -140% 4% / auto 190% no-repeat }
+  .setup .step.players::before { background: linear-gradient(90deg, #0d0d0e 42%, #0d0d0e00 78%), url('/pictures/lobby.webp') 100% 20% / auto 190% no-repeat }
+}
+.setup.phone { --u: min(2.15vw, 1.3dvh); padding: max(calc(2 * var(--u)), env(safe-area-inset-top)) calc(2 * var(--u)) max(calc(2 * var(--u)), env(safe-area-inset-bottom)) }
+.setup.phone header { height: calc(6 * var(--u)) }
+.setup.phone h1 { display: none }
+.setup.phone .alone { font-size: calc(2.4 * var(--u)) }
+.setup.phone .message::before { background: linear-gradient(0deg, #0d0d0e 39%, #0d0d0ed9 50%, #0d0d0e00 74%), url('/pictures/platform.webp') 50% 0 / auto 62% no-repeat }
+.setup.phone .inside { align-items: stretch; padding: calc(2 * var(--u)) }
+.setup.phone h2 { font-size: calc(4.9 * var(--u)) }
+.setup.phone p { font-size: calc(2.8 * var(--u)) }
+.setup .address { padding: calc(1.6 * var(--u)) calc(1 * var(--u)); background: var(--paper); color: var(--ink); text-align: center; font-size: calc(2.9 * var(--u)); font-weight: 800; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all }
+.setup.phone .show { padding: calc(2.2 * var(--u)) 0; font-size: calc(3.6 * var(--u)) }

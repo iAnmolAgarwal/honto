@@ -1,8 +1,9 @@
 import '../shared/theme.css'
 import './host.css'
 import type { HelpAction, HostView } from '../game/contract'
+import { recall } from '../friends/own'
 import { keepAwake } from '../shared/awake'
-import { connect } from '../shared/connect'
+import { connect, publicServer, type Refusal, type Status } from '../shared/connect'
 import { booth, button, el } from '../shared/dom'
 
 /** None of these can be undone, so each needs a finger held on it. Clearing the day needs the longest. */
@@ -15,11 +16,29 @@ const HELP: Readonly<Record<HelpAction, { readonly title: string; readonly text:
 
 const SETTLE_MS = 550
 
-const key = new URLSearchParams(location.hash.slice(1)).get('key') ?? ''
+/** What stands on the page instead of the game. With `reload` the big button loads the page again. */
+interface Problem { readonly now: string; readonly note: string; readonly reload?: true }
+const NETWORK = publicServer() ? 'your internet' : 'the Wi-Fi'
+const NO_KEY: Problem = { now: 'This link has no host key', note: publicServer() ? 'Scan the host’s code again.' : 'Open the host link from the booth computer.' }
+const PROBLEMS: Readonly<Record<Exclude<Status | Refusal, 'live'>, Problem>> = {
+  'reconnecting': { now: 'Reconnecting', note: `Nothing is lost. Check ${NETWORK} if this doesn’t go away.` },
+  'opened-elsewhere': { now: 'The host is on another device now', note: 'Do you want to lead the game here?', reload: true },
+  'no-booth': { now: 'No game at this address', note: publicServer() ? 'Scan the host’s code again.' : 'Open the host link from the booth computer.' },
+  'wrong-key': { now: 'This host link is wrong', note: publicServer() ? 'Scan the host’s code again.' : 'Open the host link from the booth computer.' },
+  'over': { now: 'This game is closed', note: 'Nobody played for a long time. The big screen can open a new one.' },
+  'too-fast': { now: 'Too many taps', note: 'Nothing is lost.', reload: true },
+  'full': { now: 'Too many devices', note: 'This page tries again by itself.' },
+}
+
+/** From the link, or from the window that opened this booth. */
+const key = new URLSearchParams(location.hash.slice(1)).get('key') ?? ownKey() ?? ''
 const now = el('p', 'now')
 const note = el('p', 'note')
 const warning = el('p', 'warning')
-const next = button('next big', () => { if (view?.button.command) { line.send({ kind: view.button.command }); rest() } })
+const next = button('next big', () => {
+  if (problem()?.reload) location.reload()
+  else if (view?.button.command) { line.send({ kind: view.button.command }); rest() }
+})
 const pause = button('', () => line.send({ kind: 'pause' }), 'PAUSE')
 const help = button('', () => { sheet.showModal() }, 'HELP')
 const actions = el('div', 'panel')
@@ -30,34 +49,42 @@ warning.role = 'status'
 for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end, () => letGo())
 
 let view: HostView | null = null
-let live = false
+let status: Status | Refusal | 'connecting' = 'connecting'
 let offered = ''
 let letGo = (): void => {}
 let resting: ReturnType<typeof setTimeout> | null = null
 keepAwake()
 
 const line = key
-  ? connect({ role: 'host', booth: booth(), key, onView: (sent) => { view = sent; show() }, onStatus: (status) => { live = status === 'live'; show() } })
+  ? connect({ role: 'host', booth: booth(), key, onView: (sent) => { view = sent; show() }, onStatus: (next) => { status = next === 'reconnecting' && !view ? 'connecting' : next; show() } })
   : { send() {} }
 show()
 
+function ownKey(): string | undefined {
+  const own = recall()
+  return own?.booth === booth() ? own.key : undefined
+}
+
+function problem(): Problem | null {
+  if (!key) return NO_KEY
+  if (status === 'connecting' || (status === 'live' && !view)) return { now: 'Connecting', note: `Still here after a few seconds? Check ${NETWORK} and the host link.` }
+  return status === 'live' ? null : PROBLEMS[status]
+}
+
 function show(): void {
-  const problem = !key ? { now: 'This link has no host key', note: 'Open the host link from the booth computer.' }
-    : !view ? { now: 'Connecting', note: 'No luck after a few seconds? Check the Wi-Fi and the host link.' }
-    : !live ? { now: 'Reconnecting', note: 'Nothing is lost. Check the Wi-Fi if this doesn’t go away.' }
-    : null
-  now.textContent = problem?.now ?? view!.now
-  note.textContent = problem?.note ?? view!.note
-  const label = problem ? 'WAIT' : view!.button.label
+  const wrong = problem()
+  now.textContent = wrong?.now ?? view!.now
+  note.textContent = wrong?.note ?? view!.note
+  const label = wrong ? (wrong.reload ? 'USE THIS ONE' : 'WAIT') : view!.button.label
   if (label !== next.textContent) rest()
   next.textContent = label
-  next.classList.toggle('waiting', problem !== null || view!.button.command === null)
+  next.classList.toggle('waiting', wrong ? !wrong.reload : view!.button.command === null)
   next.disabled = next.classList.contains('waiting') || resting !== null
-  warning.textContent = problem ? '' : view!.warning
+  warning.textContent = wrong ? '' : view!.warning
   warning.hidden = !warning.textContent
-  pause.disabled = problem !== null || !view!.canPause
-  help.disabled = problem !== null
-  if (problem) { letGo(); sheet.close(); return }
+  pause.disabled = wrong !== null || !view!.canPause
+  help.disabled = wrong !== null
+  if (wrong) { letGo(); sheet.close(); return }
 
   // Drawn again only when the list changes, so a finger that is holding a button isn't interrupted.
   const list = view!.help.join()

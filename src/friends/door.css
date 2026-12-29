@@ -1,0 +1,8 @@
+.friends { position: absolute; right: 6%; bottom: 1.6cqw; width: 27cqw; height: 4.3cqw; display: grid; place-items: center; background: var(--ink); border: .25cqw solid var(--paper); color: var(--paper); font-size: 2.1cqw; font-weight: 800; text-decoration: none; pointer-events: auto; -webkit-user-drag: none }
+.friends:hover { background: #3b3b40 }
+.stage:not([data-scene='waiting']) .friends { display: none }
+
+@media (max-aspect-ratio: 1/1) {
+  .friends { left: 5cqw; right: 5cqw; width: auto; bottom: -3cqw; height: 11.5cqw; border-width: .6cqw; font-size: 5cqw }
+  .controls:has(.friends) .go:not(.again) { bottom: 11cqw }
+}

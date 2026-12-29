@@ -4,8 +4,8 @@ import { defineConfig, type Plugin } from 'vite'
 import { picturesOf, pictureUrl } from './src/shared/pictures.ts'
 import { WORLDS, type WorldName } from './src/shared/world.ts'
 
-// index is the page for one player. It is also the front page.
-const pages = ['index', 'phone', 'host', 'screen', 'leaderboard']
+// index is the page for one player. It is also the front page. friends is where a visitor of the public site opens a booth.
+const pages = ['index', 'friends', 'phone', 'host', 'screen', 'leaderboard']
 
 const inFolder = (folder: string): readonly string[] => readdirSync(`public/${folder}`, { withFileTypes: true })
   .flatMap((entry) => entry.isDirectory() ? inFolder(`${folder}/${entry.name}`) : [`/${folder}/${entry.name}`])
