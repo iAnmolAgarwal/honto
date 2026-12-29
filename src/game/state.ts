@@ -116,7 +116,8 @@ export type Command =
   | { readonly kind: 'tick' }
 
 export const BOOTH_PACE: Pace = { comeback: 4000, newRound: 3000, searching: 2500, spinning: 3000, spirit: 2500, alone: false, newDayAfter: 8 * 3_600_000 }
-export const SOLO_PACE: Pace = { comeback: 5000, newRound: 900, searching: 1000, spinning: 1000, spirit: 0, alone: true, newDayAfter: Number.MAX_SAFE_INTEGER }
+/** `comeback` and `newRound` together leave time for the giant's sentence and the runner's answer: see 'comeback' in shared/plans.ts. */
+export const SOLO_PACE: Pace = { comeback: 6000, newRound: 900, searching: 1000, spinning: 1000, spirit: 0, alone: true, newDayAfter: Number.MAX_SAFE_INTEGER }
 
 export const CROWD_SEATS = 9
 export const ANSWER_MS = 60_000

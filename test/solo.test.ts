@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
-import type { DayRun, State } from '../src/game/state'
+import { BOOTH_PACE, SOLO_PACE, type DayRun, type State } from '../src/game/state'
 import { newSolo, soloChoice, soloChoose, soloPlayAgain, soloTick, soloView, soloWake, type ScoreStore } from '../src/game/solo'
+import { planOf } from '../src/shared/plans'
+import { FULL } from '../src/shared/reveal'
 import { seeded } from './booth'
 
 const memory = (): ScoreStore & { runs: readonly DayRun[] } => ({ runs: [], load() { return this.runs }, save(runs) { this.runs = runs } })
@@ -32,13 +34,36 @@ it('plays alone from start to score screen, keeps the score, and starts the next
   expect(scores.runs).toHaveLength(1)
 
   const again = soloPlayAgain(first.game, first.now, random)
-  expect(soloView(again)).toMatchObject({ kind: 'opening', run: { marks: [], round: 1, goal: { kind: 'win' } } })
+  expect(soloView(again)).toMatchObject({ kind: 'new-round', run: { marks: [], round: 1, goal: { kind: 'win' } } })
   const second = play(again, scores, first.now, random, () => 'right')
+  // They saw the opening and the rule in their first game.
+  expect([...second.screens]).not.toEqual(expect.arrayContaining(['opening']))
+  expect([...second.screens]).not.toEqual(expect.arrayContaining(['rule']))
+  expect(second.view.run.marks).toHaveLength(10)
   expect(scores.runs).toHaveLength(2)
   expect(second.view.today).toHaveLength(2)
 
   const reopened = newSolo(scores, second.now + 86_400_000, random)
   expect(reopened.today).toHaveLength(2)
+})
+
+it('puts a new spirit in front of the player within two seconds of PLAY AGAIN', () => {
+  const scores = memory()
+  const random = seeded(5)
+  const first = play(newSolo(scores, 0, random), scores, 0, random, () => 'left')
+  let { now, game } = first
+  game = soloPlayAgain(game, now, random)
+  while (soloView(game).kind !== 'faceoff') game = soloTick(game, scores, (now = soloWake(game)!), random)
+  expect(now - first.now).toBeLessThan(2000)
+})
+
+it('lets the runner finish the answer to a second fall before the giant picks again', () => {
+  // Measured in the file: after 1.2 seconds the voice has ended, and the rest is silence.
+  const SPOKEN_MS = 1200
+  for (const pace of [SOLO_PACE, BOOTH_PACE]) for (const moment of ['comeback', 'no-more-falls'] as const) {
+    const [from] = planOf(moment, { alone: pace.alone, round: 7, language: 'A', telling: FULL }).clips.find(([, clip]) => clip === 'runner-notyet')!
+    expect(pace.comeback + pace.newRound).toBeGreaterThanOrEqual(from + SPOKEN_MS)
+  }
 })
 
 it('takes less than three minutes with four seconds for every choice, however it goes', () => {

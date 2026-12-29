@@ -6,7 +6,7 @@
  */
 import { OPENING } from '../opening/cues'
 import type { ScreenView, Side } from './contract'
-import { nextTimer, newBooth, playAgain, step } from './machine'
+import { nextTimer, newBooth, playAlone, step } from './machine'
 import { SETTLE_MS, SOLO_PACE, type DayRun, type Random, type State } from './state'
 import { screenView } from './views'
 
@@ -24,7 +24,7 @@ export interface ScoreStore {
 
 export function newSolo(scores: ScoreStore, now: number, random: Random): State {
   const joined = step(newBooth(now, SOLO_PACE), { kind: 'connect', id: YOU }, now, random)
-  return playAgain({ ...joined, today: scores.load() }, YOU, now, random)
+  return playAlone({ ...joined, today: scores.load() }, YOU, now, random)
 }
 
 export const soloView = (game: State): ScreenView => screenView(game, '')
@@ -39,7 +39,8 @@ export const soloChoose = (game: State, side: Side, now: number, random: Random)
 export const soloSkip = (game: State, now: number, random: Random): State =>
   game.stage.kind === 'opening' || game.stage.kind === 'rule' ? pressNext(game, now, random) : game
 
-export const soloPlayAgain = (game: State, now: number, random: Random): State => (game.stage.kind === 'ending' ? playAgain(game, YOU, now, random) : game)
+/** From the score straight to round one. */
+export const soloPlayAgain = (game: State, now: number, random: Random): State => (game.stage.kind === 'ending' ? playAlone(game, YOU, now, random, true) : game)
 
 /** Moves the game on if it is time to, and saves the score when a run has ended. */
 export function soloTick(game: State, scores: ScoreStore, now: number, random: Random): State {

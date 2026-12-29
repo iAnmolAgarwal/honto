@@ -272,9 +272,12 @@ function start(state: State, now: number, random: Random): State {
   }, { kind: 'opening', run }, now)
 }
 
-/** Goes straight into this person's next game, for solo play where there is nobody to offer it to. */
-export function playAgain(state: State, id: PersonId, now: number, random: Random): State {
-  return { ...start(enter(state, { kind: 'lobby', next: id }, now), now, random), version: state.version + 1 }
+/** Goes straight into this person's game, for solo play where there is nobody to offer it to. Somebody who plays `again` has just seen the opening and the rule, so round one comes at once. */
+export function playAlone(state: State, id: PersonId, now: number, random: Random, again = false): State {
+  const started = start(enter(state, { kind: 'lobby', next: id }, now), now, random)
+  const { stage } = started
+  const begun = again && stage.kind === 'opening' ? enter(started, { kind: 'new-round', run: stage.run, until: now + state.pace.newRound }, now) : started
+  return { ...begun, version: state.version + 1 }
 }
 
 interface Seat { readonly pick: Pick; readonly name: string; readonly times: number }
