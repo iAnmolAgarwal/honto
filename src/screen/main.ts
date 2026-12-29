@@ -9,6 +9,7 @@ import { booth, el } from '../shared/dom'
 import { loadSounds, muteButton, soundOn } from '../shared/sound'
 import { calmStyles } from '../shared/calm'
 import { dress } from '../shared/world'
+import { privateControls } from '../friends/private-controls'
 import { Stage } from './stage'
 
 const HINT_MS = 12_000
@@ -46,7 +47,9 @@ let hint = true
 /** Nobody is playing yet, so the note may stay up until the click has come. */
 let waiting = true
 setTimeout(() => { hint = false; say() }, HINT_MS)
-document.addEventListener('click', () => {
+if (publicServer()) privateControls(mute, HOST_BESIDE)
+document.addEventListener('click', (event) => {
+  if (event.target instanceof Element && event.target.closest('button,a')) return
   if (!document.fullscreenElement && !HOST_BESIDE) void document.documentElement.requestFullscreen?.().catch(() => { /* it plays in a window as well */ })
 })
 

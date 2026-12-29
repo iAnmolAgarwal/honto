@@ -22,6 +22,8 @@ export class Player {
   private readonly clips: ReadonlyMap<Clip, AudioBuffer>
   private readonly tell: (heard: Heard) => void
   private readonly out: AudioNode
+  private readonly voices: GainNode
+  private readonly musicLevel: GainNode
   private readonly duck: GainNode
   private readonly hole: BiquadFilterNode
   private song: Song | null = null
@@ -42,7 +44,15 @@ export class Player {
     this.hole.frequency.value = 1800
     this.hole.Q.value = 0.6
     this.hole.gain.value = 0
-    this.duck.connect(this.hole).connect(out)
+    this.voices = ctx.createGain()
+    this.voices.connect(out)
+    this.musicLevel = ctx.createGain()
+    this.duck.connect(this.hole).connect(this.musicLevel).connect(out)
+  }
+
+  mix(music: boolean, voices: boolean): void {
+    this.musicLevel.gain.value = music ? 1 : 0
+    this.voices.gain.value = voices ? 1 : 0
   }
 
   /** The song may arrive late. It then joins in as the moment wants it. */
@@ -78,7 +88,7 @@ export class Player {
     src.buffer = buffer
     gain.gain.setValueAtTime(missed > 0 ? 0 : CLIPS[clip].gain, at)
     if (missed > 0) gain.gain.linearRampToValueAtTime(CLIPS[clip].gain, at + CUT)
-    src.connect(gain).connect(this.out)
+    src.connect(gain).connect(CLIPS[clip].voice ? this.voices : this.out)
     src.start(at, missed)
     this.live.push({ clip, src, gain, from: at, to: at + buffer.duration - missed, heard: false })
   }
@@ -90,7 +100,7 @@ export class Player {
     this.steps = this.steps.filter((step) => step.at >= now + AHEAD)
     for (const each of this.live) if (!each.heard && each.from <= now + 0.02) { each.heard = true; this.tell({ what: each.clip, how: 'starts' }) }
     this.live = this.live.filter((each) => each.to > now)
-    this.speak(this.live.some((each) => CLIPS[each.clip].voice && each.from < now + AHEAD && each.to - ECHO > now))
+    this.speak(this.voices.gain.value > 0 && this.live.some((each) => CLIPS[each.clip].voice && each.from < now + AHEAD && each.to - ECHO > now))
     this.song?.tick()
   }
 

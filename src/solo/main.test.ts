@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ScreenView, Side } from '../game/contract'
 
 /** The page itself, with its keys and its clock. Only the drawing, the sound and the browser are made up. */
-const page = vi.hoisted(() => ({ views: [] as ScreenView[], marked: null as Side | null, buttons: {} as Record<string, () => void>, hint: { hidden: false }, press: (_key: string) => {} }))
+const page = vi.hoisted(() => ({ back: () => {}, audio: [] as string[], views: [] as ScreenView[], marked: null as Side | null, buttons: {} as Record<string, () => void>, hint: { hidden: false }, press: (_key: string) => {} }))
 
 vi.mock('../screen/stage', () => ({
   Stage: class {
@@ -18,11 +18,14 @@ vi.mock('../screen/stage', () => ({
 vi.mock('../shared/dom', async (original) => ({
   ...await original<typeof import('../shared/dom')>(),
   button: (_look: string, onPress: () => void, label: string) => { page.buttons[label] = onPress; return { hidden: false, disabled: false, textContent: label } },
-  el: (_tag: string, look: string) => (look === 'keys' ? page.hint : {}),
+  el: (_tag: string, look: string) => (look === 'keys' ? page.hint : {
+    prepend() {}, append() {}, replaceChildren() {}, addEventListener() {}, showModal() {}, close() {}, querySelector() { return null },
+  }),
 }))
 vi.mock('../screen/films', async (original) => ({ ...await original<typeof import('../screen/films')>(), fetchFilms: () => Promise.resolve() }))
+vi.mock('../friends/door', () => ({ friendsLink: () => null }))
 vi.mock('../shared/awake', () => ({ keepAwake: () => {} }))
-vi.mock('../shared/sound', () => ({ extraSound: () => {}, loadSounds: () => Promise.resolve(), muteButton: () => ({}) }))
+vi.mock('../shared/sound', () => ({ extraSound: () => {}, pauseSound: () => page.audio.push('pause'), resumeSound: () => page.audio.push('resume'), loadSounds: () => Promise.resolve(), muteButton: () => ({}) }))
 vi.mock('../shared/calm', () => ({ calm: () => false, calmStyles: () => {} }))
 vi.mock('../shared/world', () => ({ dress: () => {}, WORLD: 'ink', WORLDS: { ink: { films: null } } }))
 
@@ -32,10 +35,13 @@ const now = (): ScreenView => page.views.at(-1)!
 beforeEach(async () => {
   vi.useFakeTimers({ now: 1_000_000 })
   vi.resetModules()
-  Object.assign(page, { views: [], marked: null, buttons: {}, hint: { hidden: false } })
+  Object.assign(page, { audio: [], views: [], marked: null, buttons: {}, hint: { hidden: false } })
+  vi.stubGlobal('ResizeObserver', class { observe() {} })
+  vi.stubGlobal('history', { pushState: vi.fn(), back: vi.fn() })
+  vi.stubGlobal('addEventListener', (event: string, fn: () => void) => { if (event === 'popstate') page.back = fn })
   vi.stubGlobal('document', {
     body: { append: () => {} },
-    addEventListener: (_kind: string, heard: (event: object) => void) => { page.press = (key) => heard({ key, target: null }) },
+    addEventListener: (_kind: string, heard: (event: object) => void) => { if (_kind === 'keydown') page.press = (key) => heard({ key, target: null, preventDefault() {} }) },
   })
   vi.stubGlobal('HTMLButtonElement', class {})
   vi.stubGlobal('Element', class {})
@@ -48,7 +54,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 /** From the title to a face-off that has just come up. */
 async function toFaceoff(): Promise<void> {
-  if (now().kind === 'title') { page.buttons['Play']!(); await wait(0) }
+  if (now().kind === 'title') { page.buttons['Play alone']!(); await wait(0) }
   for (let i = 0; i < 10_000 && now().kind !== 'faceoff'; i++) await wait(10)
   expect(now().kind).toBe('faceoff')
 }
@@ -87,4 +93,39 @@ it('explains the keys only where they do something: in the first face-off', asyn
   expect(page.hint.hidden).toBe(true)
   await toFaceoff()
   expect(page.hint.hidden).toBe(true)
+})
+
+it('freezes a pending choice and resumes with only the remaining delay', async () => {
+  await toFaceoff()
+  await wait(370)
+  page.press('ArrowLeft')
+  page.press('Escape')
+  page.press('ArrowRight')
+  await wait(60_000)
+  expect(now().kind).toBe('paused')
+  expect(page.audio).toEqual(['pause'])
+  page.buttons['Go on']!()
+  await wait(350)
+  expect(now().kind).toBe('faceoff')
+  await wait(100)
+  expect(now()).toMatchObject({ kind: 'reveal', outcome: { choice: 'left' } })
+  expect(page.audio).toEqual(['pause', 'resume'])
+})
+
+it('Back offers a way to stay and leaving cancels the run', async () => {
+  await toFaceoff()
+  page.back()
+  expect(now().kind).toBe('paused')
+  page.buttons['Keep playing']!()
+  expect(now().kind).toBe('faceoff')
+  await wait(700)
+  page.press('ArrowRight')
+  page.buttons['Pause']!()
+  page.buttons['Leave game']!()
+  expect(now().kind).toBe('paused')
+  page.buttons['Leave for title']!()
+  await wait(60_000)
+  expect(now().kind).toBe('title')
+  page.buttons['Play alone']!()
+  expect(now().kind).toBe('opening')
 })

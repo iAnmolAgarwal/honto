@@ -228,3 +228,9 @@ body { display: grid; place-items: center }
 @media (max-aspect-ratio: 1/1) and (pointer: coarse) {
   .opening::after { content: 'Turn your phone sideways'; position: absolute; top: calc(50% + 45cqw); width: 100%; text-align: center; font-size: 5.4cqw; font-weight: 600; color: var(--paper) }
 }
+
+.screen-tools { position: fixed; z-index: 10; display: flex; top: max(10px,env(safe-area-inset-top)); right: max(10px,env(safe-area-inset-right)); background: var(--ink); font-size: 16px }
+.screen-tools button { min-height: 44px; padding-inline: 12px }
+.screen-tools .mute { position: static; opacity: 1; padding: 0 }
+.screen-tools.idle:not(:has(:focus-visible)) { opacity: 0; pointer-events: none }
+.screen-tools button:hover { background: #333 }

@@ -1,0 +1,102 @@
+import { friendsLink } from '../friends/door'
+import { calm, calmStyles, requiredCalm } from '../shared/calm'
+import { button, el } from '../shared/dom'
+import { fullScreen } from '../shared/fullscreen'
+import { preference, rememberPreference } from '../shared/preferences'
+import { mixSound } from '../shared/sound'
+
+type Panel = 'Paused' | 'Settings' | 'How to play' | 'Start again?' | 'Leave game?'
+
+export function menu(actions: { pause(): void; resume(): void; restart(): void; title(): void }) {
+  const sheet = el('dialog', 'sheet')
+  const full = fullScreen()
+  let panel: Panel | null = null
+  let paused = false
+  const settings = () => show('Settings')
+  const home = el('nav', 'home', friendsLink(), el('div', 'minor',
+    button('', () => show('How to play'), 'How to play'), button('', settings, 'Settings')))
+  const end = el('nav', 'finish', button('', actions.title, 'Title'), friendsLink(true))
+  const pause = button('pause', () => stop(false), 'Pause')
+  pause.title = 'Pause (Esc)'
+  document.body.append(sheet)
+
+  function stop(leaving: boolean): void {
+    if (!paused) { paused = true; actions.pause() }
+    show(leaving ? 'Leave game?' : 'Paused')
+  }
+
+  function close(): void {
+    panel = null
+    paused = false
+    sheet.close()
+  }
+
+  function back(): void {
+    if (paused && panel !== 'Paused') { show('Paused'); return }
+    const resume = paused
+    close()
+    if (resume) actions.resume()
+  }
+
+  function toggle(key: 'music' | 'voices' | 'calm', label: string): HTMLButtonElement {
+    const locked = key === 'calm' && requiredCalm()
+    const state = el('b')
+    const node = button('option', () => {
+      rememberPreference(key, !preference(key))
+      if (key === 'calm') calmStyles()
+      else mixSound()
+      refresh()
+    }, label, state)
+    function refresh(): void {
+      const on = key === 'calm' ? calm() : preference(key)
+      node.ariaPressed = String(on)
+      state.textContent = locked ? 'On (required)' : on ? 'On' : 'Off'
+    }
+    refresh()
+    node.disabled = locked
+    return node
+  }
+
+  function show(which: Panel): void {
+    panel = which
+    sheet.ariaLabel = which
+    sheet.replaceChildren(el('h2', 'big', which))
+    const done = button('primary', back, 'Back')
+    switch (which) {
+      case 'Paused':
+        sheet.append(button('primary big', back, 'Go on'), button('', settings, 'Settings'),
+          button('', () => show('Start again?'), 'Start again'), button('', () => show('Leave game?'), 'Leave game'))
+        break
+      case 'Settings':
+        sheet.append(toggle('music', 'Music'), toggle('voices', 'Voices'), toggle('calm', 'Less motion'))
+        if (full) sheet.append(full)
+        sheet.append(done)
+        break
+      case 'How to play':
+        sheet.append(el('p', 'rule big', 'One tower will fall. One stranger knows which. They want you to fall.'),
+          el('p', '', 'Choose LEFT or RIGHT to land on a safe tower. Survive 9 of 10 rounds to win.'),
+          el('p', '', 'Alone, watch the spirit’s eyes. They sometimes give away a lie.'),
+          el('p', '', 'With friends, scan the big screen with your phone. The crowd guesses truth or lie. The best guesser gets the next turn.'), done)
+        break
+      default: {
+        const restart = which === 'Start again?'
+        sheet.append(el('p', '', 'You’ll lose this run.'), button('primary', () => { close(); actions.resume() }, 'Keep playing'),
+          button('confirm', () => { close(); if (restart) actions.restart(); else actions.title() }, restart ? 'Start again' : 'Leave for title'))
+      }
+    }
+    if (!sheet.open) sheet.showModal()
+    sheet.querySelector('button')?.focus({ preventScroll: true })
+    sheet.scrollTop = 0
+  }
+
+  sheet.addEventListener('cancel', (event) => { event.preventDefault(); back() })
+  return {
+    home, end, pause, stop, back,
+    get open() { return panel !== null },
+    show(title: boolean, ending: boolean) {
+      home.hidden = !title
+      end.hidden = !ending
+      pause.hidden = title || ending
+    },
+  }
+}

@@ -62,3 +62,17 @@
 .setup.phone p { font-size: calc(2.8 * var(--u)) }
 .setup .address { padding: calc(1.6 * var(--u)) calc(1 * var(--u)); background: var(--paper); color: var(--ink); text-align: center; font-size: calc(2.9 * var(--u)); font-weight: 800; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all }
 .setup.phone .show { padding: calc(2.2 * var(--u)) 0; font-size: calc(3.6 * var(--u)) }
+
+.setup .alone { display: grid; align-items: center; min-height: 44px; font-size: max(17px,1.7vw) }
+.setup.phone { padding-inline: max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right)) }
+.setup.phone header { min-height: 44px }
+.setup.phone .alone { font-size: max(17px,2.4 * var(--u)) }
+.setup.phone p { font-size: clamp(17px,2.65 * var(--u),23px) }
+.setup.phone .show { min-height: 44px }
+@media (orientation:landscape) {
+  .setup.phone .message::before { background: linear-gradient(90deg,#0d0d0e 48%,transparent),url('/pictures/platform.webp') right center / auto 100% no-repeat }
+  .setup.phone .inside { max-width: 65%; justify-content: center }
+  .setup.phone h2 { font-size: max(20px,4.8 * var(--u)) }
+  .setup.phone .address { font-size: max(16px,3 * var(--u)) }
+  .setup.phone .show { font-size: max(18px,3.6 * var(--u)) }
+}

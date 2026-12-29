@@ -24,7 +24,7 @@ else void onLaptop()
 function head(): HTMLElement {
   const painted = picture('title')
   painted.alt = '本当'
-  const alone = el('a', 'alone', 'Play alone')
+  const alone = el('a', 'alone', 'Back to title')
   alone.href = '/'
   return el('header', '', painted, el('h1', 'big', 'Play with friends'), alone)
 }
@@ -67,7 +67,7 @@ async function onLaptop(): Promise<void> {
 /** The same window goes on as the big screen, inside the click: that is what browsers want before they allow full screen and sound. */
 async function becomeScreen({ booth }: Own, hostBeside: boolean): Promise<void> {
   if (!hostBeside) void document.documentElement.requestFullscreen?.().catch(() => { /* it plays in a window as well */ })
-  history.pushState(null, '', `/screen?booth=${booth}${hostBeside ? '&window' : ''}`)
+  history.pushState({ fromSetup: true }, '', `/screen?booth=${booth}${hostBeside ? '&window' : ''}`)
   page.remove()
   try { await import('../screen/main') } catch { location.reload() }
 }
@@ -94,7 +94,7 @@ function onPhone(): void {
     } catch { /* they changed their mind, or the browser won't. The address is on the page */ }
   }
   page.classList.add('phone')
-  page.replaceChildren(head(), message('Open this on a laptop', 'It becomes the big screen. Then this phone can join.', el('b', 'address', address), send))
+  page.replaceChildren(head(), message('Open this on a laptop', 'Already at a big screen? Scan its QR code with your phone camera. To host a game, send this link to a laptop.', el('b', 'address', address), send))
 }
 
 function message(title: string, text: string, ...more: readonly HTMLElement[]): HTMLElement {
