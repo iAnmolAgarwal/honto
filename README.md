@@ -13,7 +13,7 @@
 
 <div align="center">
 
-[**Play alone in your browser**][play] &nbsp;·&nbsp; [**Watch the film**][film] &nbsp;·&nbsp; [**Run it at a booth**](#at-a-booth)
+[**Play in your browser**][play] &nbsp;·&nbsp; [**Watch the film**][film] &nbsp;·&nbsp; [**Run it at a booth**](#at-a-booth)
 
 <img alt="Code: MIT licence" src="https://img.shields.io/badge/code-MIT-ff5000?style=flat-square&labelColor=0c0c0c"> <img alt="Built with TypeScript and three.js" src="https://img.shields.io/badge/built_with-TypeScript_and_three.js-ff5000?style=flat-square&labelColor=0c0c0c"> <img alt="Server: Cloudflare Durable Objects" src="https://img.shields.io/badge/server-Cloudflare_Durable_Objects-ff5000?style=flat-square&labelColor=0c0c0c">
 
@@ -146,6 +146,12 @@ The best runners of the day have a page of their own, which is meant for a secon
 
 [Open the game in your browser][play], turn the sound on and press PLAY. You play against spirits, and you choose a tower with the arrow keys, a click or a tap. A game takes about three minutes. After your first visit it also works without a connection.
 
+### With friends
+
+Open the same address on a laptop and press PLAY WITH FRIENDS. The page then shows two steps. One person scans the first code with their phone and becomes the host, or hosts from a second window on the same laptop. After that the window turns into the big screen, and everybody else scans the code they see there.
+
+One phone is enough to try it, because the computer plays the missing people. The game you open this way is private: only people who have its code can join, and it disappears after three hours without use.
+
 ### At a booth
 
 You need a computer that is connected to a big screen, [Node.js](https://nodejs.org) (we use version 26), and a network that the phones can join. Open a terminal in the folder of this repository and run:
@@ -202,7 +208,7 @@ The rules are kept apart from the drawing and the network. That is why the same 
 | [`src/server`](src/server) | the Cloudflare Worker, the Durable Object and the two start scripts |
 | [`src/screen`](src/screen) | the big screen, including the cuts between two scenes |
 | [`src/alive`](src/alive), [`src/opening`](src/opening), [`src/living`](src/living) | the moving drawings, the opening of a game, and two other looks for the big screen (`?world=lantern` and `?world=storm`) |
-| [`src/phone`](src/phone), [`src/host`](src/host), [`src/leaderboard`](src/leaderboard), [`src/solo`](src/solo) | the other pages |
+| [`src/phone`](src/phone), [`src/host`](src/host), [`src/leaderboard`](src/leaderboard), [`src/solo`](src/solo), [`src/friends`](src/friends) | the other pages |
 | [`test`](test) | the tests of the rules, and whole games against the real server |
 | [`studio`](studio) | the written tasks and notes of the coding agents, and pages to look at single scenes |
 

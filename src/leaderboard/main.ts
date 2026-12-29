@@ -3,7 +3,7 @@ import './leaderboard.css'
 import '../shared/worlds.css'
 import { ROUNDS, type DayEntry, type LeaderboardView, type Run } from '../game/contract'
 import { keepAwake } from '../shared/awake'
-import { connect } from '../shared/connect'
+import { connect, type Refusal, type Status } from '../shared/connect'
 import { booth, el } from '../shared/dom'
 import { picture } from '../shared/pictures'
 import { qrCode } from '../shared/qr'
@@ -12,6 +12,15 @@ import { dress } from '../shared/world'
 import { newRun, rowsOf } from './rows'
 
 const FRESH_MS = 30_000
+const PROBLEMS: Readonly<Record<Exclude<Status | Refusal, 'live'>, string>> = {
+  'reconnecting': 'Reconnecting. Nothing is lost.',
+  'opened-elsewhere': 'This leaderboard is open somewhere else.',
+  'no-booth': 'There is no game at this address.',
+  'wrong-key': 'There is no game at this address.',
+  'over': 'This game is closed.',
+  'too-fast': 'Load this page again.',
+  'full': 'Too many leaderboards are open. Close one.',
+}
 
 dress()
 calmStyles()
@@ -44,7 +53,10 @@ connect({
     }
     draw(view, ended !== null)
   },
-  onStatus: (status) => { notice.textContent = 'Reconnecting. Nothing is lost.'; notice.hidden = status === 'live' },
+  onStatus: (status) => {
+    notice.hidden = status === 'live'
+    if (status !== 'live') notice.textContent = PROBLEMS[status]
+  },
 })
 
 function draw(view: LeaderboardView, justEnded = false): void {

@@ -3,8 +3,9 @@
 const LISTS = __LISTS__
 const { name: NAME, files: FILES } = LISTS[new URL(self.location.href).searchParams.get('world') ?? 'ink']
 
+// 'no-cache' asks the server whether a file has changed, so what the page has just loaded isn't loaded a second time.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(NAME).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))).then(() => self.skipWaiting()))
+  event.waitUntil(caches.open(NAME).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'no-cache' })))).then(() => self.skipWaiting()))
 })
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys().then((names) => Promise.all(names.filter((name) => name.startsWith('honto-') && name !== NAME).map((name) => caches.delete(name)))).then(() => self.clients.claim()))
