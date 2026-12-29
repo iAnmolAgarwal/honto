@@ -47,11 +47,16 @@ function videoLock(onChange: () => void): Awake {
   document.body.prepend(video)
 
   let playing = false
-  const say = (next: boolean) => { if (next !== playing) { playing = next; onChange() } }
+  /** They have tapped, and the browser may still say no, for example when the battery is low. Asking again wouldn't change that, and the question lies over the game. */
+  let tapped = false
+  const say = (next: boolean) => { if (next !== playing) { playing = next; if (next) tapped = false; onChange() } }
   const play = () => { if (!document.hidden && video.paused) video.play().then(() => say(true), () => say(false)) }
   video.addEventListener('pause', () => { if (!document.hidden) say(false) })
   document.addEventListener('visibilitychange', play)
-  document.addEventListener('click', play)
+  document.addEventListener('click', () => {
+    if (!playing && !tapped) { tapped = true; onChange() }
+    play()
+  })
   if (!APPLE) play()
-  return { needsTap: () => !playing }
+  return { needsTap: () => !playing && !tapped }
 }
