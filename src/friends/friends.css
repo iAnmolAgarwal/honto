@@ -3,8 +3,9 @@
 .setup header { display: flex; align-items: center; gap: calc(1.6 * var(--u)); height: calc(5 * var(--u)) }
 .setup header img { height: 100% }
 .setup h1 { font-size: calc(3.4 * var(--u)); white-space: nowrap }
-.setup .alone { margin-left: auto; padding: calc(.8 * var(--u)) calc(1.6 * var(--u)); color: var(--paper); font-size: calc(1.7 * var(--u)); font-weight: 800; text-decoration: none; white-space: nowrap }
-.setup .alone:hover { background: #3b3b40 }
+.setup header > a:first-of-type { margin-left: auto }
+.setup :is(.alone, .board) { padding: calc(.8 * var(--u)) calc(1.6 * var(--u)); color: var(--paper); font-size: calc(1.7 * var(--u)); font-weight: 800; text-decoration: none; white-space: nowrap }
+.setup :is(.alone, .board):hover { background: #3b3b40 }
 
 .setup .steps { flex: 1; min-height: 0; display: flex }
 .setup .step { position: relative; flex: 1; min-width: 0 }
@@ -63,7 +64,7 @@
 .setup .address { padding: calc(1.6 * var(--u)) calc(1 * var(--u)); background: var(--paper); color: var(--ink); text-align: center; font-size: calc(2.9 * var(--u)); font-weight: 800; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all }
 .setup.phone .show { padding: calc(2.2 * var(--u)) 0; font-size: calc(3.6 * var(--u)) }
 
-.setup .alone { display: grid; align-items: center; min-height: 44px; font-size: max(17px,1.7vw) }
+.setup :is(.alone, .board) { display: grid; align-items: center; min-height: 44px; font-size: max(17px,1.7vw) }
 .setup.phone { padding-inline: max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right)) }
 .setup.phone header { min-height: 44px }
 .setup.phone .alone { font-size: max(17px,2.4 * var(--u)) }

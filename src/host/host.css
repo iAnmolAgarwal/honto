@@ -27,6 +27,11 @@ body { background: var(--paper); color: var(--ink) }
 .hold.grave.held::before { background: var(--burn) }
 .back { align-self: stretch; background: var(--ink); color: var(--paper); min-height: calc(13 * var(--u)); font-weight: 800; font-size: calc(5 * var(--u)) }
 
+.board { padding: calc(1.6 * var(--u)) 0; color: var(--ink); font-size: calc(3.8 * var(--u)); line-height: 1.25; user-select: text; -webkit-user-select: text }
+.board b, .board span { display: block; overflow-wrap: anywhere }
+.board b { font-weight: 800 }
+.board span { font-size: calc(3.5 * var(--u)) }
+
 .panel :is(.hold,.back,.two button) { min-height: max(44px,13 * var(--u)) }
 .panel { overflow-y: auto }
 .sheet .panel { justify-content: safe center }

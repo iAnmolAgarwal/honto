@@ -3,6 +3,7 @@ import './host.css'
 import type { HelpAction, HostView } from '../game/contract'
 import { tellPlace } from '../friends/beside'
 import { recall } from '../friends/own'
+import { leaderboardAddress, leaderboardLink } from '../leaderboard/link'
 import { keepAwake } from '../shared/awake'
 import { connect, publicServer, type Refusal, type Status } from '../shared/connect'
 import { booth, button, el } from '../shared/dom'
@@ -44,7 +45,8 @@ const pause = button('', () => line.send({ kind: 'pause' }), 'PAUSE')
 const help = button('', () => { sheet.showModal() }, 'HELP')
 const explained = el('div', 'explained')
 const actions = el('div', 'actions')
-const sheet = el('dialog', 'sheet', el('div', 'panel', explained, actions))
+const board = leaderboardLink(booth(), 'board', el('b', '', 'Leaderboard for a second monitor'), el('span', '', leaderboardAddress(location.host, booth())))
+const sheet = el('dialog', 'sheet', el('div', 'panel', explained, actions, board))
 document.body.append(el('main', 'panel', now, next, note, warning, el('div', 'two', pause, help)), sheet)
 warning.role = 'status'
 // Listened for on the whole window, because the held button may be gone by the time the finger lifts.

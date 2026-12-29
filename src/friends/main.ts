@@ -1,6 +1,7 @@
 /** Opens a booth of one's own on the public site, says who scans what, and then becomes its big screen. */
 import '../shared/theme.css'
 import './friends.css'
+import { leaderboardLink } from '../leaderboard/link'
 import { publicServer, serverAt } from '../shared/connect'
 import { button, el } from '../shared/dom'
 import { picture } from '../shared/pictures'
@@ -54,6 +55,7 @@ async function onLaptop(): Promise<void> {
   const drawn = qrCode(`${location.origin}${link}#key=${own.key}`)
   drawn.querySelector('b')?.remove()
   code.replaceChildren(drawn)
+  page.querySelector('.alone')!.before(leaderboardLink(own.booth, 'board', 'Leaderboard for a second monitor'))
   here.disabled = show.disabled = false
   // The new window gets a copy of what this one remembers. Only without that does the key have to be in its address.
   here.onclick = () => { if (openHost(recall() ? link : `${link}#key=${own.key}`)) void becomeScreen(own, true) }
