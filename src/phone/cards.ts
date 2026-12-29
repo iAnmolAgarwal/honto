@@ -146,13 +146,6 @@ export function cardOf(view: PhoneView): Card {
   }
 }
 
-const LAST_SECONDS = 20
-/** What the picked person reads at the end of their minute. Nothing before, so nobody hurries them. */
-export function timeLeft(ms: number): string {
-  const seconds = Math.max(0, Math.ceil(ms / 1000))
-  return seconds > LAST_SECONDS ? '' : `${plural(seconds, 'second')} left`
-}
-
 /** A guess and what it was worth, always together. */
 const guessed = ({ guess, correct }: Extract<ResultRole, { kind: 'crowd' }>): string => (guess ? `${together(`You guessed ${loudly(guess)}${correct ? ':' : '.'}`)} ${together(correct ? '+1 point.' : 'No point.')}` : `${together('You didn’t guess.')} ${together('No point.')}`)
 

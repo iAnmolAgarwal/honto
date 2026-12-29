@@ -297,3 +297,39 @@ it('a page reloaded in the middle of a reveal joins in at once in a world withou
     expect(drawn.at(-1)!.beat.scene).toBe('lie-caught')
   }
 })
+
+const wordsNow = (): string => drawn.at(-1)!.beat.words.flatMap(({ lines }) => lines).join(' ')
+it('calls the picked person by name after five seconds without an answer, and counts the last twenty', () => {
+  story.show({ kind: 'picking', run, picked: badge, spin: ['Red Crow', 'Blue Hare'] })
+  vi.advanceTimersByTime(3000)
+  zero = Date.now()
+  drawn = []
+  story.show({ kind: 'called', run, picked: badge, limit: 60_000 })
+  // The name already stands there, so nothing spins, moves or sounds again.
+  expect(moments()).toEqual([[0, 'name-stops']])
+  vi.advanceTimersByTime(4900)
+  expect(wordsNow()).toBe('Copper Fox')
+  vi.advanceTimersByTime(100)
+  expect(wordsNow()).toBe('Copper Fox, Look at your phone')
+  vi.advanceTimersByTime(34_900)
+  expect(wordsNow()).not.toContain('left')
+  vi.advanceTimersByTime(100)
+  expect(wordsNow()).toBe('Copper Fox, Look at your phone 20 seconds left')
+  // They tap at last. The minute goes on, and the server says how much of it is left.
+  story.show({ kind: 'secret', run, picked: badge, limit: 15_000 })
+  expect(wordsNow()).toBe('Copper Fox knows which tower will fall 15 seconds left')
+  vi.advanceTimersByTime(14_000)
+  expect(wordsNow()).toContain('1 second left')
+})
+
+it('stops the picked person’s clock during a pause, and starts it in the middle for a page that has just opened', () => {
+  const called: ScreenView = { kind: 'called', run, picked: badge, limit: 60_000 }
+  story.show(called, 3000)
+  vi.advanceTimersByTime(1000)
+  story.show(paused)
+  vi.advanceTimersByTime(100_000)
+  story.show(called, 4000)
+  expect(wordsNow()).toBe('Copper Fox')
+  vi.advanceTimersByTime(1000)
+  expect(wordsNow()).toContain('Look at your phone')
+})

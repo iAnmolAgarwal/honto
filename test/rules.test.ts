@@ -110,6 +110,21 @@ describe('the picked person', () => {
     }
   })
 
+  it('has the same minute on the big screen as on their own phone, and a spirit has none', () => {
+    const booth = new Booth(crowd)
+    booth.start('p0')
+    booth.wait(3000)
+    const picked = booth.who('picked')!
+    expect(booth.screen).toMatchObject({ kind: 'called', picked: booth.phone(picked).you, limit: 60_000 })
+    booth.wait(45_000)
+    booth.tap(picked, { kind: 'accept-pick' })
+    expect(booth.screen).toMatchObject({ kind: 'secret', limit: 15_000 })
+    const alone = new Booth(['p0'])
+    alone.start('p0')
+    alone.wait(3000)
+    expect(alone.screen).toMatchObject({ kind: 'secret', limit: null })
+  })
+
   it('can come back within 8 seconds and carry on with the same secret', () => {
     const booth = new Booth(crowd)
     booth.start('p0')

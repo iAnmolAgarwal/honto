@@ -3,6 +3,7 @@ import { ROUNDS, type Badge, type DayEntry, type Mark, type Outcome, type Run, t
 import { plural, twoLines } from '../shared/dom'
 import type { Moment } from '../shared/plans'
 import type { Part } from '../shared/reveal'
+import { timeLeft } from '../shared/words'
 import type { Ending } from './films'
 import type { SceneName } from './scenes'
 
@@ -76,7 +77,12 @@ export interface Told {
   readonly part: Part
   /** Whether the films tell this round. It is settled before the leap, and never depends on how the leap goes. */
   readonly films: boolean
+  /** How many milliseconds everybody has waited for the picked person. */
+  readonly waited?: number
 }
+
+/** After this long the big screen asks the picked person to look at their phone. */
+export const NO_ANSWER_MS = 5000
 
 const big = (lines: string | readonly string[], word: Omit<Word, 'lines' | 'big'>): Word => ({ lines: typeof lines === 'string' ? [lines] : lines, big: true, ...word })
 const small = (lines: string | readonly string[], word: Omit<Word, 'lines' | 'big'>): Word => ({ lines: typeof lines === 'string' ? [lines] : lines, big: false, ...word })
@@ -96,7 +102,7 @@ export function beatOf(view: ScreenView, options: Told): Beat {
   return { ...tell({ ...view, run }, options), round: run.round }
 }
 
-function tell(view: ScreenView, { alone, part, films }: Told): Beat {
+function tell(view: ScreenView, { alone, part, films, waited = 0 }: Told): Beat {
   switch (view.kind) {
     case 'title': return { ...EMPTY, scene: 'waiting', moment: 'waiting', qr: view.joinUrl || null }
     case 'lobby': {
@@ -112,8 +118,22 @@ function tell(view: ScreenView, { alone, part, films }: Told): Beat {
     case 'searching': return { ...EMPTY, scene: 'searching', moment: 'giant-searches', words: headline('The giant picks again'), strip: strip(view.run) }
     case 'picking':
       return { ...EMPTY, scene: 'picking', moment: 'name-stops', colour: view.picked.colour, words: [pickedName(view.picked.name, view.picked.colour)], strip: strip(view.run) }
-    case 'secret':
-      return { ...EMPTY, scene: 'secret', moment: 'stranger-knows', words: headline(`${view.picked.name} knows`, 'which tower will fall', view.picked.colour), strip: strip(view.run) }
+    case 'called': {
+      const { name, colour } = view.picked
+      const silent = waited >= NO_ANSWER_MS
+      const left = timeLeft(view.limit - waited)
+      return {
+        ...EMPTY, scene: 'picking', moment: 'name-stops', colour, strip: strip(view.run),
+        words: [pickedName(silent ? `${name},` : name, colour), ...(silent ? [big('Look at your phone', { side: 'left', in: 4, top: 38.6, size: 4, width: 38 })] : []), ...(left ? [small(left, { side: 'left', in: 4, top: 44.4, size: 3, width: 38 })] : [])],
+      }
+    }
+    case 'secret': {
+      const left = view.limit === null ? '' : timeLeft(view.limit - waited)
+      return {
+        ...EMPTY, scene: 'secret', moment: 'stranger-knows', strip: strip(view.run),
+        words: [...headline(`${view.picked.name} knows`, 'which tower will fall', view.picked.colour), ...(left ? [small(left, { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] : [])],
+      }
+    }
     case 'faceoff': return faceoff(view.run, view.speaker, view.says)
     case 'reveal': return part === 'told' ? told(view.run, view.outcome, alone, films) : leap(view.run, view.outcome, part, alone, films)
     case 'board': {

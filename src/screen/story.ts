@@ -3,9 +3,11 @@ import type { ScreenView } from '../game/contract'
 import type { Pace } from '../game/state'
 import { OPENING } from '../opening/cues'
 import { FULL, tellingOf, timetable, type Language, type Telling, type Timetable } from '../shared/reveal'
-import { beatOf, beforeResult, spinning, type Beat } from './beats'
+import { LAST_SECONDS } from '../shared/words'
+import { beatOf, beforeResult, NO_ANSWER_MS, spinning, type Beat } from './beats'
 
 type Reveal = Extract<ScreenView, { kind: 'reveal' }>
+type Waiting = Extract<ScreenView, { kind: 'called' | 'secret' }>
 
 /** `at` is how long this view has been told, and `heardFor` how much of the beat's sound has already gone by. In milliseconds. `telling`, `filmAt` and `endingAt` are how a reveal is told. */
 export interface Now { readonly at: number; readonly heardFor: number; readonly telling: Telling; readonly filmAt: number; readonly endingAt: number }
@@ -46,7 +48,7 @@ export class Story {
 
   constructor(options: StoryOptions) { this.options = options }
 
-  /** `elapsed` is how long the server has been telling it. It counts for a page that has just opened, and for the big moment, which every screen tells at the same time. */
+  /** `elapsed` is how long the server has been telling it. It counts for a page that has just opened, for the big moment, which every screen tells at the same time, and for the picked person's minute. */
   show(view: ScreenView, elapsed = 0): void {
     const big = view.kind === 'reveal' || view.kind === 'board'
     if (this.last === '' && big && this.options.filmed && !this.options.films()) {
@@ -84,7 +86,7 @@ export class Story {
     const revealKey = reveal && keyOf(reveal)
     const story = view.kind === 'reveal' || (reveal && revealKey === this.key) ? reveal : null
     const key = story ? keyOf(story) : last
-    if (key !== this.key) { this.key = key; this.began = now - (story || opened ? elapsed : 0); this.films = this.options.films() }
+    if (key !== this.key) { this.key = key; this.began = now - (story || opened || 'limit' in view ? elapsed : 0); this.films = this.options.films() }
     else if (this.stoppedAt !== null) this.began += now - this.stoppedAt
     this.stoppedAt = null
 
@@ -99,6 +101,7 @@ export class Story {
       this.again()
     } else if (view.kind === 'picking' && view.spin.length > 0 && !this.options.calm()) this.spin(this.beat(view), view.spin)
     else if (view.kind === 'opening') this.open(view)
+    else if (view.kind === 'called' || view.kind === 'secret') this.wait(view)
     else this.draw(this.beat(view), this.at(), this.at())
   }
 
@@ -127,6 +130,17 @@ export class Story {
     const film = at < OPENING.ends
     this.draw(beatOf(view, { alone: this.options.alone, part: film ? 'ready' : 'told', films: false }), at, at)
     if (film) this.timer = setTimeout(() => this.open(view), OPENING.ends - at)
+  }
+
+  /** Everybody waits for the picked person, so the words change with the time. A spirit has no limit. */
+  private wait(view: Waiting): void {
+    const at = this.at()
+    this.draw(beatOf(view, { alone: this.options.alone, part: 'ready', films: this.films, waited: at }), at, at)
+    if (view.limit === null || at >= view.limit) return
+    const left = view.limit - at
+    const counting = left - LAST_SECONDS * 1000
+    const next = [NO_ANSWER_MS - at, counting > 0 ? counting : left % 1000 || 1000].filter((ms) => ms > 0)
+    this.timer = setTimeout(() => this.wait(view), Math.min(...next))
   }
 
   private reveal(story: Reveal, view: ScreenView, { parts, over }: Timetable): void {

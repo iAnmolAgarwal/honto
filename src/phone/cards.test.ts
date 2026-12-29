@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import type { Outcome, PhoneView, Side } from '../game/contract'
-import { awakeCard, cardOf, statusCard, timeLeft, type Card } from './cards'
+import { timeLeft } from '../shared/words'
+import { awakeCard, cardOf, statusCard, type Card } from './cards'
 
 const you = { name: 'Copper Fox', colour: '#4cc9f0' }
 const wolf = { name: 'Night Wolf', colour: '#ff7a1a' }

@@ -5,7 +5,8 @@ import { keepAwake } from '../shared/awake'
 import { claim, type Bubble } from '../shared/bubble'
 import { connect, publicServer, type Refusal, type Status } from '../shared/connect'
 import { booth, button, el, twoLines } from '../shared/dom'
-import { awakeCard, cardOf, statusCard, timeLeft, type Card, type Choice } from './cards'
+import { timeLeft } from '../shared/words'
+import { awakeCard, cardOf, statusCard, type Card, type Choice } from './cards'
 import { loadChime } from './chime'
 
 /** The server ignores taps this soon after a change, because they were aimed at what was there before. So do the buttons. */

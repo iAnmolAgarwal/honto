@@ -69,7 +69,10 @@ export type ScreenView =
   | { readonly kind: 'rule'; readonly run: Run }
   | { readonly kind: 'picking'; readonly run: Run; readonly picked: Badge; readonly spin: readonly string[] }
   | { readonly kind: 'searching'; readonly run: Run }
-  | { readonly kind: 'secret'; readonly run: Run; readonly picked: Badge }
+  /** Somebody in the crowd was picked and hasn't tapped I'M HERE. `limit` is how many milliseconds they have from the start of this view. */
+  | { readonly kind: 'called'; readonly run: Run; readonly picked: Badge; readonly limit: number }
+  /** A spirit has no `limit`, because it always answers. */
+  | { readonly kind: 'secret'; readonly run: Run; readonly picked: Badge; readonly limit: number | null }
   | { readonly kind: 'faceoff'; readonly run: Run; readonly speaker: Speaker; readonly says: Side }
   | { readonly kind: 'reveal'; readonly run: Run; readonly outcome: Outcome }
   | { readonly kind: 'board'; readonly run: Run; readonly outcome: Outcome; readonly correct: number; readonly wrong: number; /* people only */ readonly leaders: readonly Standing[]; readonly joinUrl: string }
