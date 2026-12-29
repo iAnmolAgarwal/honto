@@ -9,7 +9,7 @@ export const HOST_WINDOW = 'honto-host'
 const WIDTH = 360
 const HEIGHT = 640
 /** The browser puts its own bar on top of the new window. */
-const BAR = 60
+const BAR = 70
 const GAP = 8
 const LOOK_EVERY_MS = 500
 /** A browser that opens a tab instead of a window says that it covers everything. Then nothing lies beside anything. */

@@ -8,7 +8,7 @@ const wide = ({ width, height }: Box): number => Math.min(width, (height * 16) /
 /** The browser's own bars, on the page's window and on the host's. */
 const BARS = 90
 const page = ({ x, y, width, height }: Box): Box => box(x, y + BARS, width, height - BARS)
-const withBar = (host: Box): Box => ({ ...host, height: host.height + 60 })
+const withBar = (host: Box): Box => ({ ...host, height: host.height + 70 })
 
 const SCREENS = [[1280, 720], [1366, 768], [1440, 900], [1512, 982], [1920, 1080]] as const
 
