@@ -21,7 +21,8 @@ export const twoLines = (name: string): readonly string[] => {
   return rest.length > 0 ? [first, rest.join(' ')] : [first]
 }
 
-export const booth = (): string => new URLSearchParams(location.search).get('booth') ?? 'main'
+/** Names are written in small letters, and somebody may have typed this one. */
+export const booth = (): string => new URLSearchParams(location.search).get('booth')?.trim().toLowerCase() || 'main'
 
 export function ordinal(n: number): string {
   const tens = n % 100
