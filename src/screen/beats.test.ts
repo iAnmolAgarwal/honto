@@ -68,9 +68,30 @@ it('only the runner’s name joins the opening film, and only when the last pict
   expect(opening('told').strip?.name).toBe('Night Wolf')
 })
 
-it('calls the player "You" on the solo page, in the score and in the table', () => {
+it('shows no animal names on the solo page, where nobody was ever given one', () => {
   const entry = (name: string, survived: number, rank: number) => ({ badge: { ...badge, name }, survived, rank })
-  const beat = beatOf({ kind: 'ending', run, ending: 'ended', survived: 6, rank: 2, today: [entry('Old Run', 8, 1), entry('Night Wolf', 6, 2)] }, { alone: true, part: 'leap', films: false })
-  expect(beat.strip?.name).toBe('You')
-  expect(beat.table?.entries.map((one) => one.badge.name)).toEqual(['Old Run', 'You'])
+  const table = (rank: number, today: ReturnType<typeof entry>[], alone = true) =>
+    beatOf({ kind: 'ending', run, ending: 'ended', survived: 5, rank, today }, { alone, part: 'leap', films: false })
+  const second = table(2, [entry('Copper Fox', 7, 1), entry('Night Wolf', 5, 2)])
+  expect(second.strip?.name).toBe('You')
+  expect(second.table?.entries.map((one) => [one.rank, one.badge.name])).toEqual([[1, 'Earlier game'], [2, 'This game']])
+  const fifth = table(5, [entry('Copper Fox', 8, 1), entry('Velvet Owl', 7, 2), entry('Rusty Koi', 7, 3), entry('Jade Kite', 6, 4), entry('Night Wolf', 5, 5)])
+  expect(fifth.table?.entries.map((one) => [one.rank, one.badge.name])).toEqual([[1, 'Earlier game'], [2, 'Earlier game'], [5, 'This game']])
+  // At the booth everybody has a name.
+  expect(table(2, [entry('Copper Fox', 7, 1), entry('Night Wolf', 5, 2)], false).table?.entries.map((one) => one.badge.name)).toEqual(['Copper Fox', 'Night Wolf'])
+})
+
+it('asks for the last rounds in plain words, also when only one is left', () => {
+  const goal = (goal: Run['goal'], round: number) => beatOf({ kind: 'comeback', run: { ...run, round, goal } }, { alone: false, part: 'ready', films: true }).words[1]?.lines
+  expect(goal({ kind: 'comeback', needed: 4, left: 5 }, 6)).toEqual(['Survive 4 of the last 5 rounds.'])
+  expect(goal({ kind: 'comeback', needed: 3, left: 3 }, 8)).toEqual(['Survive the last 3 rounds.'])
+  expect(goal({ kind: 'comeback', needed: 1, left: 1 }, 10)).toEqual(['Survive the last round.'])
+  expect(goal({ kind: 'no-more-falls', left: 2 }, 9)).toEqual(['Survive the last 2 rounds.'])
+  expect(goal({ kind: 'no-more-falls', left: 1 }, 10)).toEqual(['Survive the last round.'])
+})
+
+it('does not tell a solo winner with one fall that they saw through everybody', () => {
+  const words = (alone: boolean) => beatOf({ kind: 'ending', run, ending: 'win', survived: 9, rank: 1, today: [] }, { alone, part: 'ready', films: true }).words.map(({ lines }) => lines.join(' '))
+  expect(words(true)).toEqual(['9/10', 'You beat the spirits'])
+  expect(words(false)).toEqual(['9/10', 'You beat the crowd'])
 })
