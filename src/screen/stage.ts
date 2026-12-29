@@ -160,7 +160,7 @@ export class Stage {
       parts.push(el('div', 'table', ...(title ? [el('p', '', title)] : []), el('ol', '', ...entries.map(({ badge, survived, rank }) => el('li', rank === yours ? 'yours' : '', `${rank}. ${badge.name} ${survived}`)))))
     }
     if (beat.towers) parts.push(this.towers())
-    if (beat.qr) { const code = qrCode(beat.qr); code.classList.toggle('large', beat.scene === 'waiting'); if (beat.crowd) code.classList.add(flipped('right', beat.flip)); parts.push(code) }
+    if (beat.qr) { const code = qrCode(beat.qr); code.classList.toggle('large', beat.scene === 'waiting'); code.classList.add(flipped('right', beat.flip)); parts.push(code) }
     if (beat.strip) {
       const { name, marks, does } = beat.strip
       const boxes = Array.from({ length: ROUNDS }, (_, i) => el('i', marks[i] ?? ''))

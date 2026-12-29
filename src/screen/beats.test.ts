@@ -125,3 +125,18 @@ it('says at the booth what a round before the comeback is for', () => {
   expect(words(6, false)).toEqual(['Round 6'])
   expect(words(4, true)).toEqual(['Round 4'])
 })
+
+it('shows a leaderboard and a best guesser only when somebody can guess', () => {
+  const board = (leaders: Extract<ScreenView, { kind: 'board' }>['leaders'], films: boolean) => beatOf({ kind: 'board', run: { ...run, marks: [...run.marks, 'safe'] }, outcome: outcome('left', 'right', 'right'), correct: 0, wrong: 0, leaders, joinUrl: 'x' }, { alone: false, part: 'ready', films })
+  for (const films of [true, false]) {
+    const alone = board([], films)
+    expect(alone.crowd).toBeNull()
+    expect(JSON.stringify(alone.words)).not.toContain('guesser')
+    // More people can still join, and the round is still told.
+    expect(alone.qr).toBe('x')
+    expect(JSON.stringify(alone.words)).toContain('It was a lie.')
+    const crowd = board([{ badge, points: 0 }], films)
+    expect(crowd.crowd?.leaders).toHaveLength(1)
+    expect(JSON.stringify(crowd.words)).toContain('Best guesser plays next')
+  }
+})

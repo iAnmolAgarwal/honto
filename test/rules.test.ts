@@ -506,6 +506,17 @@ describe('who plays next', () => {
     booth.press()
     expect(booth.phone(third)).toMatchObject({ kind: 'rule', role: 'runner' })
   })
+  it('speaks of no best guesser when there is only one phone', () => {
+    const booth = new Booth(['p0'])
+    booth.start('p0')
+    booth.untilFaceoff()
+    booth.finishRound('left')
+    expect(booth.screen).toMatchObject({ kind: 'board', leaders: [] })
+    booth.press()
+    for (let i = 1; i < 10; i++) booth.playRound('safe')
+    expect(booth.screen.kind).toBe('ending')
+    expect(JSON.stringify(booth.host)).not.toContain('guesser')
+  })
   it('goes back to an open lobby when everyone passes', () => {
     const booth = finished('fell', names(3))
     booth.press()

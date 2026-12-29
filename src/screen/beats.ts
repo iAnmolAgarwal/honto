@@ -145,9 +145,11 @@ function tell(view: ScreenView, { alone, part, films, waited = 0 }: Told): Beat 
       if (alone) return told(beforeResult(view.run), view.outcome, alone, films)
       const { leaders } = view
       const places = placesOf(view.outcome, films)
+      // With one phone nobody can guess, so there is no list and no best guesser.
+      const guessers = leaders.length > 0
       return {
-        ...EMPTY, ...landing(view.outcome, films), moment: 'crowd-result', qr: view.joinUrl, crowd: { leaders, ...places.crowd }, strip: strip(view.run),
-        words: [small(whatHappened(view.outcome), places.happened), big('Best guesser plays next', places.next)],
+        ...EMPTY, ...landing(view.outcome, films), moment: 'crowd-result', qr: view.joinUrl, crowd: guessers ? { leaders, ...places.crowd } : null, strip: strip(view.run),
+        words: [small(whatHappened(view.outcome), places.happened), ...(guessers ? [big('Best guesser plays next', places.next)] : [])],
       }
     }
     case 'comeback': {
