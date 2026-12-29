@@ -20,7 +20,8 @@ export type Goal =
   | { readonly kind: 'win' }
   | { readonly kind: 'comeback'; readonly needed: number; readonly left: number }
   | { readonly kind: 'no-more-falls'; readonly left: number }
-  | { readonly kind: 'play-on'; readonly left: number }
+  /** Neither the win nor the goal after the second fall can be reached any more. `justNow`: since the last round. */
+  | { readonly kind: 'play-on'; readonly left: number; readonly justNow: boolean }
 
 /** The strip at the bottom of the big screen. During `reveal` it still shows the score from before, so it can't spoil the fall. */
 export interface Run {

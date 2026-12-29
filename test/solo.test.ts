@@ -66,6 +66,27 @@ it('lets the runner finish the answer to a second fall before the giant picks ag
   }
 })
 
+it('says once that the goal after two falls is lost, for long enough to read it', () => {
+  // Two early falls give the comeback; falls in rounds 6 and 7 lose it, and later ones change nothing.
+  const falls = [1, 3, 6, 7, 9]
+  const random = seeded(3)
+  let now = 0
+  let game = newSolo(memory(), now, random)
+  const told: [number, number][] = []
+  for (let view = soloView(game); view.kind !== 'ending'; view = soloView(game)) {
+    if (game.stage.kind === 'faceoff' && soloChoice(game) === null) {
+      const { safe } = game.stage.speech
+      const fell = falls.includes(game.stage.run.played.length + 1)
+      game = soloChoose(game, fell ? (safe === 'left' ? 'right' : 'left') : safe, now += 1000, random)
+      continue
+    }
+    const wake = Math.max(now, soloWake(game)!)
+    if (view.kind === 'new-round' && view.run.goal.kind === 'play-on' && view.run.goal.justNow) told.push([view.run.round, wake - now])
+    game = soloTick(game, memory(), now = wake, random)
+  }
+  expect(told).toEqual([[8, 2400]])
+})
+
 it('takes less than three minutes with four seconds for every choice, however it goes', () => {
   const scores: ScoreStore = { load: () => [], save: () => {} }
   const lengths = Array.from({ length: 1500 }, (_, seed) => {
@@ -73,7 +94,7 @@ it('takes less than three minutes with four seconds for every choice, however it
     return play(newSolo(scores, 0, random), scores, 0, random, () => (random() < 0.5 ? 'left' : 'right')).now / 1000
   }).sort((a, b) => a - b)
   console.log(`1500 solo games, 4 s a choice: ${lengths[0]!.toFixed(1)} to ${lengths.at(-1)!.toFixed(1)} s, middle ${lengths[750]!.toFixed(1)} s`)
-  expect(lengths.at(-1)).toBeLessThan(178)
+  expect(lengths.at(-1)).toBeLessThan(180)
 })
 
 it('gives a player who only follows the eyes a 4.6% chance, and a careless one 1.07%', () => {

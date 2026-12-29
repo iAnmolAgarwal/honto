@@ -27,10 +27,11 @@ export function goalOf(played: readonly Played[]): Goal {
   if (falls < 2) return { kind: 'win' }
   const left = ROUNDS - played.length
   // The second fall gives a new goal, but in the last round there is nothing left to do for one. It only costs the win.
-  if (falls === 2 && left === 0 && !isSafe(played.at(-1)!)) return { kind: 'play-on', left }
+  if (falls === 2 && left === 0 && !isSafe(played.at(-1)!)) return { kind: 'play-on', left, justNow: true }
   const late = lateRounds(played)
   if (late.falls < 2) return { kind: 'comeback', needed: Math.max(0, COMEBACK_NEEDS - late.safe), left: late.left }
-  return { kind: falls === 2 ? 'no-more-falls' : 'play-on', left }
+  if (falls === 2) return { kind: 'no-more-falls', left }
+  return { kind: 'play-on', left, justNow: goalOf(played.slice(0, -1)).kind !== 'play-on' }
 }
 
 /** Whether they have done what the big screen asked for after the second fall. */

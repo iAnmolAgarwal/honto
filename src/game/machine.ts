@@ -6,7 +6,7 @@ import { ROUNDS, type Guess, type HelpAction, type HostMessage, type PhoneMessag
 import { newBadge, SPIRITS } from './names'
 import { goalOf, isSafe, revealOf, standings, survivedIn } from './scoring'
 import {
-  ANSWER_MS, BOOTH_PACE, CROWD_SEATS, REPLACE_AFTER_MS, SETTLE_MS,
+  ANSWER_MS, BOOTH_PACE, CROWD_SEATS, GOAL_LOST_MS, REPLACE_AFTER_MS, SETTLE_MS,
   type Command, type DayRun, type Pace, type Person, type PersonId, type Pick, type Random, type Result, type RunStage, type RunState, type Speech, type StageBody, type State, type Voice,
 } from './state'
 
@@ -350,9 +350,11 @@ function nextRound(state: State, last: RunState, now: number): State {
   const run = { ...last, replaced: {} }
   const falls = run.played.length - survivedIn(run.played)
   const justFell = !isSafe(run.played.at(-1)!)
-  return falls === 2 && justFell && goalOf(run.played).kind !== 'win'
+  const goal = goalOf(run.played)
+  const stands = goal.kind === 'play-on' && goal.justNow ? Math.max(state.pace.newRound, GOAL_LOST_MS) : state.pace.newRound
+  return falls === 2 && justFell && goal.kind !== 'win'
     ? enter(state, { kind: 'comeback', run, until: now + state.pace.comeback }, now)
-    : enter(state, { kind: 'new-round', run, until: now + state.pace.newRound }, now)
+    : enter(state, { kind: 'new-round', run, until: now + stands }, now)
 }
 
 export const byRank = (runs: readonly DayRun[]): readonly DayRun[] => [...runs].sort((a, b) => b.survived - a.survived || a.at - b.at)

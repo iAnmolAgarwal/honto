@@ -139,7 +139,7 @@ function tell(view: ScreenView, { alone, part, films }: Told): Beat {
       }
     }
     case 'new-round': {
-      const lost = view.run.goal.kind === 'play-on'
+      const lost = view.run.goal.kind === 'play-on' && view.run.goal.justNow
       return {
         ...EMPTY, scene: 'new-round', moment: 'new-round', strip: strip(view.run),
         words: [big(`Round ${view.run.round}`, { side: 'left', in: 4, top: 3.5, size: 7, width: 33 }), ...(lost ? [small(['Too many falls.', 'Play for a high score.'], { side: 'left', in: 4, top: 13, size: 2.8, width: 31 })] : [])],
