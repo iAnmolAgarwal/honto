@@ -45,3 +45,35 @@ Local comparisons are under `studio/look/`. Each arm below is the runner's own, 
 - Flash window (25% limit) measured 17% in the opening and 15%, 14%, 16%, 16% for the four verdict paths. See `repair/flashink.log`.
 - The first and second openings rendered at 1920×1080. When called without warning during teardown, the still was up for the first two samples before the film returned. See `repair/opening-again.log`.
 - The build integration change is prepared separately at `repair/offline.patch`. It passes `git apply --check` and has not been applied.
+
+## Second pass
+
+[Scarf in every shot, beside the approved platform drawing](look/repair/scarf-everywhere.jpg). The columns show the direction seen by the audience, with LEFT mirrored for display. Both movies use the runner’s own right arm. The opening shots are common to both choices.
+
+| Point | Result | Before and after |
+| --- | --- | --- |
+| 1. Torn cloth | Done. The opening shader gathers at the painted band. Irregular cuts end inside the mesh. The films use a curved wrap with tapering strokes and three separate points. The old sphere and polygon knot are gone. The platform drawing, timing, wind and cloth length are unchanged. | [Opening](look/repair/second/knot.jpg) · [Leap](look/repair/second/stream.jpg) |
+| 2. Placement | Done. The hood occludes the near edge of the wrap on the left landing and safe verdicts. The close fall uses a narrower wrap farther up the sleeve. Both leaps stream below the nose and mouth. | [Hood](look/repair/second/hood.jpg) · [Giant](look/repair/second/stream.jpg) |
+| 3. Orange sky | Done. The unpainted background determines where a three-pixel paper edge appears. It stops on the runner, ink and stones. | [Held fall](look/repair/second/sky.jpg) |
+| 4. Breaking faces | Done. The eye on the breaking side loses its glow at the crack. The pieces fan outward with staggered starts. Lie fragments retire before they can re-enter at the end. The calm face and its final pose are unchanged. | [Truth](look/repair/second/truth.jpg) · [Lie](look/repair/second/lie.jpg) |
+| 5. Landing and held fall | Done. Feathered the three background smoke plates, cleaned the coat, widened the space between falling stones and removed the stone painted into the background. The arms now update every held frame with 46% of the old swing. | [Coat and smoke](look/repair/second/coat.jpg) · [Sky and hand](look/repair/second/sky.jpg) |
+| 6. Opening arm | Done. Rounded the sleeve, removed the chips and vertical seam and extended the dark forearm behind the coat. Checked the silhouette against the bright sky. | [Elbow](look/repair/second/elbow.jpg) |
+
+### Review
+
+The scarf reads most clearly against the orange sky. The opening and the platform now share a pinched gathering, a dark crease and torn points. The moving edges are still cleaner and more evenly spaced than the dry brush in the approved still. The opening and the rule scene have different framing. I kept the founder’s camera work and the approved rule picture.
+
+The second pass uses the retained Blender project under `look/repair/render`. The sleeve patch is in `look/repair/sleeve.cjs`. The earlier films, stills and opening source are under `look/old/repair2`. The active film and tower camera files are unchanged.
+
+### Checks
+
+- TypeScript passed. Vitest passed all 204 tests in 21 files. See `look/repair/second-tests.log`.
+- All 12 installed films decoded at 1920 × 1080, 24 fps. Each leap has 108 pictures and each verdict has 32. The 48 shared decoded frames matched exactly on each side. The 16 WebP stills were taken from decoded frames. Mean absolute differences from the frames ranged from 0.89 to 1.53 on the 0–255 scale after WebP encoding. See `look/repair/second-movies.log`.
+- The live browser flash test measured 15% for the opening and 14%, 13%, 16% and 15% for the four rounds. All five passed the 25% web-rule window. See `look/repair/second-flash.log` for the separate brightness-change diagnostic.
+- Reviewed native-resolution crops from the 319 opening pictures from f066 to f384 and the arm in all 688 decoded film pictures, including both copies of the common lead-in. Inspected the eye through each truth verdict and the last ten pictures of both lies. The automatic checks covered the complete frames. The visual review concentrated on the changed areas, not every background pixel. Crops and comparisons are in `look/repair/second`.
+
+### Local production files
+
+The full-size raw pass is in `look/repair/render/work/f`. In the render folder, `src/land.py` prepares the coat and smoke, `src/sky.cjs` clears the painted stone, and `verdicts.sh` prepares the dark-eye texture and renders the changed verdict sections. The final Blender ranges were `safe:78-107 fall:85-107 safe-truth:0-31 safe-lie:0-31 fall-truth:0-31 fall-lie:0-31` through `batch.sh`. The other raw shots were reused. `src/compress.py` writes PNG level 6 after checking the decoded pixels. `finish.sh` grades both, safe, fall and the four verdicts in that order, using the existing hit-fall environment for PY. `encode.sh` joins the common lead-in and makes the stills. The final left and right fall updates used the same encoder in `fall-only.sh`. `src/inspect2.py`, `src/opencheck.py` and `src/proof.py` produce the comparison material. From the game root, `studio/look/repair/verify-second.sh` copies the finished assets and checks the installed versions.
+
+The 1920 × 1080 live performance run reported 60 fps, a 17 ms longest gap and zero late frames in both the opening and the right leap. Peak sampled graphics and page memory were 1,006 MB and 523 MB across the run, compared with 1,043 MB and 534 MB in the previous log. These are single runs on this machine. See `look/repair/second-weigh.log`. The raw frame folder went from 2.3 GB to 627 MB after lossless compression.

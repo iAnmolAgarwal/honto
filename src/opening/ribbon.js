@@ -15,37 +15,26 @@ export function ribbon() {
     fragmentShader: `varying vec2 cloth; uniform float light;
       void main(){
         float s=cloth.x, y=cloth.y;
-        float split=.48+.12*sin(11.*s);
-        float edge=min(min(y,1.-y),abs(y-split)-.28*(s-.56));
-        edge=min(edge,5.*(1.-s-.08*sin(13.*y)-.035*sin(38.*y)));
-        edge+=.012*sin(58.*s+3.*y);
+        // Material-space cuts keep the loose fibres attached during a twist.
+        float burr=.019*sin(83.*s)+.014*sin(169.*s+5.*y)+.008*sin(331.*s);
+        float edge=min(y-.047,.95-y)+burr;
+        float fork=.46+.07*sin(11.*s);
+        edge=min(edge,abs(y-fork)-.51*(s-.45)+burr);
+        edge=min(edge,abs(y-.79+.035*sin(18.*s))-.31*(s-.71));
+        float tip=y<fork ? .994-1.38*abs(y-.101) : (y<.8 ? .883-1.47*abs(y-.72) : .953-1.4*abs(y-.896));
+        edge=min(edge,2.2*(tip-s+.009*sin(113.*y)));
         if(edge<0.) discard;
-        float ink=smoothstep(.026,.068,edge);
-        float seam=abs(y-(.44+.32*sin(s*10.+.3)));
-        ink*=1.-.88*(1.-smoothstep(.006,.021,seam))*(1.-smoothstep(.0,.14,s));
-        float fold=.85+.15*sin(15.*s+4.*y)-.34*smoothstep(.91,1.,sin(19.*s-5.*y));
+        float seam=abs(y-.48-.27*sin(9.*s+.14));
+        float vein=abs(y-.24-.14*sin(8.*s+1.3));
+        float stroke=min(edge-.033-burr*.6,min(seam-.054+.17*s,vein-.029+abs(s-.36)*.13));
+        float ink=smoothstep(-.012,.012,stroke);
+        float fold=seam<.125 && s<.45 ? .68 : 1.;
         gl_FragColor=vec4(mix(vec3(.034),vec3(1.,.37,.064)*fold,ink)*light,1.);
       }`,
   })
   const mesh = new THREE.Mesh(geometry, material)
   mesh.frustumCulled = false
   mesh.renderOrder = 5.1
-  // Pinch the gathered root into a small binding, inked on its silhouette.
-  const binding = new THREE.Mesh(new THREE.SphereGeometry(.10, 20, 14), new THREE.ShaderMaterial({
-    uniforms: material.uniforms, depthTest: false, depthWrite: false, transparent: true,
-    vertexShader: `varying vec3 n;
-      void main(){n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 n; uniform float light;
-      void main(){
-        vec3 v=normalize(n);
-        float crease=abs(v.y+.48*v.x+.21);
-        float shade=smoothstep(.32,.55,v.z)*smoothstep(.03,.14,crease);
-        gl_FragColor=vec4(light*mix(vec3(.035),vec3(1.,.37,.065)*(.78+.22*v.y),shade),1.);
-      }`,
-  }))
-  binding.scale.set(.74,1.,.67)
-  binding.renderOrder=5.2
-  mesh.add(binding)
   mesh.stream = (time, length, halfWidth, slope, light) => {
     material.uniforms.light.value = light
     let x = 0, y = 0, z = 0
