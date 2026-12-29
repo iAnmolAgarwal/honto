@@ -49,6 +49,8 @@ export class Alive<Module extends Living> {
   private broken = false
   private host: HTMLElement | null = null
   private act: (module: Module, cut: boolean) => void = () => {}
+  /** If it isn't ready by then, the still drawing tells this scene to its end. */
+  private latest = Infinity
   /** It was on the screen until now, and nobody has taken over yet. */
   private leaving = false
   /** The last picture of a scene that is still leaving in a cut, while the canvas is in the next one already. */
@@ -71,8 +73,9 @@ export class Alive<Module extends Living> {
   /** Lets it get something ready that will be on the screen soon. */
   ahead(get: (module: Module) => void): void { if (this.module) get(this.module) }
 
-  /** Lies over the drawing in `host` from now on. `act` tells it what to do, and hears whether something else was on the screen before. */
-  play(host: HTMLElement, act: (module: Module, cut: boolean) => void = () => {}): void {
+  /** Lies over the drawing in `host` from now on. `act` tells it what to do, and hears whether something else was on the screen before. `within`: so many milliseconds late it may still come on. */
+  play(host: HTMLElement, act: (module: Module, cut: boolean) => void = () => {}, within = Infinity): void {
+    this.latest = performance.now() + within
     const cut = this.host === null && !this.leaving
     this.host = host
     this.act = act
@@ -119,6 +122,7 @@ export class Alive<Module extends Living> {
     await module.ready
     if (this.broken) return
     this.module = module
+    if (performance.now() > this.latest) this.host = null
     this.wake(true)
   }
 

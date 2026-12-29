@@ -72,6 +72,8 @@ const { films: FILMS, living: LIVING } = WORLDS[WORLD]
 const layer = LIVING && new LivingLayer(LIVING)
 /** Alone a new round is over in 0.9 seconds and the giant picks somebody in one. The towers have to be up and the hand open by then. */
 const QUICK = 1.9
+/** The hand opens and somebody stands up in it. If it came on in the middle of that, whoever stands there already would be gone again. */
+const AT_ONCE_MS = 120
 const SPIRIT_MOUTH: Point = { x: 0.529, y: 0.277 }
 
 /** `alone` is the page for one player. */
@@ -81,7 +83,7 @@ export const SCENES: Readonly<Record<SceneName, (alone?: boolean) => Scene>> = {
   'opening': opening,
   'rule': inArena('rule', 'platform', 'dim'),
   'searching': inArena('searching', 'platform', 'dim breathe'),
-  'picking': over(hand, 'pick', 'glow', (module, { colour, alone }) => { const speed = alone ? QUICK : 1; if (colour === null || colour === NOBODY) module.search(speed); else module.take(colour, speed) }),
+  'picking': over(hand, 'pick', 'glow', (module, { colour, alone }) => { const speed = alone ? QUICK : 1; if (colour === null || colour === NOBODY) module.search(speed); else module.take(colour, speed) }, undefined, AT_ONCE_MS),
   'secret': inArena('secret', 'platform', 'dim breathe'),
   'faceoff': inArena('faceoff', 'platform', 'breathe'),
   /** The drawing points right. These two differ only in where the eyes look. */
@@ -150,7 +152,7 @@ interface Turn extends Pick<Cue, 'moment' | 'colour' | 'people' | 'alone' | 'fli
   readonly at: number
 }
 /** In black ink one of the living scenes lies over the drawing. The other worlds have their own layer. */
-function over<Module extends Living>(who: Alive<Module>, name: Picture, look: string, act?: (module: Module, turn: Turn) => void, mouth?: Point): () => Scene {
+function over<Module extends Living>(who: Alive<Module>, name: Picture, look: string, act?: (module: Module, turn: Turn) => void, mouth?: Point, within?: number): () => Scene {
   if (WORLD !== 'ink') return still(name, look, mouth)
   return () => {
     const art = drawing(name)
@@ -167,7 +169,7 @@ function over<Module extends Living>(who: Alive<Module>, name: Picture, look: st
         told = now
         art.face(flip)
         const began = performance.now() - at
-        who.play(element, (module, cut) => act?.(module, { cut, moment, colour, people, alone, flip, at: (performance.now() - began) / 1000 }))
+        who.play(element, (module, cut) => act?.(module, { cut, moment, colour, people, alone, flip, at: (performance.now() - began) / 1000 }), within)
       },
       stop() { told = null; who.leave(element) },
     }
