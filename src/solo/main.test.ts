@@ -19,7 +19,7 @@ vi.mock('../screen/stage', () => ({
 }))
 vi.mock('../shared/dom', async (original) => ({
   ...await original<typeof import('../shared/dom')>(),
-  button: (_look: string, onPress: () => void, label: string) => { page.buttons[label] = onPress; return { hidden: false, disabled: false, textContent: label } },
+  button: (_look: string, onPress: () => void, label: string) => { page.buttons[label] = onPress; return { hidden: false, disabled: false, textContent: label, blur() {} } },
   el: (_tag: string, look: string) => (look === 'keys' ? page.hint : {
     prepend() {}, append() {}, replaceChildren() {}, addEventListener() {}, showModal() {}, close() {}, querySelector() { return null },
   }),
@@ -27,7 +27,7 @@ vi.mock('../shared/dom', async (original) => ({
 vi.mock('../friends/door', () => ({ friendsLink: () => null }))
 vi.mock('../shared/awake', () => ({ keepAwake: () => {} }))
 vi.mock('../shared/sound', () => ({ extraSound: () => {}, pauseSound: () => page.audio.push('pause'), resumeSound: () => page.audio.push('resume'), loadSounds: () => Promise.resolve(), muteButton: () => ({}) }))
-vi.mock('../shared/calm', () => ({ calm: () => false, calmStyles: () => {} }))
+vi.mock('../shared/calm', () => ({ calm: () => false, calmStyles: () => {}, requiredCalm: () => false }))
 vi.mock('../shared/world', () => ({ dress: () => {}, WORLD: 'ink', WORLDS: { ink: { films: null } } }))
 
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
@@ -187,4 +187,19 @@ it('somebody who leaves while round one is still on its way can start again', as
   expect(now().kind).toBe('rule')
   await wait(5000)
   expect(page.views.some(({ kind }) => kind === 'picking')).toBe(true)
+})
+
+it('the browser\'s Back closes How to play and Settings on the title, and Back in the sheet leaves no extra step', () => {
+  const steps: object[] = [{}]
+  vi.stubGlobal('history', { get state() { return steps.at(-1) }, pushState: (state: object) => { steps.push(state) }, back: () => { steps.pop(); page.back() } })
+  for (const sheet of ['How to play', 'Settings']) {
+    page.buttons[sheet]!()
+    expect(steps).toHaveLength(2)
+    history.back()
+    expect(steps).toHaveLength(1)
+    page.buttons[sheet]!()
+    page.buttons['Back']!()
+    expect(steps).toHaveLength(1)
+  }
+  expect(now().kind).toBe('title')
 })
