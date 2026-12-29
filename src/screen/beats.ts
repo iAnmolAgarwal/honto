@@ -90,6 +90,8 @@ export interface Told {
 
 /** After this long the big screen asks the picked person to look at their phone. */
 export const NO_ANSWER_MS = 5000
+/** The last seconds have a colour of their own, so they don't read as the end of the sentence above them. */
+const HURRY = 'var(--warn)'
 
 const big = (lines: string | readonly string[], word: Omit<Word, 'lines' | 'big'>): Word => ({ lines: typeof lines === 'string' ? [lines] : lines, big: true, ...word })
 const small = (lines: string | readonly string[], word: Omit<Word, 'lines' | 'big'>): Word => ({ lines: typeof lines === 'string' ? [lines] : lines, big: false, ...word })
@@ -140,14 +142,14 @@ function tell(view: ScreenView, { alone, part, films, waited = 0 }: Told): Beat 
       const left = timeLeft(view.limit - waited)
       return {
         ...EMPTY, scene: 'picking', moment: 'name-stops', colour, strip: aiming(view.run),
-        words: [pickedName(silent ? `${name},` : name, colour), ...(silent ? [big('Look at your phone', { side: 'left', in: 4, top: 38.6, size: 4, width: 38 })] : []), ...(left ? [small(left, { side: 'left', in: 4, top: 44.4, size: 3, width: 38 })] : [])],
+        words: [pickedName(silent ? `${name},` : name, colour), ...(silent ? [big('Look at your phone', { side: 'left', in: 4, top: 38.6, size: 4, width: 38 })] : []), ...(left ? [small(left, { side: 'left', in: 4, top: 44.4, size: 3, width: 38, colour: HURRY })] : [])],
       }
     }
     case 'secret': {
       const left = view.limit === null ? '' : timeLeft(view.limit - waited)
       return {
         ...EMPTY, scene: 'secret', moment: 'stranger-knows', strip: aiming(view.run),
-        words: [...headline(`${view.picked.name} knows`, 'which tower will fall', view.picked.colour), ...(left ? [small(left, { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] : [])],
+        words: [...headline(`${view.picked.name} knows`, 'which tower will fall', view.picked.colour), ...(left ? [small(left, { side: 'middle', in: 0, top: 21, size: 3.4, width: 88, colour: HURRY })] : [])],
       }
     }
     case 'faceoff': return faceoff(view.run, view.speaker, view.says, alone ? {} : { does: view.chosen ? 'has chosen' : 'is choosing' })
