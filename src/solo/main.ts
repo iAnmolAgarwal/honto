@@ -8,6 +8,7 @@ import type { Side } from '../game/contract'
 import { newSolo, soloChoice, soloChoose, soloHearsIn, soloPlayAgain, soloSkip, soloTick, soloView, soloWake } from '../game/solo'
 import { SOLO_PACE, type State } from '../game/state'
 import { Stage } from '../screen/stage'
+import type { Step } from '../screen/turns'
 import { keepAwake } from '../shared/awake'
 import { button, el } from '../shared/dom'
 import { browserScores } from '../shared/scores'
@@ -77,7 +78,13 @@ stage.element.addEventListener('click', (event) => { if (game && kind !== 'endin
 function next(): void {
   if (menus.open || !settled()) return
   if (!game || kind === 'ending') begin()
-  else onward((run) => soloSkip(run, now(), Math.random))
+  else {
+    const skip = (run: State) => soloSkip(run, now(), Math.random)
+    // The second half of a double tap skips nothing.
+    if (skip(game).stage.kind === game.stage.kind) return
+    stage.skips()
+    onward(skip)
+  }
 }
 
 const patiently = (ready: Promise<void>, ms: number): Promise<void> => Promise.race([ready, new Promise<void>((resolve) => { setTimeout(resolve, ms) })])
@@ -108,13 +115,17 @@ function open(begun = (): void => {}): void {
   })
 }
 
-/** Moves the game on. Round one begins once it can be told from beginning to end. Whoever watches the opening never notices, but somebody may skip it on a slow line. */
+/** Where the game stands, if it may have to wait there for its pictures. */
+const step = (): Step | null => (kind === 'rule' || kind === 'picking' ? kind : kind === 'faceoff' && game && soloChoice(game) ? kind : null)
+
+/** Moves the game on, once nothing will be missing. Whoever watches the opening never notices, but somebody may skip it on a slow line. Then the rule waits, and what is guessed there is made sure of twice: before the towers open and before the leap. */
 function onward(move: (run: State) => State): void {
   if (!game || waits) return
-  if (kind !== 'rule' || stage.ready) { update(move(game)); return }
+  const from = step()
+  if (!from || stage.ready(from)) { update(move(game)); return }
   const mine = waits = {}
   showControls()
-  void patiently(stage.hurry(), ROUND_PATIENCE_MS).then(() => {
+  void patiently(stage.hurry(from), ROUND_PATIENCE_MS).then(() => {
     if (waits !== mine) return
     waits = null
     showControls()

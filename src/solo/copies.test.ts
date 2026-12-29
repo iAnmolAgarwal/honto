@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { ROUND_ONE_WEIGHS, roundOne } from '../screen/turns'
+import { quickly, QUICKLY_WEIGHS, ROUND_ONE_WEIGHS, roundOne } from '../screen/turns'
 import { COPIES } from './copies'
 
 it('every file of every offline copy exists', () => {
@@ -16,9 +16,16 @@ it('a device keeps only its own size, and no films if it asks for less motion', 
   expect(films('large-calm')).toEqual([])
 })
 
+const weigh = (files: readonly string[]) => files.reduce((sum, file) => sum + statSync(`public${file}`).size, 0)
+it('knows what somebody who skips has to wait for', () => {
+  const { opens, results } = quickly('A')
+  expect(Math.abs(QUICKLY_WEIGHS.opens / weigh(opens) - 1)).toBeLessThan(0.02)
+  expect(Math.abs(QUICKLY_WEIGHS.results / weigh(results) - 1)).toBeLessThan(0.02)
+})
+
 it('knows what round one weighs, because whether its films come in time depends on it', () => {
   for (const small of [false, true]) {
-    const real = roundOne({ small, smallOpening: small, language: 'A' }).reduce((sum, file) => sum + statSync(`public${file}`).size, 0)
+    const real = weigh(roundOne({ small, smallOpening: small, language: 'A' }))
     expect(Math.abs(ROUND_ONE_WEIGHS[small ? 'small' : 'large'] / real - 1)).toBeLessThan(0.02)
   }
 })

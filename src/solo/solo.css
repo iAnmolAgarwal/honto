@@ -6,6 +6,8 @@
 .keys { white-space: nowrap; position: absolute; left: 50%; translate: -50%; bottom: 0; line-height: 4.3cqw; font-size: 2.1cqw }
 .skip { position: absolute; right: 1cqw; bottom: 1cqw; padding: .7cqw 2cqw; background: var(--ink); font-size: 2.2cqw; font-weight: 800 }
 .skip:hover { background: #3b3b40 }
+/* It says that something is still on its way, so it has to be read. */
+.skip:disabled { opacity: 1; color: #b9b5ae; background: var(--ink) }
 
 @media (max-aspect-ratio: 1/1) {
   .controls { inset: auto 0 calc(6cqw + env(safe-area-inset-bottom)); height: 24cqw }

@@ -32,19 +32,19 @@ it('without a list everybody gets a file at once, and only one request goes out 
 })
 
 it('with a list a scene can’t cause a request, and what it asks for early comes in its turn', async () => {
-  const list = ['/1.webp', '/2.webp', '/3.webp', '/4.webp', '/5.webp', '/6.webp']
+  const list = Array.from({ length: 10 }, (_, i) => `/${i + 1}.webp`)
   door.inOrder([])
-  const early = door.bytes('/6.webp')
+  const early = door.bytes('/10.webp')
   void door.bytes('/never.webp')
   expect(asked).toEqual([])
   door.inOrder([list])
-  expect(asked).toEqual(list.slice(0, 4))
+  expect(asked).toEqual(list.slice(0, 8))
   await arrive('/2.webp')
   await arrive('/1.webp')
   expect(asked).toEqual(list)
-  await arrive('/6.webp')
-  expect(await (await early).text()).toBe('/6.webp')
-  expect(door.here(['/1.webp', '/6.webp'])).toBe(true)
+  await arrive('/10.webp')
+  expect(await (await early).text()).toBe('/10.webp')
+  expect(door.here(['/1.webp', '/10.webp'])).toBe(true)
   expect(door.here(list)).toBe(false)
 })
 
@@ -103,18 +103,19 @@ it('asks for nothing new while it is held, and goes on where it was', async () =
   expect(asked).toEqual(['/a.mp4', '/b.mp4', '/c.mp4'])
 })
 
-it('a new list calls off what no longer comes first, and fetches it later all the same', async () => {
-  door.inOrder([['/a.mp4', '/b.mp4', '/c.mp4']])
+it('a new list calls off what comes much later now, and lets go on what comes next anyway', async () => {
+  door.inOrder([['/a.mp4', '/1.webp', '/2.webp']])
   const film = door.bytes('/a.mp4')
-  await arrive('/b.mp4')
-  door.inOrder([['/1.webp', '/2.webp', '/3.webp', '/4.webp', '/a.mp4']])
+  door.inOrder([['/0.webp'], ['/1.webp', '/3.webp'], ['/a.mp4', '/2.webp']])
   await quiet()
-  expect([...coming.keys()]).toEqual(['/1.webp', '/2.webp', '/3.webp', '/4.webp'])
-  for (const url of ['/1.webp', '/2.webp']) await arrive(url)
+  expect([...coming.keys()].sort()).toEqual(['/0.webp', '/1.webp'])
+  expect(door.asked(['/0.webp', '/1.webp'])).toBe(true)
+  expect(door.asked(['/3.webp'])).toBe(false)
+  for (const url of ['/0.webp', '/1.webp', '/3.webp']) await arrive(url)
+  expect(asked.filter((url) => url === '/1.webp')).toHaveLength(1)
   expect(asked.filter((url) => url === '/a.mp4')).toHaveLength(2)
   await arrive('/a.mp4')
   expect(await (await film).text()).toBe('/a.mp4')
-  expect(door.here(['/b.mp4'])).toBe(true)
 })
 
 it('tries again when the line breaks, and gives up on a file that isn’t there', async () => {

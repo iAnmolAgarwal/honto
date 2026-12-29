@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ScreenView, Side } from '../game/contract'
 
 /** The page itself, with its keys and its clock. Only the drawing, the sound and the browser are made up. */
-const page = vi.hoisted(() => ({ opens: () => {}, ready: true, back: () => {}, audio: [] as string[], views: [] as ScreenView[], marked: null as Side | null, buttons: {} as Record<string, () => void>, hint: { hidden: false }, press: (_key: string) => {} }))
+const page = vi.hoisted(() => ({ skips: 0, late: '', opens: () => {}, ready: true, back: () => {}, audio: [] as string[], views: [] as ScreenView[], marked: null as Side | null, buttons: {} as Record<string, () => void>, hint: { hidden: false }, press: (_key: string) => {} }))
 
 vi.mock('../screen/stage', () => ({
   Stage: class {
@@ -13,8 +13,9 @@ vi.mock('../screen/stage', () => ({
     touch() {}
     busyFor() { return 0 }
     opens() { return new Promise<void>((resolve) => { page.opens = resolve; if (page.ready) resolve() }) }
-    get ready() { return page.ready }
-    async hurry() { while (!page.ready) await new Promise((resolve) => { setTimeout(resolve, 100) }) }
+    ready(step: string) { return page.ready && page.late !== step }
+    skips() { page.skips++ }
+    async hurry(step: string) { while (!this.ready(step)) await new Promise((resolve) => { setTimeout(resolve, 100) }) }
   },
 }))
 vi.mock('../shared/dom', async (original) => ({
@@ -36,7 +37,7 @@ const now = (): ScreenView => page.views.at(-1)!
 beforeEach(async () => {
   vi.useFakeTimers({ now: 1_000_000 })
   vi.resetModules()
-  Object.assign(page, { ready: true, audio: [], views: [], marked: null, buttons: {}, hint: { hidden: false } })
+  Object.assign(page, { ready: true, skips: 0, late: '', audio: [], views: [], marked: null, buttons: {}, hint: { hidden: false } })
   vi.stubGlobal('ResizeObserver', class { observe() {} })
   vi.stubGlobal('history', { pushState: vi.fn(), back: vi.fn() })
   vi.stubGlobal('addEventListener', (event: string, fn: () => void) => { if (event === 'popstate') page.back = fn })
@@ -202,4 +203,35 @@ it('the browser\'s Back closes How to play and Settings on the title, and Back i
     expect(steps).toHaveLength(1)
   }
   expect(now().kind).toBe('title')
+})
+
+it('a skip changes what comes first, but the second half of a double tap skips nothing', async () => {
+  page.buttons['Play alone']!()
+  await wait(400)
+  page.buttons['Skip']!()
+  expect([now().kind, page.skips]).toEqual(['opening', 0])
+  await wait(200)
+  page.buttons['Skip']!()
+  expect([now().kind, page.skips]).toEqual(['rule', 1])
+})
+
+it('the towers open and the leap begins only when nothing can be missing any more', async () => {
+  page.buttons['Play alone']!()
+  await wait(600)
+  page.buttons['Skip']!()
+  await wait(600)
+  page.late = 'picking'
+  page.buttons['Skip']!()
+  await wait(5000)
+  expect(now().kind).toBe('picking')
+  page.late = 'faceoff'
+  await wait(200)
+  expect(now().kind).toBe('faceoff')
+  await wait(600)
+  page.press('ArrowLeft')
+  await wait(5000)
+  expect(now().kind).toBe('faceoff')
+  page.late = ''
+  await wait(200)
+  expect(now().kind).toBe('reveal')
 })

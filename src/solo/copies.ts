@@ -9,7 +9,7 @@ const FONTS = ['reggae-one', 'encode-sans-condensed-600', 'encode-sans-condensed
 /** In black ink a device holds what it fetches in its turns, and the first screen: its own size of the films and of the opening, or still pictures if it asks for less motion. */
 const inks = [false, true].flatMap((calm) => [{ small: false, smallOpening: false }, { small: false, smallOpening: true }, { small: true, smallOpening: true }].map((sizes) => {
   const kind = { ...sizes, calm }
-  return [copyFor('ink', kind), [...AT_ONCE.map((name) => pictureUrl(name, 'ink')), ...turns({ ...kind, language: 'A' }, false).flat()]] as const
+  return [copyFor('ink', kind), [...AT_ONCE.map((name) => pictureUrl(name, 'ink')), ...turns({ ...kind, language: 'A' }).flat()]] as const
 }))
 /** The other worlds take the title in strokes and the stones from the film. */
 const others = (['lantern', 'storm'] as const).map((world) => [world, [

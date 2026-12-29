@@ -15,6 +15,11 @@ export async function prepareAll(): Promise<void> {
   for (const each of [title, lobby, arena, hand, spirit, finale]) await each.prepare()
 }
 
+/** Somebody has skipped, so the hand and the spirit are on the screen in a moment. */
+export async function prepareQuickly(): Promise<void> {
+  for (const each of [hand, spirit, arena, finale]) await each.prepare()
+}
+
 /** For one player, who never sees the lobby. The code comes first, so that nothing has to be asked for later on. Then each scene gets ready as soon as its pictures are here, while the opening plays. */
 export async function prepareRound(): Promise<void> {
   void Promise.allSettled([import('./arena.js'), import('./hand.js'), import('./spirit.js'), import('./finale.js')])

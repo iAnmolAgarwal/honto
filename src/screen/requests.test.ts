@@ -268,6 +268,17 @@ it('never fetches anything twice, nor what one player never sees', async () => {
   }
 })
 
+it.each([[10, false, 4500], [10, true, 4500], [50, false, 1700], [50, true, 1700]])('whoever skips everything can choose soon (%i Mbit/s, phone: %s), and has every drawing in time', async (mbit, phone, ms) => {
+  const quick = await visit(1, { mbit, phone, thinks: 400 }, true)
+  const at = (what: RegExp) => quick.moments.find(([, moment]) => what.test(moment))![0]
+  const last = (...drawings: string[]) => Math.max(...drawings.flatMap((name) => [`/pictures/${name}.webp`, `/pictures/left/${name}.webp`]).map((url) => quick.came.get(url)!))
+  expect(at(/^says-/) - quick.skipped).toBeLessThan(ms)
+  expect(last('ready')).toBeLessThan(at(/^leap$/))
+  expect(last('safe', 'fallen', 'safe-truth', 'fallen-truth')).toBeLessThan(at(/^tower-/))
+  // The films come after the drawings, and all of them.
+  expect(names(quick).indexOf('/pictures/fallen-truth.webp')).toBeLessThan(names(quick).findIndex((url) => url.startsWith('/films/')))
+})
+
 it('a leap that is drawn is never hidden by a film that has just arrived', async () => {
   // At some speeds the films to the right are complete when the leap begins, and those to the left aren't. Then both sides are drawn, and the film's first picture must not lie over them.
   let found = 0

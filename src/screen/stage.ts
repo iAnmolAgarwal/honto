@@ -3,7 +3,7 @@ import { ROUNDS, type ScreenView, type Side } from '../game/contract'
 import type { Pace } from '../game/state'
 import { claim, type Bubble, type Point } from '../shared/bubble'
 import { calm, whenCalmChanges } from '../shared/calm'
-import { prepareAll, prepareRound, title as livingTitle } from '../alive/modules'
+import { prepareAll, prepareQuickly, prepareRound, title as livingTitle } from '../alive/modules'
 import { el, twoLines } from '../shared/dom'
 import { picture } from '../shared/pictures'
 import { qrCode } from '../shared/qr'
@@ -14,7 +14,7 @@ import { Changes } from './changes'
 import { cutFor } from './cuts'
 import { SCENES, type Scene, type SceneName } from './scenes'
 import { Story, type Now } from './story'
-import { Supply } from './turns'
+import { Supply, type Step } from './turns'
 
 export interface StageOptions {
   readonly alone: boolean
@@ -72,11 +72,20 @@ export class Stage {
   show(view: ScreenView, elapsed = 0): void { this.story.show(view, elapsed) }
 
   /** Settles when the opening can begin without missing anything. */
-  async opens(): Promise<void> { await this.scenes.get('opening')!.opens?.() }
+  async opens(): Promise<void> {
+    this.supply?.watches()
+    await this.scenes.get('opening')!.opens?.()
+  }
 
-  /** Whether a round can be told from beginning to end. If it can't, `hurry` settles when it can. */
-  get ready(): boolean { return this.supply?.ready ?? true }
-  async hurry(): Promise<void> { await this.supply?.hurry() }
+  /** Somebody has skipped the opening or the rule. */
+  skips(): void {
+    this.supply?.skips()
+    if (WORLD === 'ink') void prepareQuickly()
+  }
+
+  /** Whether the game may go on from here without anything missing later. If not, `hurry` settles when it may. */
+  ready(step: Step): boolean { return this.supply?.ready(step) ?? true }
+  async hurry(step: Step): Promise<void> { await this.supply?.hurry(step) }
 
   /** Call it while the player's first tap is being handled. */
   touch(): void { for (const scene of this.scenes.values()) scene.touch?.() }

@@ -18,9 +18,9 @@ const files = new Map<string, File>()
 let list: readonly (readonly string[])[] | null = null
 let held = false
 
-/** So many shares of the line are given out at a time: two films, four drawings or a dozen sounds. */
+/** So many shares of the line are given out at a time: two films, eight drawings or a dozen sounds. */
 const SHARES = 12
-const sharesOf = (url: string): number => (/\.(mp4|part)$/.test(url) ? 6 : /\.webp$/.test(url) ? 3 : 1)
+const sharesOf = (url: string): number => (/\.(mp4|part)$/.test(url) ? 6 : /\.webp$/.test(url) ? 1.5 : 1)
 /** A line that breaks for a moment. After that a file counts as lost. */
 const TRIES = 6
 const AGAIN_MS = 700
@@ -85,18 +85,20 @@ async function get(url: string, it: File): Promise<void> {
   pass()
 }
 
-/** Lets the front of the list through, and calls off what no longer belongs to it. The next group waits until this one is here, because files that come together share the line, and each takes longer. */
+/** Lets the front of the list through, and calls off what is on its way too early, after the order has changed. What comes next anyway may go on. The next group waits until this one is here, because files that come together share the line, and each takes longer. */
 function pass(): void {
   if (!list) return
   const front = new Set<string>()
+  const at = list.findIndex((group) => !over(group))
+  const soon = new Set(list.slice(at, at + 2).flat())
   let shares = SHARES
-  for (const url of list.find((group) => !over(group)) ?? []) {
+  for (const url of list[at] ?? []) {
     if (over([url])) continue
     if (shares <= 0) break
     shares -= sharesOf(url)
     front.add(url)
   }
-  for (const [url, it] of files) if (it.state === 'coming' && !front.has(url)) it.stop?.abort()
+  for (const [url, it] of files) if (it.state === 'coming' && !soon.has(url)) it.stop?.abort()
   if (!held) for (const url of front) { const it = file(url); if (it.state === 'waiting') void get(url, it) }
 }
 
@@ -122,6 +124,8 @@ export function hold(still: boolean): void {
 
 /** How many bytes of these have arrived, half-loaded ones included. */
 export const arrived = (urls: readonly string[]): number => urls.reduce((sum, url) => sum + (files.get(url)?.came ?? 0), 0)
+/** They have come or are on their way, so nothing about them has to be asked for any more. */
+export const asked = (urls: readonly string[]): boolean => urls.every((url) => (files.get(url)?.state ?? 'waiting') !== 'waiting')
 export const here = (urls: readonly string[]): boolean => urls.every((url) => files.get(url)?.state === 'here')
 /** They have come, or never will. */
 export const over = (urls: readonly string[]): boolean => urls.every((url) => ['here', 'lost'].includes(files.get(url)?.state ?? ''))

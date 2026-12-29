@@ -18,10 +18,10 @@ const WIDTHS = [1920, 1600, 1280, 960] as const
 const LET_GO_MS = 3000
 /** The end of a game has its big entrance first. Then the opening loads, in small steps. */
 const COME_BACK_MS = 4000
-/** What the opening needs soon after its beginning: which drawings, by when, and how many bytes they have at each size. It begins once the line will bring them in time. */
+/** What the opening needs soon after its beginning: which drawings, by when, and how many bytes they have at each size, with the platform of the rule, which comes before them. It begins once the line will bring them in time. */
 const SOON = [
-  { names: LANDING, ms: 2400, large: 1_260_000, small: 310_000 },
-  { names: [...LANDING, ...FLIGHTS], ms: 4500, large: 2_880_000, small: 910_000 },
+  { names: LANDING, ms: 2400, large: 1_840_000, small: 890_000 },
+  { names: [...LANDING, ...FLIGHTS], ms: 4500, large: 3_460_000, small: 1_490_000 },
 ] as const
 /** A line is never quite as fast as it has been. */
 const SURELY = 0.85
@@ -109,7 +109,7 @@ export function opening(): Scene {
       let over = false
       const ends = () => { over = true }
       void film.flights.then(ends, ends) // without them the still tells those moments
-      const late = () => SOON.some(({ names, ms, [small ? 'small' : 'large']: weight }) => weight - arrived(names.map((name) => drawingUrl(name, small))) > speed() * ms * SURELY)
+      const late = () => SOON.some(({ names, ms, [small ? 'small' : 'large']: weight }) => weight - arrived([pictureUrl('platform', WORLD), ...names.map((name) => drawingUrl(name, small))]) > speed() * ms * SURELY)
       while (!over && late()) await new Promise((resolve) => { setTimeout(resolve, LOOK_MS) })
     } else if (takesTurns()) await settled([pictureUrl('platform', WORLD)])
   }
