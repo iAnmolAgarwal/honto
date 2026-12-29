@@ -6,6 +6,7 @@ import { button, el } from '../shared/dom'
 import { picture } from '../shared/pictures'
 import { qrCode } from '../shared/qr'
 import { loadSounds } from '../shared/sound'
+import { openHost } from './beside'
 import { asOwn, recall, remember, type Own } from './own'
 
 const PATIENCE_MS = 8000
@@ -54,13 +55,8 @@ async function onLaptop(): Promise<void> {
   drawn.querySelector('b')?.remove()
   code.replaceChildren(drawn)
   here.disabled = show.disabled = false
-  here.onclick = () => {
-    const width = 420
-    const height = Math.min(640, screen.availHeight - 80)
-    // The new window gets a copy of what this one remembers. Only without that does the key have to be in its address.
-    const opened = window.open(recall() ? link : `${link}#key=${own.key}`, 'honto-host', `popup,width=${width},height=${height},left=${screen.availWidth - width - 20},top=${screen.availHeight - height - 40}`)
-    if (opened) void becomeScreen(own, true)
-  }
+  // The new window gets a copy of what this one remembers. Only without that does the key have to be in its address.
+  here.onclick = () => { if (openHost(recall() ? link : `${link}#key=${own.key}`)) void becomeScreen(own, true) }
   show.onclick = () => void becomeScreen(own, false)
 }
 

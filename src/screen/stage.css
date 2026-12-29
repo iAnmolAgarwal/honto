@@ -1,6 +1,8 @@
 /* One 16:9 picture that scales as a whole: 1cqw is a hundredth of its width. Held upright, the words move below the picture. */
-body { display: grid; place-items: center }
-.stage { container-type: size; position: relative; overflow: hidden; background: var(--ink); width: min(100vw, 100dvh * 16 / 9); aspect-ratio: 16 / 9 }
+/* The host's window may lie over a part of the page: friends/beside.ts says how much of each side that takes. */
+:root { --room-left: 0px; --room-top: 0px; --room-right: 0px; --room-bottom: 0px; --room-width: calc(100vw - var(--room-left) - var(--room-right)); --room-height: calc(100dvh - var(--room-top) - var(--room-bottom)) }
+body { display: grid; place-items: center; padding: var(--room-top) var(--room-right) var(--room-bottom) var(--room-left) }
+.stage { container-type: size; position: relative; overflow: hidden; background: var(--ink); width: min(var(--room-width), var(--room-height) * 16 / 9); aspect-ratio: 16 / 9 }
 .views, .view, .over, .back, .front, .scene { position: absolute; inset: 0; overflow: hidden }
 .view { background: var(--ink) }
 .front { z-index: 1 }
@@ -153,7 +155,7 @@ body { display: grid; place-items: center }
 .notice { position: absolute; z-index: 3; left: 50%; top: 2%; translate: -50%; background: var(--paper); color: var(--ink); padding: .5em 1em; font-size: max(2cqw, 15px); font-weight: 800; white-space: nowrap }
 
 @media (max-aspect-ratio: 1/1) {
-  .stage { width: 100vw; height: 100dvh; aspect-ratio: auto }
+  .stage { width: var(--room-width); height: var(--room-height); aspect-ratio: auto }
   .stage { --picture: 88cqw }
   /* The face-off has the most to say, so on a short phone its picture gives way. */
   [data-scene^='spirit'] { --picture: min(88cqw, 100cqh - 111cqw) }
@@ -229,7 +231,7 @@ body { display: grid; place-items: center }
   .opening::after { content: 'Turn your phone sideways'; position: absolute; top: calc(50% + 45cqw); width: 100%; text-align: center; font-size: 5.4cqw; font-weight: 600; color: var(--paper) }
 }
 
-.screen-tools { position: fixed; z-index: 10; display: flex; top: max(10px,env(safe-area-inset-top)); right: max(10px,env(safe-area-inset-right)); background: var(--ink); font-size: 16px }
+.screen-tools { position: fixed; z-index: 10; display: flex; top: calc(var(--room-top) + max(10px,env(safe-area-inset-top))); right: calc(var(--room-right) + max(10px,env(safe-area-inset-right))); background: var(--ink); font-size: 16px }
 .screen-tools button { min-height: 44px; padding-inline: 12px }
 .screen-tools .mute { position: static; opacity: 1; padding: 0 }
 .screen-tools.idle:not(:has(:focus-visible)) { opacity: 0; pointer-events: none }

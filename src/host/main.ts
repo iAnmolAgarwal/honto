@@ -1,6 +1,7 @@
 import '../shared/theme.css'
 import './host.css'
 import type { HelpAction, HostView } from '../game/contract'
+import { tellPlace } from '../friends/beside'
 import { recall } from '../friends/own'
 import { keepAwake } from '../shared/awake'
 import { connect, publicServer, type Refusal, type Status } from '../shared/connect'
@@ -54,6 +55,7 @@ let offered = ''
 let letGo = (): void => {}
 let resting: ReturnType<typeof setTimeout> | null = null
 keepAwake()
+tellPlace(booth())
 
 const line = key
   ? connect({ role: 'host', booth: booth(), key, onView: (sent) => { view = sent; show() }, onStatus: (next) => { status = next === 'reconnecting' && !view ? 'connecting' : next; show() } })

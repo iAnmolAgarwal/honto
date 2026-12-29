@@ -1,6 +1,7 @@
 import '../shared/theme.css'
 import './stage.css'
 import '../shared/worlds.css'
+import { keepClear } from '../friends/beside'
 import { forget, recall } from '../friends/own'
 import { BOOTH_PACE } from '../game/state'
 import { keepAwake } from '../shared/awake'
@@ -25,7 +26,7 @@ const PROBLEMS: Readonly<Record<Exclude<Status | Refusal, 'live'>, string>> = {
 /** A host's phone that is locked for a moment is not worth a word. */
 const HOST_GONE_MS = 5000
 const asked = new URLSearchParams(location.search)
-/** The host's window lies beside this one, and full screen would hide it. */
+/** The host's window is on the same computer, and full screen would hide it. */
 const HOST_BESIDE = asked.has('window')
 
 dress()
@@ -35,6 +36,7 @@ const notice = el('p', 'notice', 'Connecting')
 const mute = muteButton()
 document.body.append(stage.element, mute)
 stage.element.append(notice)
+if (HOST_BESIDE) keepClear(booth())
 void loadSounds({ onChange: () => say() })
 keepAwake()
 
