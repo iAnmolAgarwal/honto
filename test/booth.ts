@@ -44,7 +44,7 @@ export class Booth {
 
   tap(id: string, message: PhoneMessage, version = this.state.version): void { this.send({ kind: 'phone', id, tap: { version, message } }) }
   press(kind: 'next' | 'pause' | 'resume' = 'next', version = this.state.version): void { this.send({ kind: 'host', tap: { version, message: { kind } } }) }
-  help(action: HelpAction): void { this.send({ kind: 'host', tap: { version: this.state.version, message: { kind: 'help', action } } }) }
+  help(action: HelpAction, version = this.state.version): void { this.send({ kind: 'host', tap: { version, message: { kind: 'help', action } } }) }
 
   phone(id: string): PhoneView { return phoneView(this.state, id)! }
   get screen(): ScreenView { return screenView(this.state, 'join') }

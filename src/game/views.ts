@@ -176,7 +176,7 @@ function warnings(state: State): readonly Warning[] {
   if (state.paused) return []
   const after = (ms: number, text: string): Warning => ({ at: stage.at + ms, text })
   switch (stage.kind) {
-    case 'lobby': return joined(state) > 0 ? [after(45_000, 'Enough people? Start, or wait for more.')] : []
+    case 'lobby': return startPool(state).ids.length > 0 ? [after(45_000, 'Enough people? Start, or wait for more.')] : []
     case 'opening': return [after(18_000, 'The opening is over. Press NEXT.')]
     case 'rule': return [after(15_000, 'Everyone has seen it. Press NEXT.')]
     case 'called': return [after(12_000, `Call out for ${badgeOf(state, stage.who).name}. Not here? HELP picks someone else.`)]
@@ -224,12 +224,15 @@ function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
       const extra = spirits(state) > 0 ? ` ${count(spirits(state), 'spirit fills', 'spirits fill')} the empty places.` : ''
       switch (pool.from) {
         case 'nobody': return press('WAIT', now, joined(state) > 0 ? 'Every phone is asleep. Ask someone to unlock theirs.' : 'Someone has to scan the QR code first')
-        case 'next': return press('START', now, `${badgeOf(state, pool.ids[0]!).name} plays next.${extra}`)
+        case 'next': {
+          const { name } = badgeOf(state, stage.next!)
+          return pool.ids.length > 0 ? press('START', now, `${name} plays next.${extra}`) : press('WAIT', `Waiting for ${name}`, 'Their phone is locked. Ask them to unlock it. Not here? HELP asks the next guesser.')
+        }
         case 'volunteers': {
           const volunteers = Object.keys(state.people).filter((id) => isAwake(state, id) && state.people[id]!.volunteered).length
           return press('START', now, `${count(volunteers, 'person wants', 'people want')} to play first. START picks one.${extra}`)
         }
-        case 'everyone': return press('START', now, `${stage.next === null ? 'Nobody asked to play first' : `${state.people[stage.next]?.badge.name ?? 'The next player'} dropped out`}. START picks anyone who is awake.${extra}`)
+        case 'everyone': return press('START', now, `Nobody asked to play first. START picks anyone who is awake.${extra}`)
       }
     }
     case 'opening': return press('NEXT', 'Opening', 'You can skip it at any time')

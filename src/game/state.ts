@@ -53,8 +53,12 @@ export interface RunState {
 
 export type Pick = { readonly kind: 'person'; readonly id: PersonId } | { readonly kind: 'spirit'; readonly index: number }
 
+/** Who was asked to run next, after which run, and who has already said no. */
+export interface Asked { readonly run: RunState; readonly declined: readonly PersonId[] }
+
 export type StageBody =
-  | { readonly kind: 'lobby'; readonly next: PersonId | null }
+  /** `next` has said yes to the next game. `asked` is kept in case they don't come after all. */
+  | { readonly kind: 'lobby'; readonly next: PersonId | null; readonly asked?: Asked }
   | { readonly kind: 'opening' | 'rule'; readonly run: RunState }
   | { readonly kind: 'comeback' | 'new-round'; readonly run: RunState; readonly until: number }
   /** With `spirit` a spirit is next, because the last person let their minute run out. */
@@ -67,7 +71,7 @@ export type StageBody =
   | { readonly kind: 'leap' | 'fall'; readonly run: RunState; readonly result: Result; readonly until: number }
   | { readonly kind: 'board'; readonly run: RunState; readonly result: Result }
   | { readonly kind: 'ending'; readonly run: RunState }
-  | { readonly kind: 'handover'; readonly run: RunState; readonly who: PersonId; readonly declined: readonly PersonId[] }
+  | ({ readonly kind: 'handover'; readonly who: PersonId } & Asked)
 
 /** `from` is the version at which this stage began. A tap made on an older version belongs to an older stage. */
 export type Stage = StageBody & { readonly at: number; readonly from: number }

@@ -165,7 +165,7 @@ function phone(before: State, id: PersonId, tap: Tap<PhoneMessage>, now: number,
     case 'choose':
       return stage.kind === 'faceoff' && stage.run.runner === id && stage.choice === null ? { ...state, stage: { ...stage, choice: { side: message.side, at: now } } } : state
     case 'accept-run':
-      return stage.kind === 'handover' && stage.who === id ? enter(state, { kind: 'lobby', next: id }, now) : state
+      return stage.kind === 'handover' && stage.who === id ? enter(state, { kind: 'lobby', next: id, asked: { run: stage.run, declined: stage.declined } }, now) : state
     case 'pass-run':
       return stage.kind === 'handover' && stage.who === id ? offerNext(state, stage.run, [...stage.declined, id], now) : state
   }
@@ -187,10 +187,15 @@ export function mayGuess(state: State, id: PersonId): boolean {
 function host(state: State, tap: Tap<HostMessage>, now: number, random: Random): State {
   const { stage } = state
   const { message } = tap
+  const fresh = isFresh(tap.version, state, state.paused ?? stage, now)
   if (message.kind === 'pause') return canPause(state) ? pause(state, 'host', now) : state
-  if (!isFresh(tap.version, state, state.paused ?? stage, now)) return state
+  if (message.kind === 'help') {
+    // HELP is held for a second or more, so it is never half of a double tap. But if somebody else has just been asked, the host doesn't mean them.
+    const meant = fresh || message.action !== 'ask-next-guesser'
+    return meant && helpActions(state).includes(message.action) ? help(state, message.action, now) : state
+  }
+  if (!fresh) return state
   if (message.kind === 'resume') return state.paused ? resume(state, now) : state
-  if (message.kind === 'help') return helpActions(state).includes(message.action) ? help(state, message.action, now) : state
   if (state.paused) return state
 
   switch (stage.kind) {
@@ -212,7 +217,7 @@ export function helpActions(state: State): readonly HelpAction[] {
   const actions: HelpAction[] = []
   if (!state.paused && (stage.kind === 'called' || stage.kind === 'secret')) actions.push('pick-again')
   if (isLive(state)) actions.push('hand-over')
-  if (stage.kind === 'handover') actions.push('ask-next-guesser')
+  if (stage.kind === 'handover' || nextIsAway(state)) actions.push('ask-next-guesser')
   return [...actions, 'reset-booth']
 }
 
@@ -221,7 +226,9 @@ function help(state: State, action: HelpAction, now: number): State {
   switch (action) {
     case 'pick-again': return stage.kind === 'called' || stage.kind === 'secret' ? replace(state, stage.run, stage.who, now) : state
     case 'hand-over': return 'run' in stage ? offerNext(letEveryoneIn(record({ ...state, paused: null }, stage.run), now), stage.run, [], now) : state
-    case 'ask-next-guesser': return stage.kind === 'handover' ? offerNext(state, stage.run, [...stage.declined, stage.who], now) : state
+    case 'ask-next-guesser':
+      if (stage.kind === 'handover') return offerNext(state, stage.run, [...stage.declined, stage.who], now)
+      return stage.kind === 'lobby' && stage.next !== null && stage.asked ? offerNext(state, stage.asked.run, [...stage.asked.declined, stage.next], now) : state
     case 'reset-booth': {
       const cleared = updateAll({ ...state, paused: null, recent: [], today: [] }, (person) => ({ ...person, admittedAt: person.admittedAt ?? now, points: 0, volunteered: false }))
       return enter(cleared, { kind: 'lobby', next: null }, now)
@@ -248,10 +255,13 @@ function resume(state: State, now: number): State {
 
 // ---------------------------------------------------------------- one game
 
-/** Who START would draw from, best group first. */
+/** The next runner said yes, and now their phone is locked or lost. Most likely they are walking to the big screen. */
+const nextIsAway = ({ stage, people }: State): boolean => stage.kind === 'lobby' && stage.next !== null && people[stage.next]?.away !== null
+
+/** Who START would draw from, best group first. Nobody takes the place of a next runner whose phone is locked. */
 export function startPool(state: State): { readonly from: 'next' | 'volunteers' | 'everyone' | 'nobody'; readonly ids: readonly PersonId[] } {
   const { stage } = state
-  if (stage.kind === 'lobby' && stage.next !== null && isAwake(state, stage.next)) return { from: 'next', ids: [stage.next] }
+  if (stage.kind === 'lobby' && stage.next !== null) return { from: 'next', ids: isAwake(state, stage.next) ? [stage.next] : [] }
   const awake = awakeIds(state)
   const rested = (ids: PersonId[]) => { const fresh = ids.filter((id) => !state.recent.includes(id)); return fresh.length > 0 ? fresh : ids }
   const volunteers = awake.filter((id) => state.people[id]?.volunteered)

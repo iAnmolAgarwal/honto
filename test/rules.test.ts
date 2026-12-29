@@ -426,6 +426,47 @@ describe('who plays next', () => {
     const fourth = booth.who('offer')!
     expect(new Set([first, second, third, fourth, 'p0']).size).toBe(5)
   })
+  it('waits for a next runner whose phone locks on the way to the stage, and never starts with somebody else', () => {
+    const booth = finished('fell')
+    booth.press()
+    const next = booth.who('offer')!
+    const { name } = booth.phone(next).you
+    booth.wait(1000)
+    booth.tap(next, { kind: 'accept-run' })
+    booth.tap(next, { kind: 'hidden' })
+    booth.wait(30_000)
+    expect(booth.host).toMatchObject({ now: `Waiting for ${name}`, button: { label: 'WAIT', command: null } })
+    booth.wait(60_000)
+    expect(booth.host.warning).toBeNull()
+    booth.press()
+    expect(booth.screen.kind).toBe('lobby')
+    booth.tap(next, { kind: 'here' })
+    expect(booth.host.button).toEqual({ label: 'START', command: 'next' })
+    booth.press()
+    expect(booth.phone(next)).toMatchObject({ kind: 'rule', role: 'runner' })
+  })
+  it('lets the host ask the next guesser when the one who said yes doesn’t come', () => {
+    const booth = finished('fell')
+    booth.press()
+    const first = booth.who('offer')!
+    booth.wait(1000)
+    booth.tap(first, { kind: 'pass-run' })
+    const second = booth.who('offer')!
+    booth.wait(1000)
+    booth.tap(second, { kind: 'accept-run' })
+    expect(booth.host.help).not.toContain('ask-next-guesser')
+    booth.send({ kind: 'lost', id: second, since: booth.now })
+    booth.wait(1000)
+    booth.help('ask-next-guesser')
+    const third = booth.who('offer')!
+    expect(new Set([first, second, third, 'p0']).size).toBe(4)
+    expect(points(booth, third)).toBeLessThanOrEqual(points(booth, second))
+    booth.wait(1000)
+    booth.tap(third, { kind: 'accept-run' })
+    booth.wait(1000)
+    booth.press()
+    expect(booth.phone(third)).toMatchObject({ kind: 'rule', role: 'runner' })
+  })
   it('goes back to an open lobby when everyone passes', () => {
     const booth = finished('fell', names(3))
     booth.press()
@@ -560,6 +601,36 @@ describe('trouble at the booth', () => {
     expect(new Set(present).size).toBe(300)
     expect(booth.ids.length).toBeLessThanOrEqual(900)
   }, 30_000)
+  it('does what the host held HELP for, even if the picked person taps at the last moment', () => {
+    const booth = new Booth(crowd)
+    booth.start('p0')
+    booth.wait(4000)
+    const picked = booth.who('picked')!
+    // The host's tablet hasn't heard of the tap yet.
+    const seen = booth.state.version
+    booth.tap(picked, { kind: 'accept-pick' })
+    booth.now += 100
+    booth.help('pick-again', seen)
+    expect(booth.screen.kind).toBe('searching')
+    booth.now += 100
+    booth.help('hand-over')
+    expect(booth.screen.kind).toBe('handover')
+    booth.now += 100
+    booth.help('reset-booth')
+    expect(booth.screen.kind).toBe('lobby')
+  })
+  it('doesn’t skip the next guesser when the one before passes while the host holds HELP', () => {
+    const booth = new Booth(crowd)
+    booth.start('p0')
+    booth.help('hand-over')
+    const first = booth.who('offer')!
+    booth.wait(1000)
+    booth.tap(first, { kind: 'pass-run' })
+    const second = booth.who('offer')!
+    booth.now += 100
+    booth.help('ask-next-guesser')
+    expect(booth.who('offer')).toBe(second)
+  })
   it('can always be reset, and people keep their names', () => {
     const booth = new Booth(crowd)
     const before = booth.phone('p4').you
