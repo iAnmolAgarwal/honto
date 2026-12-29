@@ -8,7 +8,12 @@ export const requiredCalm = (): boolean => BOOTH || matchMedia('(prefers-reduced
 
 export const calm = (): boolean => requiredCalm() || preference('calm')
 
-/** Tells the style sheets about `?calm`. They know by themselves what a device asks for. */
+const listeners: (() => void)[] = []
+/** Hears when somebody switches "Less motion" on or off. */
+export const whenCalmChanges = (tell: () => void): void => { listeners.push(tell) }
+
+/** Tells the style sheets about `?calm`, and everybody who listens. The style sheets know by themselves what a device asks for. */
 export function calmStyles(): void {
   document.documentElement.classList.toggle('calm-pictures', BOOTH || preference('calm'))
+  for (const tell of listeners) tell()
 }

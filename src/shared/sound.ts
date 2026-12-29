@@ -1,14 +1,14 @@
-/** The page's side of the sound: loads everything at the start, waits for the first click, and mutes. What is heard when is in plans.ts. */
+/** The page's side of the sound: loads everything, waits for the first click, and mutes. What is heard when is in plans.ts. */
 import { preference } from './preferences'
+import { bytes } from './door'
 import { el } from './dom'
-import { CLIPS, EXTRAS, planOf, type Clip, type Extra, type Listener, type Moment } from './plans'
+import { CLIPS, EXTRAS, planOf, SONG_URL, soundUrl, type Clip, type Extra, type Listener, type Moment } from './plans'
 import { Player, safety, TICK_MS } from './player'
 import { VERDICT_LANGUAGE, type Language } from './reveal'
 
 export type { Extra, Moment } from './plans'
 
 declare const __HAS_SONG__: boolean
-export const SONG_URL = '/song.mp3'
 const KEY = 'honto-muted'
 
 let frozenAt: number | null = null
@@ -30,7 +30,7 @@ export function language(): Language {
   return asked === 'A' || asked === 'B' || asked === 'C' ? asked : VERDICT_LANGUAGE
 }
 
-/** Gets every sound at the start, so which file is fetched when can't tell anybody anything. Resolves when all have arrived. */
+/** Asks for every sound at the start, so which file is fetched when can't tell anybody anything. On the page for one player they come in turns, and those that are never heard there don't come. */
 export async function loadSounds(options: { readonly onChange?: () => void; readonly quietWhenHidden?: boolean } = {}): Promise<void> {
   changed = options.onChange ?? changed
   for (const event of ['pointerup', 'click', 'keydown'] as const) addEventListener(event, unlock, { capture: true })
@@ -39,12 +39,11 @@ export async function loadSounds(options: { readonly onChange?: () => void; read
   const decoder = new OfflineAudioContext(2, 1, 48_000)
   const get = async (url: string): Promise<AudioBuffer | null> => {
     try {
-      const answer = await fetch(url)
-      return answer.ok ? await decoder.decodeAudioData(await answer.arrayBuffer()) : null
+      return await decoder.decodeAudioData(await (await bytes(url)).arrayBuffer())
     } catch { return null }
   }
   await Promise.all([
-    ...(Object.keys(CLIPS) as Clip[]).map(async (clip) => { const buffer = await get(`/sounds/${clip}.mp3`); if (buffer) clips.set(clip, buffer) }),
+    ...(Object.keys(CLIPS) as Clip[]).map(async (clip) => { const buffer = await get(soundUrl(clip)); if (buffer) clips.set(clip, buffer) }),
     ...(__HAS_SONG__ ? [get(SONG_URL).then((buffer) => { song = buffer; if (buffer) player?.addSong(buffer) })] : []),
   ])
 }

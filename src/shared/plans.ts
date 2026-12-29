@@ -37,6 +37,8 @@ export const CLIPS = {
   'crack': effect(0.5), 'giant-move': effect(0.5), 'giant-breath': effect(0.5), 'step-1': effect(0.6), 'step-2': effect(0.6), 'step-3': effect(0.6), 'tap': effect(0.3),
 } as const satisfies Record<string, { readonly gain: number; readonly voice: boolean }>
 export type Clip = keyof typeof CLIPS
+export const soundUrl = (clip: Clip): string => `/sounds/${clip}.mp3`
+export const SONG_URL = '/song.mp3'
 
 export interface Plan {
   /** Milliseconds from the start of the moment. */

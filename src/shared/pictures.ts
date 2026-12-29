@@ -1,3 +1,4 @@
+import { bytes, takesTurns } from './door.ts'
 import { WORLD, WORLDS, type WorldName } from './world.ts'
 
 /** The last picture of every film of the big moment, for people who asked for less motion. */
@@ -27,11 +28,23 @@ export function pictureUrl(name: Picture, world: WorldName): string {
   return `${WORLDS[world].pictures}/${file}.webp`
 }
 
+/** The first screen. These two are asked for in the head of the page, before any code runs, so they don't go through the door. */
+export const AT_ONCE: readonly Picture[] = ['title', 'giant']
+const unpacked = new Map<string, string>()
+
+/** On the page for one player it stays empty until its turn has come. */
 export function picture(name: Picture): HTMLImageElement {
   const image = new Image()
   image.decoding = 'sync'
   image.alt = ''
   image.draggable = false
-  image.src = pictureUrl(name, WORLD)
+  const url = pictureUrl(name, WORLD)
+  if (!takesTurns() || AT_ONCE.includes(name)) image.src = url
+  else {
+    void bytes(url).then((blob) => {
+      if (!unpacked.has(url)) unpacked.set(url, URL.createObjectURL(blob))
+      image.src = unpacked.get(url)!
+    }, () => { /* it stays empty, like a picture that can't be loaded */ })
+  }
   return image
 }
