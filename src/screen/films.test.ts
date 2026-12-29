@@ -136,6 +136,16 @@ it('settles when every film can be shown or has failed', async () => {
   await vi.waitFor(() => expect(settled).toHaveBeenCalled())
 })
 
+it('settles when an iPhone that saves its battery refuses to open them, and the drawings tell the rounds', async () => {
+  const settled = vi.fn()
+  void reel.settled.then(settled)
+  await vi.waitFor(() => expect(reel.films.safe.src).not.toBe(''))
+  for (const film of Object.values(reel.films)) film.refuse = new DOMException('not now', 'NotAllowedError')
+  reel.touch()
+  await vi.waitFor(() => expect(settled).toHaveBeenCalled())
+  expect(reel.ready).toBe(false)
+})
+
 it('never shows a picture from before the beginning or after the end', () => {
   const leap = { how: 'fell', film: true, ending: 'truth-doubted', over: true, still: true } as const
   expect(framesOf(leap, { at: 0, filmAt: 500, endingAt: 9000 }).map(({ at }) => at)).toEqual([0, 0])

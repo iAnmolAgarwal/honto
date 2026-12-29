@@ -1,5 +1,6 @@
 /** The films of the big moment: which files they are, which one is on screen when, and how they are played. */
 import type { Mark } from '../game/contract'
+import { calm } from '../shared/calm'
 import { FILM } from '../shared/reveal'
 import type { Leap } from './beats'
 
@@ -49,6 +50,8 @@ export class Reel<Each extends Film = HTMLVideoElement> {
   /** The films that have shown the browser their first picture. A film that is only jumping back for the next round still counts. */
   private readonly arrived = new Set<FilmName>()
   private readonly started = new Set<FilmName>()
+  /** Ends the waiting for one film. */
+  private readonly answer = new Map<FilmName, () => void>()
   /** Starts an ending that is waiting for the film before it. */
   private waiting: (() => void) | null = null
   /** Looks whether the film that somebody waits for stands on its last picture. */
@@ -61,6 +64,7 @@ export class Reel<Each extends Film = HTMLVideoElement> {
     this.settled = Promise.allSettled(FILM_NAMES.map(async (name) => {
       const film = this.films[name]
       const shown = new Promise<void>((resolve) => {
+        this.answer.set(name, resolve)
         film.addEventListener('loadeddata', () => { this.arrived.add(name); resolve() })
         film.addEventListener('error', () => { this.arrived.delete(name); resolve() })
       })
@@ -88,7 +92,10 @@ export class Reel<Each extends Film = HTMLVideoElement> {
       if (this.started.has(name)) return
       film.pause()
       film.currentTime = 0
-    }, () => { /* it stays closed, and the drawings tell the rounds */ })
+    }, () => {
+      // An iPhone that saves its battery refuses. No event ever says so, and whoever waits for the films would wait for nothing. The drawings tell the rounds.
+      this.answer.get(name)?.()
+    })
   }
 
   /** Puts the leap at `from`, the same for both results, and every ending at its beginning. */
@@ -167,8 +174,9 @@ export class Reel<Each extends Film = HTMLVideoElement> {
 
 const fetched = new Map<string, Promise<string>>()
 
-/** Every film is fetched whole at the start and played from memory, so nothing is loaded while the game is on. */
+/** Every film is fetched whole at the start and played from memory, so nothing is loaded while the game is on. Calm pictures have no films, so none are fetched. */
 function fetchFilm(url: string): Promise<string> {
+  if (calm()) return Promise.reject(new Error('Calm pictures have no films'))
   const known = fetched.get(url) ?? fetch(url).then(async (answer) => {
     if (!answer.ok) throw new Error(`${url}: ${answer.status}`)
     return URL.createObjectURL(await answer.blob())
@@ -177,5 +185,7 @@ function fetchFilm(url: string): Promise<string> {
   return known
 }
 
-/** Settles when every film has arrived or failed to. */
-export const fetchFilms = (films: Films | null): Promise<unknown> => Promise.allSettled(Object.values(films ?? {}).map(fetchFilm))
+/** Settles when every film has arrived or failed to: first those for RIGHT, then those for LEFT. */
+export async function fetchFilms(films: Films | null): Promise<void> {
+  for (const side of films ? [films, leftFilms(films)] : []) await Promise.allSettled(Object.values(side).map(fetchFilm))
+}
