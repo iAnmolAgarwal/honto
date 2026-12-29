@@ -3,7 +3,7 @@ import { BOOTH_PACE, type Person, type State } from '../game/state'
 /** Goes up when the saved shape changes. An older save is dropped instead of being misread. */
 const SHAPE = 2
 
-/** Saves only what a change touched: one guess is one row, not the whole crowd. */
+/** Saves only what a change touched: one guess is one row, not the whole crowd. INSERT OR REPLACE would write two rows for each, and the free plan counts them. */
 export class Store {
   constructor(private readonly storage: DurableObjectStorage) {
     storage.sql.exec('CREATE TABLE IF NOT EXISTS part (name TEXT PRIMARY KEY, value TEXT NOT NULL)')
@@ -21,7 +21,7 @@ export class Store {
 
   save(before: State | null, after: State): void {
     const { sql } = this.storage
-    const part = (name: string, value: unknown) => sql.exec('INSERT OR REPLACE INTO part VALUES (?, ?)', name, JSON.stringify(value))
+    const part = (name: string, value: unknown) => sql.exec('INSERT INTO part VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value', name, JSON.stringify(value))
     this.storage.transactionSync(() => {
       const { people, today, ...rest } = after
       part('rest', rest)
@@ -29,7 +29,7 @@ export class Store {
       if (!before) { part('shape', SHAPE); sql.exec('DELETE FROM person') }
       if (before?.people === people) return
       for (const [id, person] of Object.entries(people)) {
-        if (before?.people[id] !== person) sql.exec('INSERT OR REPLACE INTO person VALUES (?, ?)', id, JSON.stringify(person))
+        if (before?.people[id] !== person) sql.exec('INSERT INTO person VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET value = excluded.value', id, JSON.stringify(person))
       }
       for (const id of Object.keys(before?.people ?? {})) if (!(id in people)) sql.exec('DELETE FROM person WHERE id = ?', id)
     })

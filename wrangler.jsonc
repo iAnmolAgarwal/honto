@@ -7,5 +7,6 @@
   "durable_objects": { "bindings": [{ "name": "BOOTH", "class_name": "Booth" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Booth"] }]
   // HOST_KEY is a secret, so it isn't here. Locally it lives in .dev.vars, which `npm run booth` makes.
-  // JOIN_ORIGIN (optional) replaces the address in the QR code, for example when the screen is opened on localhost.
+  // LAN_ORIGIN is this computer's address in the QR code when the big screen was opened as "localhost". `npm run booth` sets it.
+  // JOIN_ORIGIN replaces the address in the QR code always. Only the public server needs it: see wrangler.public.jsonc.
 }

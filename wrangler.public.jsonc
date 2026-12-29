@@ -5,6 +5,13 @@
   "main": "./src/server/worker.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  // Everybody can open a booth of their own, and it ends after three hours without use. The booth named "main" doesn't exist here.
+  "vars": { "OPEN_BOOTH_MINUTES": "180" },
+  // For each visitor and each Cloudflare location: booths opened, and devices connecting. A full hall behind one address stays under the second one.
+  "ratelimits": [
+    { "name": "OPENINGS", "namespace_id": "2601", "simple": { "limit": 6, "period": 60 } },
+    { "name": "CONNECTIONS", "namespace_id": "2602", "simple": { "limit": 300, "period": 60 } }
+  ],
   "durable_objects": { "bindings": [{ "name": "BOOTH", "class_name": "Booth" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Booth"] }]
 }

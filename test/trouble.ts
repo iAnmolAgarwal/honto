@@ -1,7 +1,8 @@
 /**
- * Things that go wrong at a real booth, tried on the real server: too many screens, a laptop that sleeps,
+ * Things that go wrong, tried on the real server. At a booth: too many screens, a phone that sends without end, a laptop that sleeps,
  * a save from before an update, and a second screen opened in the middle of the big moment.
- * Run with `npm run trouble`. Takes under a minute. Nothing else may use port 8788.
+ * On the internet, with the settings of the public server: made-up booths, somebody else's key, a phone that vanishes while the booth sleeps, and a booth that nobody uses.
+ * Run with `npm run trouble`. Takes three minutes. Nothing else may use port 8788.
  */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -12,21 +13,26 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import type { Envelope, HostView, PhoneView, ScreenView } from '../src/game/contract.ts'
+import { BOOTH_OVER, FULL, HOST_HERE, NO_BOOTH, NO_HOST, OPENED_ELSEWHERE, TOO_FAST, WENT_SILENT, WRONG_KEY } from '../src/shared/wire.ts'
 
 const PORT = 8788
 /** Written out here on purpose, so this test doesn't believe the program's own table: round 1 is told in full, round 2 is short. */
 const LEAP_MS = 8700
 const SHORT_LEAP_MS = 5475
 const root = fileURLToPath(new URL('..', import.meta.url))
-const saved = mkdtempSync(join(tmpdir(), 'honto-trouble-'))
+let saved = mkdtempSync(join(tmpdir(), 'honto-trouble-'))
 const key = randomBytes(16).toString('hex')
+const LAN = 'http://192.168.1.20:8787'
+const SITE = 'https://pages.example'
 
 let server: ChildProcess | null = null
-async function startServer(): Promise<void> {
-  server = spawn(process.execPath, [join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--ip', '127.0.0.1', '--port', String(PORT), '--persist-to', saved, '--var', `HOST_KEY:${key}`, '--log-level', 'error', '--show-interactive-dev-session=false'], {
+/** `minutes` starts the public server, where a booth ends after that long without use. */
+async function startServer(minutes?: number): Promise<void> {
+  const settings = minutes === undefined ? ['--var', `LAN_ORIGIN:${LAN}`] : ['--config', join(root, 'wrangler.public.jsonc'), '--var', `OPEN_BOOTH_MINUTES:${minutes}`, '--var', `JOIN_ORIGIN:${SITE}`]
+  server = spawn(process.execPath, [join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', ...settings, '--ip', '127.0.0.1', '--port', String(PORT), '--persist-to', saved, '--var', `HOST_KEY:${key}`, '--log-level', 'error', '--show-interactive-dev-session=false'], {
     cwd: root, stdio: ['ignore', 'inherit', 'inherit'], detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' },
   })
-  await until('the server', () => fetch(`http://127.0.0.1:${PORT}/phone`).then((answer) => answer.ok, () => false))
+  await until('the server', () => fetch(`http://127.0.0.1:${PORT}/phone`).then((answer) => answer.ok || minutes !== undefined, () => false))
 }
 const signal = (name: 'SIGKILL' | 'SIGSTOP' | 'SIGCONT') => { try { process.kill(-server!.pid!, name) } catch { /* already gone */ } }
 
@@ -35,14 +41,19 @@ class Device<View> {
   elapsed = 0
   version = 0
   closed: number | null = null
+  /** False makes it a phone that is gone without having said goodbye. */
+  answers = true
+  host: string | null = null
   readonly lengths: number[] = []
   private readonly socket: WebSocket
   private readonly beat: ReturnType<typeof setInterval>
-  constructor(path: string) {
-    this.socket = new WebSocket(`ws://127.0.0.1:${PORT}/ws/trouble/${path}`)
-    this.beat = setInterval(() => { if (this.socket.readyState === WebSocket.OPEN) this.socket.send('ping') }, 1000)
+  constructor(path: string, booth = 'trouble') {
+    this.socket = new WebSocket(`ws://127.0.0.1:${PORT}/ws/${booth}/${path}`)
+    this.socket.onopen = () => this.socket.send('ping')
+    this.beat = setInterval(() => { if (this.answers && this.socket.readyState === WebSocket.OPEN) this.socket.send('ping') }, 1000)
     this.socket.onmessage = ({ data }) => {
       if (data === 'pong') return
+      if (data === HOST_HERE || data === NO_HOST) { this.host = data; return }
       const envelope = JSON.parse(data as string) as Envelope<View>
       this.lengths.push((data as string).length)
       this.view = envelope.view
@@ -66,17 +77,38 @@ async function until<T>(what: string, find: () => T | Promise<T>, ms = 20_000): 
 }
 
 let host: Device<HostView>
+let stranger: Device<HostView> | undefined
 const press = async () => { await sleep(600); const { command } = (await until('a button', () => host.view?.button.command && host.view)).button; host.send({ kind: command }) }
 
 async function main(): Promise<void> {
   await startServer()
 
-  const screens = Array.from({ length: 30 }, () => new Device<ScreenView>('screen'))
-  await until('ten screens to be refused', () => screens.filter((screen) => screen.closed !== null).length === 10)
+  const screens = Array.from({ length: 30 }, (_, i) => new Device<ScreenView>(`screen?page=${i}`))
+  await until('ten screens to be refused', () => screens.filter((screen) => screen.closed === FULL).length === 10 && screens.filter((screen) => screen.view).length === 20)
   host = new Device<HostView>(`host?key=${key}`)
   await until('the host', () => host.view)
-  console.log('Thirty screens: ten are refused, and the host still gets in')
-  for (const screen of screens) screen.close()
+  const inside = screens.findIndex((screen) => screen.closed === null)
+  const back = new Device<ScreenView>(`screen?page=${inside}`)
+  await until('a screen of the twenty to come back', () => back.view && screens[inside]!.closed === WENT_SILENT)
+  assert.ok(back.view!.kind === 'title' && back.view!.joinUrl === `${LAN}/phone?booth=trouble`)
+  console.log('Thirty screens: ten are refused, the host still gets in, and so does one of the twenty that lost its line. Opened as "localhost", they show phones the laptop’s address')
+  for (const screen of [...screens, back]) screen.close()
+  await until('a wrong key to be told so', () => { stranger ??= new Device<HostView>('host?key=wrong'); return stranger.closed === WRONG_KEY })
+
+  const me = token()
+  const first = new Device<PhoneView>(`phone?token=${me}&page=a`)
+  await until('the phone', () => first.view)
+  const again1 = new Device<PhoneView>(`phone?token=${me}&page=a`)
+  await until('the same page to be given up without a word', () => again1.view && first.closed === WENT_SILENT)
+  const tab = new Device<PhoneView>(`phone?token=${me}&page=b`)
+  await until('a second tab to be told', () => tab.view && again1.closed === OPENED_ELSEWHERE)
+  console.log('A page that connects twice goes on. A second tab takes over, and the first one is told')
+  const heard = tab.lengths.length
+  for (let i = 0; i < 1000; i++) tab.send({ kind: 'volunteer', want: i % 2 === 0 })
+  await until('the endless sender to be closed', () => tab.closed === TOO_FAST)
+  assert.ok(tab.lengths.length - heard <= 40, `${tab.lengths.length - heard} answers`)
+  console.log(`A thousand messages from one phone: ${tab.lengths.length - heard} are answered, then its line is closed`)
+  host.send({ kind: 'help', action: 'reset-booth' })
 
   const screen = new Device<ScreenView>('screen')
   const phones = Array.from({ length: 12 }, () => new Device<PhoneView>(`phone?token=${token()}`))
@@ -162,7 +194,65 @@ async function main(): Promise<void> {
   console.log('Every message to a phone has an even length')
 }
 
-const code = await main().then(() => 0, (error: unknown) => { console.error(error); return 1 })
+const openOne = () => fetch(`http://127.0.0.1:${PORT}/open`, { method: 'POST' })
+/** The files that booths have saved, with what is in each. */
+const files = () => globSync(`${saved}/**/*Booth*/*.sqlite`).filter((file) => !/metadata/.test(file))
+const rowsIn = (file: string, table: string) => Number(spawnSync('sqlite3', [file, `SELECT count(*) FROM ${table}`], { encoding: 'utf8' }).stdout.trim() || 0)
+
+async function online(): Promise<void> {
+  signal('SIGKILL'); await sleep(500)
+  rmSync(saved, { recursive: true, force: true })
+  saved = mkdtempSync(join(tmpdir(), 'honto-trouble-'))
+  await startServer(180)
+
+  const answers = await Promise.all(Array.from({ length: 8 }, openOne))
+  assert.deepEqual(answers.map((answer) => answer.status).sort(), [200, 200, 200, 200, 200, 200, 429, 429])
+  assert.equal(answers[0]!.headers.get('access-control-allow-origin'), SITE)
+  const [mine, theirs] = await Promise.all(answers.filter((answer) => answer.ok).map((answer) => answer.json() as Promise<{ booth: string; key: string }>))
+  const wrong = [...['main', 'made-up', `${mine!.booth.slice(0, -1)}${mine!.booth.endsWith('a') ? 'b' : 'a'}`].map((name) => new Device('screen', name)), new Device(`host?key=${key}`, 'main')]
+  await until('made-up booths to be refused', () => wrong.every((device) => device.closed === NO_BOOTH))
+  const thieves = [theirs!.key, key, ''].map((bad) => new Device(`host?key=${bad}`, mine!.booth))
+  await until('other keys to be refused', () => thieves.every((device) => device.closed === WRONG_KEY))
+  assert.equal(files().length, 0)
+  console.log('Six booths a minute for one visitor. "main", made-up names, another booth’s key and the server’s own key are refused, and nothing is stored for them')
+
+  const screen = new Device<ScreenView>('screen', mine!.booth)
+  await until('the screen to be told that nobody leads', () => screen.host === NO_HOST && screen.view)
+  assert.ok(screen.view!.kind === 'title' && screen.view!.joinUrl === `${SITE}/phone?booth=${mine!.booth}`)
+  host = new Device<HostView>(`host?key=${mine!.key}`, mine!.booth)
+  await until('the screen to hear of the host', () => screen.host === HOST_HERE && host.view)
+  assert.equal(files().length, 1)
+  const [gone, here] = [new Device<PhoneView>(`phone?token=${token()}`, mine!.booth), new Device<PhoneView>(`phone?token=${token()}`, mine!.booth)]
+  await until('two phones', () => /2 awake/.test(host.view!.now) && here.view)
+  gone.answers = false
+  const seen = here.lengths.length
+  // Between two games the booth looks only once a minute, and sleeps in between. It forgets everything then, and still has to know who is gone.
+  await until('the booth to have slept, woken up and looked', () => here.lengths.length > seen, 75_000)
+  await sleep(500)
+  assert.match(host.view!.now, /1 awake/)
+  await press()
+  await until('the opening', () => screen.view?.kind === 'opening')
+  assert.equal((here.view as PhoneView | null)?.kind === 'rule' && (here.view as Extract<PhoneView, { kind: 'rule' }>).role, 'runner')
+  assert.ok(screen.closed === null && host.closed === null && here.closed === null)
+  console.log('A phone vanished while the booth slept. It isn’t taken for awake, START picks the other one, and nobody else lost their line')
+
+  for (const device of [screen, host, here, gone]) device.close()
+  signal('SIGKILL'); await sleep(500)
+  await startServer(0.25)
+  const left = [new Device<ScreenView>('screen', theirs!.booth), new Device<HostView>(`host?key=${theirs!.key}`, theirs!.booth), new Device<PhoneView>(`phone?token=${token()}`, theirs!.booth)]
+  await until('the second booth', () => left.every((device) => device.view))
+  const file = files().find((each) => rowsIn(each, 'person') === 1)!
+  await until('the unused booth to end', () => left.every((device) => device.closed === BOOTH_OVER), 25_000)
+  await sleep(500)
+  const kept = spawnSync('sqlite3', [file, `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('part', 'person')`], { encoding: 'utf8' }).stdout.trim()
+  assert.equal(kept, '')
+  assert.equal(rowsIn(file, '_cf_ALARM'), 0)
+  const later = new Device<ScreenView>('screen', theirs!.booth)
+  await until('the old link to open an empty booth', () => later.view?.kind === 'title')
+  console.log('A booth that nobody used closes every line, wipes what it saved and leaves no alarm. Its link opens an empty one')
+}
+
+const code = await main().then(online).then(() => 0, (error: unknown) => { console.error(error); return 1 })
 signal('SIGKILL')
 rmSync(saved, { recursive: true, force: true })
 process.exit(code)

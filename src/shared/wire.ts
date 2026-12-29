@@ -6,11 +6,24 @@ import type { HostMessage, PhoneMessage, Tap } from '../game/contract'
 export const PING = 'ping'
 export const PONG = 'pong'
 export const PING_EVERY_MS = 2000
+/** The public server tells a big screen whether anybody leads the game. Its visitors have nobody to ask, and without a host nothing ever starts. */
+export const HOST_HERE = 'host here'
+export const NO_HOST = 'no host'
 export const MAX_MESSAGE_LENGTH = 500
 
-/** Close codes. After OPENED_ELSEWHERE the page must not reconnect, or two tabs would keep throwing each other out. */
+/**
+ * Close codes. A page can't read why a connection was refused, so a refused one is let in and closed at once with the reason.
+ * After the first five the page must not come back by itself: two tabs would keep throwing each other out, and the others would only hear the same again.
+ */
 export const OPENED_ELSEWHERE = 4001
+export const NO_BOOTH = 4003
+export const WRONG_KEY = 4004
+export const BOOTH_OVER = 4005
+export const TOO_FAST = 4006
+/** This line was given up, and the page may open a new one straight away. */
 export const WENT_SILENT = 4002
+/** Too many lines right now. The page may try again, but slowly. */
+export const FULL = 4007
 
 export const ROLES = ['screen', 'leaderboard', 'host', 'phone'] as const
 export type Role = (typeof ROLES)[number]

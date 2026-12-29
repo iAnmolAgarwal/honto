@@ -17,7 +17,7 @@ if (spawnSync(process.execPath, [vite, 'build', '--logLevel', 'warn'], { cwd: ro
 const address = Object.values(networkInterfaces()).flat().find((net) => net?.family === 'IPv4' && !net.internal)?.address ?? 'localhost'
 const at = `http://${address}:8787`
 console.log(`\nBig screen   ${at}/screen\nLeaderboard  ${at}/leaderboard\nHost tablet  ${at}/host#key=${key}   (private)\nPhones       ${at}/phone\nOther worlds: put ?world=lantern or ?world=storm behind the big screen's and the leaderboard's address.\n`)
-const server = spawn(process.execPath, [`${root}node_modules/wrangler/bin/wrangler.js`, 'dev', '--ip', '0.0.0.0', '--port', '8787', '--log-level', 'warn', '--show-interactive-dev-session=false'], {
+const server = spawn(process.execPath, [`${root}node_modules/wrangler/bin/wrangler.js`, 'dev', '--ip', '0.0.0.0', '--port', '8787', '--var', `LAN_ORIGIN:${at}`, '--log-level', 'warn', '--show-interactive-dev-session=false'], {
   cwd: root,
   stdio: 'inherit',
   env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' },
