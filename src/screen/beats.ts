@@ -3,7 +3,7 @@ import { ROUNDS, type Badge, type DayEntry, type Mark, type Outcome, type Run, t
 import { plural, sentence, twoLines } from '../shared/dom'
 import type { Moment } from '../shared/plans'
 import type { Part } from '../shared/reveal'
-import { countsFor, goalInWords, timeLeft } from '../shared/words'
+import { goalInWords, timeLeft } from '../shared/words'
 import type { Ending } from './films'
 import type { SceneName } from './scenes'
 
@@ -162,14 +162,10 @@ function tell(view: ScreenView, { alone, part, films, waited = 0 }: Told): Beat 
       }
     }
     case 'new-round': {
-      const { goal, round } = view.run
-      const lost = goal.kind === 'play-on' && goal.justNow
-      // Alone there are no points, and the round begins too soon to read this.
-      const extra = !alone && !countsFor(goal, round)
-      const why = lost ? ['Too many falls.', 'Play for a high score.'] : extra ? ['This round is for points', 'and the high score.'] : null
+      const lost = view.run.goal.kind === 'play-on' && view.run.goal.justNow
       return {
         ...EMPTY, scene: 'new-round', moment: 'new-round', strip: strip(view.run),
-        words: [big(`Round ${round}`, { side: 'left', in: 4, top: 3.5, size: 7, width: 33 }), ...(why ? [small(why, { side: 'left', in: 4, top: 13, size: 2.8, width: 31 })] : [])],
+        words: [big(`Round ${view.run.round}`, { side: 'left', in: 4, top: 3.5, size: 7, width: 33 }), ...(lost ? [small(['Too many falls.', 'Play for a high score.'], { side: 'left', in: 4, top: 13, size: 2.8, width: 31 })] : [])],
       }
     }
     case 'ending': return ending(view, alone)

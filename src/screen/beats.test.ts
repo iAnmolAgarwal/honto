@@ -119,13 +119,6 @@ it('says that the runner is choosing and has chosen, and changes nothing else', 
   expect(beat(true, true).strip).not.toHaveProperty('does')
 })
 
-it('says at the booth what a round before the comeback is for', () => {
-  const words = (round: number, alone: boolean) => beatOf({ kind: 'new-round', run: { ...run, round, goal: { kind: 'comeback', needed: 4, left: 5 } } }, { alone, part: 'ready', films: true }).words.flatMap(({ lines }) => lines)
-  expect(words(4, false)).toEqual(['Round 4', 'This round is for points', 'and the high score.'])
-  expect(words(6, false)).toEqual(['Round 6'])
-  expect(words(4, true)).toEqual(['Round 4'])
-})
-
 it('shows a leaderboard and a best guesser only when somebody can guess', () => {
   const board = (leaders: Extract<ScreenView, { kind: 'board' }>['leaders'], films: boolean) => beatOf({ kind: 'board', run: { ...run, marks: [...run.marks, 'safe'] }, outcome: outcome('left', 'right', 'right'), correct: 0, wrong: 0, leaders, joinUrl: 'x' }, { alone: false, part: 'ready', films })
   for (const films of [true, false]) {
