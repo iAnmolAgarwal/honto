@@ -282,6 +282,8 @@ function leap(alone = false): Scene {
       element.classList.toggle('dusty', now?.still === true)
       element.classList.toggle('fallen', now?.film === true && now.how === 'fell' && now.over)
       const jump = flip ? 'jump-left' : 'jump-right'
+      // The drawings tell this one. The film's first picture would lie over them.
+      if (now && !now.film) primed = false
       const frames = now?.film ? framesOf(now, { at, filmAt, endingAt }) : []
       const on = (name: string, there: boolean) => there && frames.some(({ film }) => film === name)
       for (const [name, shot] of shots) shot.classList.toggle('on', on(name, !less) || (primed && name === 'safe'))
@@ -298,7 +300,7 @@ function leap(alone = false): Scene {
           setTimeout(() => arena.leave(element), ms + 20)
         }
         // Browsers give a video slightly other light than a still, so the film's own picture takes over as soon as it can. Then nothing changes when it starts.
-        if (!less && reel?.ready) {
+        if (!less && reel && right?.ready && left?.ready) {
           if (reel.films.safe.seeking) reel.films.safe.addEventListener('seeked', prime, { once: true })
           else prime()
         }
