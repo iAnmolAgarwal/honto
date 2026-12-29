@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Outcome, PhoneView, Side } from '../game/contract'
-import { awakeCard, cardOf, type Card } from './cards'
+import { awakeCard, cardOf, statusCard, timeLeft, type Card } from './cards'
 
 const you = { name: 'Copper Fox', colour: '#4cc9f0' }
 const wolf = { name: 'Night Wolf', colour: '#ff7a1a' }
@@ -68,12 +68,42 @@ it('hides which tower the runner locked, because others can see the phone', () =
 })
 
 it('tells the picked person and the crowd which of the four endings happened', () => {
-  const title = (says: Side, choice: Side, role: Extract<PhoneView, { kind: 'round-result' }>['role']) =>
-    cardOf({ kind: 'round-result', you, role, outcome: outcomes.find((one) => one.says === says && one.choice === choice && one.safe === 'right')! }).title
-  expect(title('left', 'right', { kind: 'picked', point: false })).toBe('Caught lying')
-  expect(title('right', 'right', { kind: 'picked', point: false })).toBe('They believed you')
-  expect(title('left', 'left', { kind: 'picked', point: true })).toBe('You made them fall')
-  expect(title('right', 'left', { kind: 'picked', point: true })).toBe('The truth fooled them')
+  const words = (says: Side, choice: Side, role: Extract<PhoneView, { kind: 'round-result' }>['role']) => {
+    const { title, text } = cardOf({ kind: 'round-result', you, role, outcome: outcomes.find((one) => one.says === says && one.choice === choice && one.safe === 'right')! })
+    return [title, plain(text)]
+  }
+  expect(words('left', 'right', { kind: 'picked', point: false })).toEqual(['Caught lying', 'They didn’t believe you. No point.'])
+  expect(words('right', 'right', { kind: 'picked', point: false })).toEqual(['They believed you', 'The runner is safe. No point.'])
+  expect(words('left', 'left', { kind: 'picked', point: true })).toEqual(['You made them fall', '+1 point'])
+  expect(words('right', 'left', { kind: 'picked', point: true })).toEqual(['You made them fall', 'They didn’t believe you. +1 point.'])
+  expect(words('left', 'left', { kind: 'crowd', guess: 'truth', correct: false })).toEqual(['You believed the lie too', 'You guessed TRUTH. No point.'])
+  expect(words('right', 'left', { kind: 'crowd', guess: 'lie', correct: false })).toEqual(['It was the truth', 'You guessed LIE. No point.'])
+})
+
+it('asks the picked person for what earns the point, and shows the same card for a lie and for the truth', () => {
+  const [left, right] = sides.map((says) => cardOf({ kind: 'said', you, says }))
+  expect(left!.text).toBe('Go to the runner. Hold this phone up. Make them choose the wrong tower.')
+  expect({ ...left, speech: null }).toEqual({ ...right, speech: null })
+})
+
+it('uses only words that somebody who is learning English knows', () => {
+  const hard = /never mind|\bspot\b|nearly in|’re in$|’m in$|hold on|doubted|fell for|\btips?\b|ignored/i
+  const cards = [...everyView.map(cardOf), ...everyView.flatMap((view) => awakeCard(view) ?? []), ...(['connecting', 'reconnecting', 'opened-elsewhere'] as const).flatMap((status) => [true, false].map((long) => statusCard(status, null, long)!))]
+  for (const card of cards) {
+    const { buttons } = card
+    const labels = !buttons ? [] : buttons.kind === 'pair' ? buttons.choices : buttons.kind === 'offer' ? [buttons.yes, buttons.no] : [buttons.choice]
+    for (const words of [card.title, card.text, card.hint, card.habit, ...labels.map(({ label }) => label)]) expect(words ?? '').not.toMatch(hard)
+  }
+})
+
+it('tells the picked person how often the runner believed the others', () => {
+  const habit = (ignored: number, of: number) => cardOf({ kind: 'secret', you, safe: 'left', habit: { ignored, of }, deadline: 1 }).habit
+  expect(habit(3, 5)).toBe('The runner believed 2 of the last 5 people.')
+  expect(habit(2, 2)).toBe('The runner believed 0 of the last 2 people.')
+})
+
+it('counts down in good English, and only near the end', () => {
+  expect([21_000, 20_000, 19_001, 1500, 1000, 1, 0, -500].map(timeLeft)).toEqual(['', '20 seconds left', '20 seconds left', '2 seconds left', '1 second left', '1 second left', '0 seconds left', '0 seconds left'])
 })
 
 it('never hides from the runner that they were chosen', () => {

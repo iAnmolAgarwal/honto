@@ -5,13 +5,12 @@ import { keepAwake } from '../shared/awake'
 import { claim, type Bubble } from '../shared/bubble'
 import { connect, type Status } from '../shared/connect'
 import { booth, button, el, twoLines } from '../shared/dom'
-import { awakeCard, cardOf, statusCard, type Card, type Choice } from './cards'
+import { awakeCard, cardOf, statusCard, timeLeft, type Card, type Choice } from './cards'
 import { loadChime } from './chime'
 
 /** The server ignores taps this soon after a change, because they were aimed at what was there before. So do the buttons. */
 const SETTLE_MS = 550
 const LONG_AWAY_MS = 15_000
-const LAST_SECONDS = 20
 
 let view: PhoneView | null = null
 let clock = 0
@@ -117,9 +116,12 @@ function buttons(group: NonNullable<Card['buttons']>, same: boolean): HTMLElemen
 
 function tellTime(): void {
   const deadline = view && 'deadline' in view && status === 'live' ? view.deadline : null
-  const left = deadline === null ? Infinity : Math.max(0, Math.ceil((deadline - Date.now() - clock) / 1000))
-  const words = left <= LAST_SECONDS ? `${left} seconds left` : ''
-  if (time.textContent !== words) time.textContent = words
+  const words = deadline === null ? '' : timeLeft(deadline - Date.now() - clock)
+  if (time.textContent === words) return
+  const appears = time.textContent === ''
+  time.textContent = words
+  // The line needs room of its own, or a small phone cuts it off.
+  if (appears) fit()
 }
 setInterval(tellTime, 250)
 
