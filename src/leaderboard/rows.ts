@@ -16,7 +16,8 @@ export function newRun(before: LeaderboardView | null, after: LeaderboardView): 
   return null
 }
 
-/** The best runs, with the newest one always among them: if it isn't good enough it takes the last row. */
+/** The best runs, with the newest one always among them: if it isn't good enough it takes the last row. Once the day has been cleared it isn't there any more. */
 export function rowsOf(today: readonly DayEntry[], fresh: DayEntry | null): readonly DayEntry[] {
-  return fresh && fresh.rank > ROWS ? [...today.slice(0, ROWS - 1), fresh] : today.slice(0, ROWS)
+  const newest = fresh && today.find((entry) => entry.rank === fresh.rank && same(entry, fresh))
+  return newest && newest.rank > ROWS ? [...today.slice(0, ROWS - 1), newest] : today.slice(0, ROWS)
 }

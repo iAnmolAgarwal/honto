@@ -179,15 +179,15 @@ function warnings(state: State): readonly Warning[] {
     case 'lobby': return startPool(state).ids.length > 0 ? [after(45_000, 'Enough people? Start, or wait for more.')] : []
     case 'opening': return [after(18_000, 'The opening is over. Press NEXT.')]
     case 'rule': return [after(15_000, 'Everyone has seen it. Press NEXT.')]
-    case 'called': return [after(12_000, `Call out for ${badgeOf(state, stage.who).name}. Not here? HELP picks someone else.`)]
-    case 'secret': return [{ at: stage.deadline - 30_000, text: '30 seconds left. Do they need help?' }, { at: stage.deadline - 10_000, text: '10 seconds left' }]
+    case 'called': return [after(12_000, `Ask: who is ${badgeOf(state, stage.who).name}? Not here? HELP picks someone else.`)]
+    case 'secret': return [{ at: stage.deadline - 30_000, text: 'Less than 30 seconds left. Do they need help?' }, { at: stage.deadline - 10_000, text: 'Less than 10 seconds left.' }]
     case 'faceoff':
       return stage.choice
         ? [{ at: stage.choice.at + 8000, text: 'Everyone is waiting. Press REVEAL.' }]
         : [after(25_000, `Ask ${stage.run.badge.name}: left or right?`)]
     case 'board': return [after(12_000, stage.run.played.length === ROUNDS ? 'Show the final score. Press NEXT.' : 'Ready for the next round?')]
     case 'ending': return [after(12_000, 'Ready for the next player? Press NEXT.')]
-    case 'handover': return [after(20_000, `Call out for ${badgeOf(state, stage.who).name}. No answer? HELP asks the next guesser.`)]
+    case 'handover': return [after(20_000, `Ask: who is ${badgeOf(state, stage.who).name}? No answer? HELP asks the next guesser.`)]
     default: return []
   }
 }
@@ -210,10 +210,10 @@ function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
 
   if (state.paused) {
     const runner = 'run' in stage ? stage.run : null
-    if (runner && reconnecting(runner.runner)) return press('RESUME', `${runner.badge.name} dropped out`, 'Nothing is lost. Gone for good? Hold HELP to hand over.')
+    if (runner && reconnecting(runner.runner)) return press('RESUME', `${runner.badge.name} lost the connection`, 'Nothing is lost. Did they leave? HELP ends this game.')
     if (state.paused.why === 'runner') return press('RESUME', `${runner?.badge.name} is back`, 'Nothing is lost')
     if (state.paused.why === 'slept') return press('RESUME', 'This computer was asleep', `Nothing is lost. ${awake(state)} awake now.`)
-    if (state.paused.why === 'network') return press('RESUME', 'Many phones dropped out together', `${awake(state)} awake now. Check the network, then go on.`)
+    if (state.paused.why === 'network') return press('RESUME', 'Many phones lost the connection', `${awake(state)} awake now. Check the network, then go on.`)
     return press('RESUME', 'Paused', 'Nothing is lost')
   }
 

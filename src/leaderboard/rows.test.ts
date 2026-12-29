@@ -13,6 +13,12 @@ it('finds the run that just ended, also when it moved others down', () => {
   expect(newRun(view(after), view(after))).toBeNull()
 })
 
+it('forgets the newest run when the day has been cleared', () => {
+  const last = entry('Night Wolf', 1, 11)
+  expect(rowsOf([], last)).toEqual([])
+  expect(rowsOf([entry('Copper Fox', 3, 1)], last)).toEqual([entry('Copper Fox', 3, 1)])
+})
+
 it('always shows the newest run, even at the very bottom', () => {
   const last = entry('Night Wolf', 1, 11)
   const rows = rowsOf([...day, last], last)

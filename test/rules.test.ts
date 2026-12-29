@@ -494,6 +494,34 @@ describe('who plays next', () => {
 })
 const points = (booth: Booth, id: string) => booth.state.people[id]!.points
 
+describe('what the host is told', () => {
+  it('never says that more time is left than there is, however late the picked person tapped', () => {
+    for (const tapsAfter of [5000, 45_000, 52_000]) {
+      const booth = new Booth(crowd)
+      booth.start('p0')
+      booth.wait(3000)
+      const picked = booth.who('picked')!
+      const over = booth.now + 60_000
+      booth.wait(tapsAfter)
+      booth.tap(picked, { kind: 'accept-pick' })
+      for (booth.wait(250); booth.screen.kind === 'secret'; booth.wait(250)) {
+        const left = (over - booth.now) / 1000
+        const words = booth.host.warning
+        if (left > 30) expect(words).toBeNull()
+        else expect(words).toBe(left > 10 ? 'Less than 30 seconds left. Do they need help?' : 'Less than 10 seconds left.')
+      }
+    }
+  })
+  it('gets the name to call out as a question that anybody can shout', () => {
+    const booth = new Booth(crowd)
+    booth.start('p0')
+    booth.wait(3000)
+    const { name } = booth.phone(booth.who('picked')!).you
+    booth.wait(12_000)
+    expect(booth.host.warning).toBe(`Ask: who is ${name}? Not here? HELP picks someone else.`)
+  })
+})
+
 describe('trouble at the booth', () => {
   it('pauses when the runner disappears, and the host can wait or hand over', () => {
     const booth = new Booth(crowd)
@@ -502,6 +530,7 @@ describe('trouble at the booth', () => {
     booth.send({ kind: 'lost', id: 'p0', since: booth.now })
     booth.wait(8000)
     expect(booth.screen.kind).toBe('paused')
+    expect(booth.host).toMatchObject({ now: `${booth.phone('p0').you.name} lost the connection`, note: 'Nothing is lost. Did they leave? HELP ends this game.' })
     booth.wait(60_000)
     booth.send({ kind: 'connect', id: 'p0' })
     booth.press('resume')
@@ -530,7 +559,7 @@ describe('trouble at the booth', () => {
     for (const id of booth.ids.slice(3)) booth.send({ kind: 'lost', id, since: booth.now })
     booth.wait(9000)
     expect(booth.screen.kind).toBe('paused')
-    expect(booth.host.now).toContain('Many phones dropped out')
+    expect(booth.host.now).toBe('Many phones lost the connection')
   })
   it('pauses when the network drops after the runner has locked, so nobody loses a guess', () => {
     const booth = new Booth(names(20))
