@@ -9,7 +9,7 @@ import { booth, button, el } from '../shared/dom'
 /** None of these can be undone, so each needs a finger held on it. Clearing the day needs the longest. */
 const HELP: Readonly<Record<HelpAction, { readonly title: string; readonly text: string; readonly holdMs: number }>> = {
   'pick-again': { title: 'Pick someone else', text: 'They can’t come, or don’t want to.', holdMs: 1000 },
-  'ask-next-guesser': { title: 'Ask the next guesser', text: 'This one doesn’t answer.', holdMs: 1000 },
+  'ask-next-guesser': { title: 'Ask the next guesser', text: 'They don’t answer, or didn’t come.', holdMs: 1000 },
   'hand-over': { title: 'End this game', text: 'The runner is gone. The best guesser plays next. This game isn’t counted.', holdMs: 1500 },
   'reset-booth': { title: 'Clear the whole day', text: 'Ends the game and empties today’s leaderboard.', holdMs: 3000 },
 }
@@ -67,7 +67,7 @@ function ownKey(): string | undefined {
 
 function problem(): Problem | null {
   if (!key) return NO_KEY
-  if (status === 'connecting' || (status === 'live' && !view)) return { now: 'Connecting', note: `Still here after a few seconds? Check ${NETWORK} and the host link.` }
+  if (status === 'connecting' || (status === 'live' && !view)) return { now: 'Connecting', note: `Still not connected? Check ${NETWORK} and the host link.` }
   return status === 'live' ? null : PROBLEMS[status]
 }
 
