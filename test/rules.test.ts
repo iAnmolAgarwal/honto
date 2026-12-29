@@ -551,6 +551,44 @@ describe('what the host is told', () => {
       }
     }
   })
+  it('reads under HELP what is happening and which button is next, in every stage of a game', () => {
+    const titles = { 'pick-again': 'Pick someone else', 'ask-next-guesser': 'Ask the next guesser', 'hand-over': 'End this game', 'reset-booth': 'Clear the whole day' }
+    const read = new Map<string, readonly string[]>()
+    const look = (booth: Booth) => {
+      const { explained, button, help } = booth.host
+      const words = explained.join(' ')
+      const stage = booth.state.paused ? 'paused' : booth.state.stage.kind
+      read.set(stage, explained)
+      expect(explained.length, stage).toBeGreaterThanOrEqual(2)
+      expect(explained.length, stage).toBeLessThanOrEqual(3)
+      for (const line of explained) expect(line.length, line).toBeLessThanOrEqual(75)
+      // It never sends anybody to a button that isn't there.
+      if (button.command) expect(words, stage).toContain(`ress ${button.label}`)
+      else if (stage !== 'lobby') expect(words, stage).not.toMatch(/ress [A-Z]{3}/)
+      for (const [, title] of words.matchAll(/Hold “(.+?)”/g)) expect(help.map((action) => titles[action]), stage).toContain(title)
+      expect(words).not.toMatch(/jump|\bright\b/)
+    }
+    look(new Booth([]))
+    for (const people of [names(3), crowd]) {
+      const booth = new Booth(people)
+      booth.tap('p0', { kind: 'volunteer', want: true })
+      for (let i = 0; i < 4000 && !(booth.state.stage.kind === 'lobby' && i > 100); i++) {
+        look(booth)
+        if (i === 50) { booth.press('pause'); look(booth); booth.wait(1000); booth.press('resume') }
+        booth.wait(250)
+        const [picked, secret, runner, offered] = (['picked', 'secret', 'choose', 'offer'] as const).map((kind) => booth.who(kind))
+        if (picked) booth.tap(picked, { kind: 'accept-pick' })
+        if (secret) booth.tap(secret, { kind: 'say', side: 'left' })
+        if (runner) booth.tap(runner, { kind: 'choose', side: 'left' })
+        if (offered) booth.tap(offered, { kind: 'accept-run' })
+        look(booth)
+        if (booth.host.button.command) booth.press()
+      }
+      booth.send({ kind: 'lost', id: booth.ids.find((id) => { const view = booth.phone(id); return view.kind === 'lobby' && view.runner === 'you' })!, since: booth.now })
+      look(booth)
+    }
+    expect([...read.keys()].sort()).toEqual(['board', 'called', 'comeback', 'ending', 'faceoff', 'fall', 'handover', 'leap', 'lobby', 'new-round', 'opening', 'paused', 'rule', 'secret', 'spinning', 'spirit'])
+  })
   it('gets the name to call out as a question that anybody can shout', () => {
     const booth = new Booth(crowd)
     booth.start('p0')

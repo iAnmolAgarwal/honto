@@ -42,8 +42,9 @@ const next = button('next big', () => {
 })
 const pause = button('', () => line.send({ kind: 'pause' }), 'PAUSE')
 const help = button('', () => { sheet.showModal() }, 'HELP')
-const actions = el('div', 'panel')
-const sheet = el('dialog', 'sheet', actions)
+const explained = el('div', 'explained')
+const actions = el('div', 'actions')
+const sheet = el('dialog', 'sheet', el('div', 'panel', explained, actions))
 document.body.append(el('main', 'panel', now, next, note, warning, el('div', 'two', pause, help)), sheet)
 warning.role = 'status'
 // Listened for on the whole window, because the held button may be gone by the time the finger lifts.
@@ -52,6 +53,7 @@ for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end,
 let view: HostView | null = null
 let status: Status | Refusal | 'connecting' = 'connecting'
 let offered = ''
+let told = ''
 let letGo = (): void => {}
 let resting: ReturnType<typeof setTimeout> | null = null
 keepAwake()
@@ -88,6 +90,9 @@ function show(): void {
   help.disabled = wrong !== null
   if (wrong) { letGo(); sheet.close(); return }
 
+  // These lines may get longer, so they wait for a finger that is holding a button below them.
+  const words = view!.explained
+  if (words.join() !== told && !actions.querySelector('.held')) { told = words.join(); explained.replaceChildren(...words.map((line) => el('p', '', line))) }
   // Drawn again only when the list changes, so a finger that is holding a button isn't interrupted.
   const list = view!.help.join()
   if (list === offered) return

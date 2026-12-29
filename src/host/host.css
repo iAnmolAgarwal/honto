@@ -14,6 +14,10 @@ body { background: var(--paper); color: var(--ink) }
 .sheet { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; background: var(--paper); color: var(--ink); padding: 0 }
 .sheet::backdrop { background: var(--ink) }
 .sheet .panel { justify-content: center; overflow: auto }
+.explained, .actions { display: flex; flex-direction: column; gap: calc(1.6 * var(--u)) }
+.actions { gap: calc(3 * var(--u)); margin-top: calc(5 * var(--u)) }
+.explained p { font-size: calc(4.8 * var(--u)); font-weight: 600 }
+.explained p:first-child { font-size: calc(5.8 * var(--u)); font-weight: 800 }
 .hold { --time: 1s; position: relative; overflow: hidden; border: calc(.7 * var(--u)) solid var(--ink); padding: calc(2.4 * var(--u)) calc(3 * var(--u)); text-align: left; touch-action: none; -webkit-touch-callout: none }
 .hold b { display: block; font-size: calc(5.2 * var(--u)); font-weight: 800; line-height: 1.1 }
 .hold span { display: block; font-size: calc(3.5 * var(--u)) }

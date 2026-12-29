@@ -137,6 +137,8 @@ export interface HostView {
   readonly button: { readonly label: 'START' | 'NEXT' | 'REVEAL' | 'NEXT ROUND' | 'RESUME' | 'WAIT'; readonly command: 'next' | 'resume' | null }
   readonly note: string
   readonly warning: string | null
+  /** For somebody who hosts for the first time and pressed HELP: what is happening, and what they can do. Two or three short sentences. */
+  readonly explained: readonly string[]
   readonly canPause: boolean
   readonly help: readonly HelpAction[]
 }

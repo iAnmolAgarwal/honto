@@ -200,7 +200,7 @@ export function nextWarning(state: State, now: number): number | null {
 
 export function hostView(state: State, now: number): HostView {
   const warning = warnings(state).filter((item) => item.at <= now).at(-1)?.text ?? null
-  return { ...hostStage(state), warning, canPause: canPause(state), help: helpActions(state) }
+  return { ...hostStage(state), warning, explained: explained(state), canPause: canPause(state), help: helpActions(state) }
 }
 
 function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
@@ -268,6 +268,44 @@ function hostStage(state: State): Pick<HostView, 'now' | 'button' | 'note'> {
     }
     case 'ending': return press('NEXT', `${stage.run.badge.name} survived ${survivedIn(stage.run.played)} of ${ROUNDS}`, 'Offers the next game to the best guesser')
     case 'handover': return press('WAIT', `Waiting for ${badgeOf(state, stage.who).name}`, 'They haven’t answered yet')
+  }
+}
+
+function explained(state: State): readonly string[] {
+  const { stage } = state
+  if (state.paused) {
+    return 'run' in stage && state.people[stage.run.runner]?.away
+      ? [`${stage.run.badge.name}’s phone lost the connection.`, 'Ask them to open the page again. Then press RESUME.', 'Did they leave? Hold “End this game”.']
+      : ['The game stands still on every screen.', 'Press RESUME to go on.']
+  }
+  switch (stage.kind) {
+    case 'lobby': {
+      const pool = startPool(state)
+      if (pool.from === 'nobody') return joined(state) > 0 ? ['Every phone is asleep.', 'Ask the players to unlock theirs. Then press START.'] : ['Nobody has joined yet.', 'Players scan the code on the big screen with their phone.', 'Then press START.']
+      if (pool.from !== 'next') return ['More players can still scan the code on the big screen.', 'Press START when you have enough. One of them becomes the runner.']
+      const { name } = badgeOf(state, stage.next!)
+      return pool.ids.length > 0 ? [`${name} plays next.`, 'Ask them to stand at the big screen. Then press START.'] : [`${name} plays next, but their phone is locked.`, 'Ask them to unlock it.', 'Not here? Hold “Ask the next guesser”.']
+    }
+    case 'opening': return ['A short film opens the game.', 'Press NEXT when it is over, or to skip it.']
+    case 'rule': return ['The big screen shows the rules.', 'Let everybody read them. Then press NEXT.']
+    case 'comeback': return ['The runner fell twice and gets a new goal.', 'The next round starts by itself.']
+    case 'new-round':
+    case 'searching':
+    case 'spinning': return ['The giant is picking somebody from the crowd.', 'That person learns which tower is safe, and may lie about it.', 'You don’t have to press anything.']
+    case 'called': return [`The giant picked ${badgeOf(state, stage.who).name}.`, 'Call them. They have to tap I’M HERE on their phone.', 'Not here? Hold “Pick someone else”.']
+    case 'secret': return [`${badgeOf(state, stage.who).name} knows which tower is safe.`, 'They tap what they want to tell the runner.', 'No answer? Hold “Pick someone else”.']
+    case 'spirit': return [`${spiritBadge(stage.index).name} is a spirit. The game plays it.`, 'You don’t have to press anything.']
+    case 'faceoff': {
+      const { name } = stage.run.badge
+      if (stage.choice) return [`${name} has chosen a tower.`, 'Wait until everybody has guessed TRUTH or LIE.', 'Then press REVEAL.']
+      const { voice } = stage.speech
+      return [`${name} has to tap LEFT or RIGHT on their phone.`, voice.kind === 'person' ? `${voice.badge.name} may be lying. Let them look each other in the eye.` : 'The spirit may be lying. Its eyes are on the big screen.', 'Everybody else taps TRUTH or LIE.']
+    }
+    case 'leap':
+    case 'fall': return ['One of the towers falls now.', 'The result comes by itself.']
+    case 'board': return stage.run.played.length === ROUNDS ? ['That was the last round.', 'Press NEXT to show the final score.'] : ['The round is over. New players can scan the code now.', 'Press NEXT ROUND to go on.']
+    case 'ending': return ['The game is over.', 'Press NEXT. The best guesser is asked to play.']
+    case 'handover': return [`${badgeOf(state, stage.who).name} was asked to play next.`, 'They tap PLAY or PASS on their phone.', 'No answer? Hold “Ask the next guesser”.']
   }
 }
 
