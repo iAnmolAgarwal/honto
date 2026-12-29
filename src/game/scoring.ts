@@ -25,16 +25,28 @@ function lateRounds(played: readonly Played[]) {
 export function goalOf(played: readonly Played[]): Goal {
   const falls = played.length - survivedIn(played)
   if (falls < 2) return { kind: 'win' }
+  const left = ROUNDS - played.length
+  // The second fall gives a new goal, but in the last round there is nothing left to do for one. It only costs the win.
+  if (falls === 2 && left === 0 && !isSafe(played.at(-1)!)) return { kind: 'play-on', left }
   const late = lateRounds(played)
   if (late.falls < 2) return { kind: 'comeback', needed: Math.max(0, COMEBACK_NEEDS - late.safe), left: late.left }
-  return { kind: falls === 2 ? 'no-more-falls' : 'play-on', left: ROUNDS - played.length }
+  return { kind: falls === 2 ? 'no-more-falls' : 'play-on', left }
+}
+
+/** Whether they have done what the big screen asked for after the second fall. */
+function reached(goal: Goal): boolean {
+  switch (goal.kind) {
+    case 'comeback': return goal.needed === 0
+    case 'no-more-falls': return goal.left === 0
+    default: return false
+  }
 }
 
 export function endingOf(played: readonly Played[]): Ending {
   const survived = survivedIn(played)
   if (survived === ROUNDS) return 'legend'
   if (survived >= WIN_AT) return 'win'
-  return lateRounds(played).safe >= COMEBACK_NEEDS ? 'came-back' : 'ended'
+  return reached(goalOf(played)) ? 'came-back' : 'ended'
 }
 
 export function habitOf(played: readonly Played[]): Habit | null {

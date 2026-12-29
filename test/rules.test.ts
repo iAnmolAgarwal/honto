@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { ScreenView } from '../src/game/contract'
 import { elapsed } from '../src/game/views'
+import { beatOf } from '../src/screen/beats'
 import { FULL, timetable } from '../src/shared/reveal'
 import { Booth, names } from './booth'
 
@@ -351,8 +353,38 @@ describe('the runner’s goal', () => {
     expect(play('ssssssssss').screen).toMatchObject({ kind: 'ending', ending: 'legend', survived: 10, rank: 1 })
     expect(play('fsssssssss').screen).toMatchObject({ ending: 'win', survived: 9 })
     expect(play('fffffsfsss').screen).toMatchObject({ ending: 'came-back', survived: 4 })
-    expect(play('sssssssffs').screen).toMatchObject({ ending: 'ended', survived: 8 })
+    expect(play('sssssssffs').screen).toMatchObject({ ending: 'came-back', survived: 8 })
     expect(play('ffffffffff').screen).toMatchObject({ ending: 'ended', survived: 0 })
+  })
+  it('gives no good ending to somebody who loses the win in round 10, because they never had another goal', () => {
+    expect(play('fssssssssf').screen).toMatchObject({ ending: 'ended', survived: 8 })
+    expect(play('sssssssssf').screen).toMatchObject({ ending: 'win', survived: 9 })
+  })
+
+  /** What the big screen asks for after the second fall, read from its words. */
+  const asked = (screen: ScreenView): { needed: number; of: number } => {
+    const words = beatOf(screen, { alone: false, part: 'ready', films: true }).words.flatMap(({ lines }) => lines).join(' ')
+    const [, needed, of = '1'] = /Survive (?:(\d+) of )?the last (?:(\d+) )?rounds?\./.exec(words)!
+    return { needed: Number(needed ?? of), of: Number(of) }
+  }
+  it('ends well for everybody who does what the screen asked and for nobody else, in all 1024 orders of falls', () => {
+    const endings = { 'legend': 0, 'win': 0, 'came-back': 0, 'ended': 0 }
+    for (let order = 0; order < 1024; order++) {
+      const marks = Array.from({ length: 10 }, (_, i) => ((order >> i) & 1 ? 'safe' : 'fell'))
+      const safeIn = (rounds: readonly string[]) => rounds.filter((mark) => mark === 'safe').length
+      const booth = new Booth(['p0'], order)
+      booth.start('p0')
+      let goal: ReturnType<typeof asked> | null = null
+      for (const mark of marks) {
+        booth.playRound(mark)
+        if (booth.screen.kind === 'comeback') goal = asked(booth.screen)
+      }
+      const kept = goal !== null && safeIn(marks.slice(-goal.of)) >= goal.needed
+      const ending = safeIn(marks) === 10 ? 'legend' : safeIn(marks) === 9 ? 'win' : kept ? 'came-back' : 'ended'
+      expect(booth.screen, marks.join(' ')).toMatchObject({ kind: 'ending', ending, survived: safeIn(marks) })
+      endings[ending]++
+    }
+    expect(endings).toEqual({ 'legend': 1, 'win': 10, 'came-back': 182, 'ended': 831 })
   })
 })
 
