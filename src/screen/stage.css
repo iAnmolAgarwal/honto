@@ -164,6 +164,8 @@ body { display: grid; place-items: center; padding: var(--room-top) var(--room-r
   /* The face-off has the most to say, so on a short phone its picture gives way. */
   [data-scene^='spirit'] { --picture: min(88cqw, 100cqh - 111cqw) }
   [data-scene='waiting'] { --picture: min(88cqw, 100cqh - 102cqw) }
+  /* The answer too: a name on two lines, what it did, and SAFE or YOU FELL. A browser's own bars take a fifth of a phone. What follows keeps that height, or the answer would slide while it fades. */
+  :is([data-scene='leap'], [data-scene='new-round'], [data-scene='comeback'], [data-scene='lie-caught'], [data-scene='truth-believed'], [data-scene='lie-believed'], [data-scene='truth-doubted']) { --picture: min(88cqw, 100cqh - 92cqw - env(safe-area-inset-bottom)) }
   .back { inset: 0 0 auto; height: var(--picture) }
   /* The opening is nothing but film, so it gets the whole phone. It loses an eighth on each side, which the title still fits between. */
   [data-scene='opening'] .back { height: 100% }
@@ -201,6 +203,8 @@ body { display: grid; place-items: center; padding: var(--room-top) var(--room-r
   .word.stacked span { display: inline; padding: 0; background: none }
   /* Upright, only the middle of a film fits. After a fall that would cut the giant's face in half, so from the hit on it shows more of that side. It waits a moment, because a film may lag behind and nothing may be told early. */
   .leap.fallen .film > * { object-position: 17% 0; transition: object-position 0s .1s }
+  /* The winner stands on the right, and he is what this picture is about. */
+  [data-scene='win'] .back .scene > :is(img, canvas) { object-position: 78% 0 }
 }
 
 /* The leap: one picture at a time, and a film on top when there is one. */
