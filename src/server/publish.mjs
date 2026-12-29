@@ -20,9 +20,12 @@ const run = (command, args, options = {}) => {
   if (status !== 0) process.exit(status ?? 1)
 }
 const wrangler = `${root}node_modules/wrangler/bin/wrangler.js`
-run(process.execPath, [`${root}node_modules/vite/bin/vite.js`, 'build', '--logLevel', 'warn'])
-run(process.execPath, [wrangler, 'deploy', '--var', `JOIN_ORIGIN:${site}`])
-run(process.execPath, [wrangler, 'secret', 'put', 'HOST_KEY'], { input: key, stdio: ['pipe', 'inherit', 'inherit'] })
-writeFileSync(`${root}dist/vercel.json`, readFileSync(`${root}src/server/pages.json`))
-run('vercel', ['deploy', 'dist', '--prod', '--yes'])
+// Vercel names a project after its folder. This is not dist/, which belongs to the booth on this computer.
+const pages = `${root}dist-public/${new URL(site).hostname.split('.')[0]}`
+run(process.execPath, [`${root}node_modules/vite/bin/vite.js`, 'build', '--logLevel', 'warn', '--outDir', pages, '--emptyOutDir'])
+const online = ['--config', `${root}wrangler.public.jsonc`]
+run(process.execPath, [wrangler, 'deploy', ...online, '--var', `JOIN_ORIGIN:${site}`])
+run(process.execPath, [wrangler, 'secret', 'put', 'HOST_KEY', ...online], { input: key, stdio: ['pipe', 'inherit', 'inherit'] })
+writeFileSync(`${pages}/vercel.json`, readFileSync(`${root}src/server/pages.json`))
+run('vercel', ['deploy', pages, '--prod', '--yes'])
 console.log(`\nPlay alone   ${site}\nBig screen   ${site}/screen\nPhones       ${site}/phone\nLeaderboard  ${site}/leaderboard\nHost         ${site}/host#key=... (the key is in .dev.vars.public)\n`)

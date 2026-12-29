@@ -1,0 +1,10 @@
+{
+  // The public server. Its pages are at Vercel, so it has no files of its own. `npm run publish` uses this; a booth uses wrangler.jsonc.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "honto",
+  "main": "./src/server/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "BOOTH", "class_name": "Booth" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Booth"] }]
+}
