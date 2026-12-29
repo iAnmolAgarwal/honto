@@ -159,9 +159,9 @@ body { display: grid; place-items: center }
   [data-scene^='spirit'] { --picture: min(88cqw, 100cqh - 111cqw) }
   [data-scene='waiting'] { --picture: min(88cqw, 100cqh - 102cqw) }
   .back { inset: 0 0 auto; height: var(--picture) }
-  /* The opening is nothing but film, so it gets the whole phone and shows its whole width. */
+  /* The opening is nothing but film, so it gets the whole phone. It loses an eighth on each side, which the title still fits between. */
   [data-scene='opening'] .back { height: 100% }
-  .opening img, .opening canvas { object-fit: contain }
+  .opening img, .opening canvas { position: absolute; object-fit: cover; height: 75cqw; top: calc(50% - 37.5cqw) }
   .front { inset: var(--picture) 0 0; overflow: visible; padding: 3cqw 5cqw calc(19cqw + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: safe center; align-items: center; gap: 3cqw }
   .words { display: contents }
   .front .word { position: static; margin: 0 !important; translate: none; width: 90cqw; font-size: calc(min(var(--size) * 2.1, 15) * var(--fit) * 1cqw) }
@@ -223,3 +223,8 @@ body { display: grid; place-items: center }
 @keyframes drift { 0% { opacity: 0; transform: translate(0, -3cqw) } 25%, 70% { opacity: .75 } 100% { opacity: 0; transform: translate(2.5cqw, 7cqw) } }
 @media (prefers-reduced-motion: reduce) { .dust { display: none } .draw-back img { animation: none } }
 .calm-pictures .dust { display: none }
+
+/* A phone held upright shows the film small, and there is room under it to say how it gets big. */
+@media (max-aspect-ratio: 1/1) and (pointer: coarse) {
+  .opening::after { content: 'Turn your phone sideways'; position: absolute; top: calc(50% + 45cqw); width: 100%; text-align: center; font-size: 5.4cqw; font-weight: 600; color: var(--paper) }
+}

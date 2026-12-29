@@ -130,13 +130,21 @@ function tell(view: ScreenView, { alone, part, films }: Told): Beat {
       const comeback = goal.kind === 'comeback'
       const left = ROUNDS - view.run.round + 1
       const which = left === 1 ? 'the last round' : `the last ${left} rounds`
-      const text = comeback && goal.needed < goal.left ? `Survive ${goal.needed} of the last ${goal.left} rounds.` : `Survive ${which}.`
+      // After two early falls some rounds that don't count are still ahead, so it names the ones that do.
+      const some = comeback && left > goal.left ? `rounds ${ROUNDS - goal.left + 1} to ${ROUNDS}` : which
+      const text = comeback && goal.needed < goal.left ? `Survive ${goal.needed} of ${some}.` : `Survive ${which}.`
       return {
         ...EMPTY, scene: 'comeback', moment: comeback ? 'comeback' : 'no-more-falls', strip: strip(view.run),
         words: [big(comeback ? 'Comeback' : ['No more', 'falls'], { side: 'left', in: 4, top: 10, size: 7, width: 38 }), small(text, { side: 'left', in: 4, top: comeback ? 19 : 27, size: 3, width: 31 })],
       }
     }
-    case 'new-round': return { ...EMPTY, scene: 'new-round', moment: 'new-round', words: [big(`Round ${view.run.round}`, { side: 'left', in: 4, top: 3.5, size: 7, width: 33 })], strip: strip(view.run) }
+    case 'new-round': {
+      const lost = view.run.goal.kind === 'play-on'
+      return {
+        ...EMPTY, scene: 'new-round', moment: 'new-round', strip: strip(view.run),
+        words: [big(`Round ${view.run.round}`, { side: 'left', in: 4, top: 3.5, size: 7, width: 33 }), ...(lost ? [small(['Too many falls.', 'Play for a high score.'], { side: 'left', in: 4, top: 13, size: 2.8, width: 31 })] : [])],
+      }
+    }
     case 'ending': return ending(view, alone)
     case 'handover':
       return {
@@ -309,7 +317,7 @@ function ending(view: Extract<ScreenView, { kind: 'ending' }>, alone: boolean): 
     case 'came-back': {
       return {
         ...base, scene: 'came-back', moment: 'came-back',
-        words: [big(['You came', 'back'], { side: 'left', in: 4, top: 7, size: 7.6, width: 40 }), small(`You survived ${survived} of ${ROUNDS} rounds.`, { side: 'left', in: 4, top: 26, size: 2.8, width: 30 })],
+        words: [big(['You came', 'back'], { side: 'left', in: 4, top: 7, size: 7.6, width: 40 }), small(['You reached the new goal.', `You survived ${survived} of ${ROUNDS} rounds.`], { side: 'left', in: 4, top: 26, size: 2.8, width: 34 })],
       }
     }
     case 'ended': {
@@ -317,7 +325,7 @@ function ending(view: Extract<ScreenView, { kind: 'ending' }>, alone: boolean): 
       // Every line is a game of the same player, who never got a name.
       const entries = alone ? best.map((entry) => ({ ...entry, badge: { ...entry.badge, name: entry.rank === rank ? 'This game' : 'Earlier game' } })) : best
       return {
-        ...base, scene: 'ended', moment: 'run-ended', table: { title: alone ? null : 'Today’s best', entries, yours: rank },
+        ...base, scene: 'ended', moment: 'run-ended', table: alone && entries.length < 2 ? null : { title: alone ? null : 'Today’s best', entries, yours: rank },
         words: [big(score, { side: 'right', in: 5, top: 3.4, size: 11, width: 38 }), big(survived >= 6 ? 'So close' : alone ? 'They fooled you' : 'The crowd got you', { side: 'right', in: 5, top: 19, size: 4.4, width: 32, look: 'paper' })],
       }
     }

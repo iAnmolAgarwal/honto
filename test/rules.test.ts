@@ -364,6 +364,8 @@ describe('the runner’s goal', () => {
   /** What the big screen asks for after the second fall, read from its words. */
   const asked = (screen: ScreenView): { needed: number; of: number } => {
     const words = beatOf(screen, { alone: false, part: 'ready', films: true }).words.flatMap(({ lines }) => lines).join(' ')
+    const named = /Survive (\d+) of rounds 6 to 10\./.exec(words)
+    if (named) return { needed: Number(named[1]), of: 5 }
     const [, needed, of = '1'] = /Survive (?:(\d+) of )?the last (?:(\d+) )?rounds?\./.exec(words)!
     return { needed: Number(needed ?? of), of: Number(of) }
   }

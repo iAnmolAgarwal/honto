@@ -135,7 +135,7 @@ export function cardOf(view: PhoneView): Card {
 
   function runOverCard({ role, ending, survived, points, outOf }: Extract<PhoneView, { kind: 'run-over' }>): Card {
     if (role === 'runner') {
-      const text = { 'legend': 'Nobody fooled you. You’re a legend.', 'win': 'You beat the crowd.', 'came-back': 'You came back.', 'ended': survived >= 6 ? 'So close. Come and try again.' : 'The crowd got you. Come and try again.' }[ending]
+      const text = { 'legend': 'Nobody fooled you. You’re a legend.', 'win': 'You beat the crowd.', 'came-back': 'You came back and reached the new goal.', 'ended': survived >= 6 ? 'So close. Come and try again.' : 'The crowd got you. Come and try again.' }[ending]
       return { ...paper, title: `${survived} of ${outOf}`, text: outOf < 10 ? 'This game ended early.' : text }
     }
     const got = `You got ${points} of ${outOf}`

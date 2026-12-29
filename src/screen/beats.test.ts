@@ -72,6 +72,8 @@ it('shows no animal names on the solo page, where nobody was ever given one', ()
   const entry = (name: string, survived: number, rank: number) => ({ badge: { ...badge, name }, survived, rank })
   const table = (rank: number, today: ReturnType<typeof entry>[], alone = true) =>
     beatOf({ kind: 'ending', run, ending: 'ended', survived: 5, rank, today }, { alone, part: 'leap', films: false })
+  // A first game has nothing to be compared with.
+  expect(table(1, [entry('Night Wolf', 5, 1)]).table).toBeNull()
   const second = table(2, [entry('Copper Fox', 7, 1), entry('Night Wolf', 5, 2)])
   expect(second.strip?.name).toBe('You')
   expect(second.table?.entries.map((one) => [one.rank, one.badge.name])).toEqual([[1, 'Earlier game'], [2, 'This game']])
@@ -81,9 +83,20 @@ it('shows no animal names on the solo page, where nobody was ever given one', ()
   expect(table(2, [entry('Copper Fox', 7, 1), entry('Night Wolf', 5, 2)], false).table?.entries.map((one) => one.badge.name)).toEqual(['Copper Fox', 'Night Wolf'])
 })
 
+it('says when the new goal is lost, and when it is reached', () => {
+  const words = (view: ScreenView) => beatOf(view, { alone: true, part: 'ready', films: true }).words.flatMap(({ lines }) => lines)
+  const round = (goal: Run['goal']) => words({ kind: 'new-round', run: { ...run, round: 8, goal } })
+  expect(round({ kind: 'play-on', left: 3 })).toEqual(['Round 8', 'Too many falls.', 'Play for a high score.'])
+  expect(round({ kind: 'comeback', needed: 3, left: 3 })).toEqual(['Round 8'])
+  expect(round({ kind: 'win' })).toEqual(['Round 8'])
+  expect(words({ kind: 'ending', run, ending: 'came-back', survived: 8, rank: 1, today: [] })).toContain('You reached the new goal.')
+})
+
 it('asks for the last rounds in plain words, also when only one is left', () => {
   const goal = (goal: Run['goal'], round: number) => beatOf({ kind: 'comeback', run: { ...run, round, goal } }, { alone: false, part: 'ready', films: true }).words[1]?.lines
   expect(goal({ kind: 'comeback', needed: 4, left: 5 }, 6)).toEqual(['Survive 4 of the last 5 rounds.'])
+  // The second fall came early, and the next rounds don't count for the new goal.
+  expect(goal({ kind: 'comeback', needed: 4, left: 5 }, 4)).toEqual(['Survive 4 of rounds 6 to 10.'])
   expect(goal({ kind: 'comeback', needed: 3, left: 3 }, 8)).toEqual(['Survive the last 3 rounds.'])
   expect(goal({ kind: 'comeback', needed: 1, left: 1 }, 10)).toEqual(['Survive the last round.'])
   expect(goal({ kind: 'no-more-falls', left: 2 }, 9)).toEqual(['Survive the last 2 rounds.'])
