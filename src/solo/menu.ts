@@ -26,6 +26,12 @@ export function menu(actions: { pause(): void; resume(): void; restart(): void; 
   }
 
   function close(): void {
+    // The title's sheets are a step in the browser's history, so that its Back button closes them.
+    if (!paused && history.state?.sheet) history.back()
+    shut()
+  }
+
+  function shut(): void {
     panel = null
     paused = false
     sheet.close()
@@ -35,7 +41,10 @@ export function menu(actions: { pause(): void; resume(): void; restart(): void; 
     if (paused && panel !== 'Paused') { show('Paused'); return }
     const resume = paused
     close()
-    if (resume) actions.resume()
+    if (!resume) return
+    actions.resume()
+    // The browser gives the focus back to Pause. Its frame would stay in the picture for the rest of the game.
+    pause.blur()
   }
 
   function toggle(key: 'music' | 'voices' | 'calm', label: string): HTMLButtonElement {
@@ -58,6 +67,7 @@ export function menu(actions: { pause(): void; resume(): void; restart(): void; 
   }
 
   function show(which: Panel): void {
+    if (!paused && !history.state?.sheet) history.pushState({ sheet: true }, '')
     panel = which
     sheet.ariaLabel = which
     sheet.replaceChildren(el('h2', 'big', which))
@@ -73,7 +83,7 @@ export function menu(actions: { pause(): void; resume(): void; restart(): void; 
         sheet.append(done)
         break
       case 'How to play':
-        sheet.append(el('p', 'rule big', 'One tower will fall. One stranger knows which. They want you to fall.'),
+        sheet.append(el('p', 'rule big', 'One tower will fall. One stranger knows which. They may lie.'),
           el('p', '', 'Choose LEFT or RIGHT. Survive 9 of 10 rounds to win.'),
           el('p', '', 'Alone, a spirit speaks. Its eyes sometimes show the safe tower.'),
           el('p', '', 'With friends, scan the big screen. Guess truth or lie on your phone. The best guesser plays next.'), done)
@@ -91,7 +101,7 @@ export function menu(actions: { pause(): void; resume(): void; restart(): void; 
 
   sheet.addEventListener('cancel', (event) => { event.preventDefault(); back() })
   return {
-    home, end, pause, stop, back,
+    home, end, pause, stop, back, shut,
     get open() { return panel !== null },
     show(title: boolean, ending: boolean) {
       // The stage clips its children. Keep the top row outside it, even in browsers

@@ -162,12 +162,12 @@ export class Stage {
     if (beat.towers) parts.push(this.towers())
     if (beat.qr) { const code = qrCode(beat.qr); code.classList.toggle('large', beat.scene === 'waiting'); code.classList.add(flipped('right', beat.flip)); parts.push(code) }
     if (beat.strip) {
-      const { name, marks, does } = beat.strip
+      const { name, marks, does, goal } = beat.strip
       const boxes = Array.from({ length: ROUNDS }, (_, i) => el('i', marks[i] ?? ''))
       const row = el('div', 'marks', ...boxes)
       row.role = 'img'
       row.ariaLabel = `${marks.filter((mark) => mark === 'safe').length} safe, ${marks.filter((mark) => mark === 'fell').length} fallen`
-      parts.push(el('div', 'strip', el('b', '', name), does ? el('span', does === 'has chosen' ? 'chosen' : '', does) : null, row))
+      parts.push(el('div', 'strip', el('b', '', name), ...(does ? [el('span', `does ${does === 'has chosen' ? 'chosen' : ''}`, does)] : []), ...(goal ? [el('span', 'goal', goal)] : []), row))
     }
     return parts
   }

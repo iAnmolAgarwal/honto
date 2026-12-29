@@ -133,3 +133,16 @@ it('shows a leaderboard and a best guesser only when somebody can guess', () => 
     expect(JSON.stringify(crowd.words)).toContain('Best guesser plays next')
   }
 })
+
+it('keeps the new goal in sight until the leap, and never lets it tell how a round went', () => {
+  const strip = (view: ScreenView) => beatOf(view, { alone: true, part: 'ready', films: true }).strip
+  const goal = (goal: Run['goal'], round: number) => strip({ kind: 'new-round', run: { ...run, round, goal } })?.goal
+  expect(goal({ kind: 'win' }, 3)).toBeUndefined()
+  expect(goal({ kind: 'comeback', needed: 4, left: 5 }, 4)).toBe('Comeback: rounds 6 to 10')
+  expect(goal({ kind: 'comeback', needed: 3, left: 4 }, 7)).toBe('Comeback: survive 3 of 4')
+  expect(goal({ kind: 'comeback', needed: 0, left: 1 }, 10)).toBe('Comeback done')
+  expect(goal({ kind: 'no-more-falls', left: 2 }, 9)).toBe('No more falls')
+  expect(goal({ kind: 'play-on', left: 2, justNow: false }, 9)).toBeUndefined()
+  const later = { ...run, round: 7, goal: { kind: 'comeback', needed: 3, left: 4 } } as const
+  for (const alone of [true, false]) for (const part of PARTS) expect(beatOf({ kind: 'reveal', run: later, outcome: outcome('left', 'left', 'right') }, { alone, part, films: true }).strip).not.toHaveProperty('goal')
+})

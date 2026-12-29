@@ -38,6 +38,8 @@ export interface Strip {
   readonly marks: readonly Mark[]
   /** What the runner is doing, right after the name. Only while everybody waits for them. */
   readonly does?: 'is choosing' | 'has chosen'
+  /** After the second fall the new goal stands between them, because the boxes don't tell it. */
+  readonly goal?: string
 }
 
 export interface Beat {
@@ -97,6 +99,15 @@ const headline = (title: string, text?: string, colour?: string): readonly Word[
 ]
 
 const strip = (run: Run, marks = run.marks): Strip => ({ name: run.runner.name, marks })
+/** Only for scenes before a leap: `run.goal` already knows how a round went while the picture still keeps it to itself. */
+const aiming = (run: Run): Strip => ({ ...strip(run), ...(newGoal(run) && { goal: newGoal(run) }) })
+function newGoal({ goal, round }: Run): string {
+  if (goal.kind === 'no-more-falls') return 'No more falls'
+  if (goal.kind !== 'comeback') return ''
+  if (goal.needed === 0) return 'Comeback done'
+  const early = ROUNDS - round + 1 > goal.left
+  return early ? `Comeback: rounds ${ROUNDS - goal.left + 1} to ${ROUNDS}` : `Comeback: survive ${goal.needed} of ${goal.left}`
+}
 
 const EMPTY = { round: 0, flip: false, colour: null, leap: null, words: [], speech: null, towers: false, eyes: null, qr: null, people: [], crowd: null, table: null, strip: null } as const
 
@@ -120,22 +131,22 @@ function tell(view: ScreenView, { alone, part, films, waited = 0 }: Told): Beat 
       return alone
         ? { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, words: [...headline('One tower will fall', 'A spirit knows which. Half the time, it lies.'), small('Survive 9 of 10 rounds to win.', { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] }
         : { ...EMPTY, scene: 'rule', moment: 'rule', towers: true, strip: strip(view.run), words: [...headline('One tower will fall', 'One stranger knows which. They may lie to the runner.'), small('Everyone else: guess TRUTH or LIE.', { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] }
-    case 'searching': return { ...EMPTY, scene: 'searching', moment: 'giant-searches', words: headline('The giant picks again'), strip: strip(view.run) }
+    case 'searching': return { ...EMPTY, scene: 'searching', moment: 'giant-searches', words: headline('The giant picks again'), strip: aiming(view.run) }
     case 'picking':
-      return { ...EMPTY, scene: 'picking', moment: 'name-stops', colour: view.picked.colour, words: [pickedName(view.picked.name, view.picked.colour)], strip: strip(view.run) }
+      return { ...EMPTY, scene: 'picking', moment: 'name-stops', colour: view.picked.colour, words: [pickedName(view.picked.name, view.picked.colour)], strip: aiming(view.run) }
     case 'called': {
       const { name, colour } = view.picked
       const silent = waited >= NO_ANSWER_MS
       const left = timeLeft(view.limit - waited)
       return {
-        ...EMPTY, scene: 'picking', moment: 'name-stops', colour, strip: strip(view.run),
+        ...EMPTY, scene: 'picking', moment: 'name-stops', colour, strip: aiming(view.run),
         words: [pickedName(silent ? `${name},` : name, colour), ...(silent ? [big('Look at your phone', { side: 'left', in: 4, top: 38.6, size: 4, width: 38 })] : []), ...(left ? [small(left, { side: 'left', in: 4, top: 44.4, size: 3, width: 38 })] : [])],
       }
     }
     case 'secret': {
       const left = view.limit === null ? '' : timeLeft(view.limit - waited)
       return {
-        ...EMPTY, scene: 'secret', moment: 'stranger-knows', strip: strip(view.run),
+        ...EMPTY, scene: 'secret', moment: 'stranger-knows', strip: aiming(view.run),
         words: [...headline(`${view.picked.name} knows`, 'which tower will fall', view.picked.colour), ...(left ? [small(left, { side: 'middle', in: 0, top: 21, size: 3.4, width: 88 })] : [])],
       }
     }
@@ -164,8 +175,8 @@ function tell(view: ScreenView, { alone, part, films, waited = 0 }: Told): Beat 
     case 'new-round': {
       const lost = view.run.goal.kind === 'play-on' && view.run.goal.justNow
       return {
-        ...EMPTY, scene: 'new-round', moment: 'new-round', strip: strip(view.run),
-        words: [big(`Round ${view.run.round}`, { side: 'left', in: 4, top: 3.5, size: 7, width: 33 }), ...(lost ? [small(['Too many falls.', 'Play for a high score.'], { side: 'left', in: 4, top: 13, size: 2.8, width: 31 })] : [])],
+        ...EMPTY, scene: 'new-round', moment: 'new-round', strip: aiming(view.run),
+        words: [big(`Round ${view.run.round}`, { side: 'left', in: 4, top: 3.5, size: 7, width: 33 }), ...(lost ? [small(['Too many falls.', 'Play for a high score.'], { side: 'left', in: 4, top: 13, size: 2.8, width: 31, look: 'ink' })] : [])],
       }
     }
     case 'ending': return ending(view, alone)
@@ -193,7 +204,7 @@ export function spinning(beat: Beat, name: string): Beat {
 const pickedName = (name: string, colour: string): Word => big(twoLines(name), { side: 'left', in: 4, top: 14, size: 10.5, width: 41, colour })
 
 function faceoff(run: Run, speaker: Speaker, says: Side, runner: Pick<Strip, 'does'>): Beat {
-  const base = { ...EMPTY, moment: `says-${says}`, towers: true, strip: { ...strip(run), ...runner } } as const
+  const base = { ...EMPTY, moment: `says-${says}`, towers: true, strip: { ...aiming(run), ...runner } } as const
   if (speaker.kind === 'spirit') {
     // The drawing points right. The bubble hangs on the side it names, and the eyes on the free side.
     return {

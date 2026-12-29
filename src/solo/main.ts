@@ -208,7 +208,7 @@ function title(): void {
 
 // One history entry per run, including retries. Back during a live run asks first.
 addEventListener('popstate', () => {
-  if (!game) return
+  if (!game) { menus.shut(); return }
   if (kind === 'ending') { title(); return }
   history.pushState({ solo: true }, '')
   menus.stop(true)
