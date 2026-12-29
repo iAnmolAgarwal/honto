@@ -32,6 +32,9 @@ export const soloView = (game: State): ScreenView => screenView(game, '')
 /** The side the player locked this round, or `null` while the game still waits for them. */
 export const soloChoice = (game: State): Side | null => (game.stage.kind === 'faceoff' ? game.stage.choice?.side ?? null : null)
 
+/** How many milliseconds until a choice counts. In the first half second the rules take every tap for the end of a double tap. */
+export const soloHearsIn = (game: State, now: number): number => Math.max(0, game.stage.at + SETTLE_MS - now)
+
 export const soloChoose = (game: State, side: Side, now: number, random: Random): State =>
   step(game, { kind: 'phone', id: YOU, tap: { version: game.version, message: { kind: 'choose', side } } }, now, random)
 

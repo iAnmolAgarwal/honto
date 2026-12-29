@@ -1,0 +1,90 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { ScreenView, Side } from '../game/contract'
+
+/** The page itself, with its keys and its clock. Only the drawing, the sound and the browser are made up. */
+const page = vi.hoisted(() => ({ views: [] as ScreenView[], marked: null as Side | null, buttons: {} as Record<string, () => void>, hint: { hidden: false }, press: (_key: string) => {} }))
+
+vi.mock('../screen/stage', () => ({
+  Stage: class {
+    element = { addEventListener: () => {} }
+    controls = { append: () => {} }
+    show(view: ScreenView) { page.views.push(view) }
+    choose(side: Side | null) { page.marked = side }
+    touch() {}
+    busyFor() { return 0 }
+    ready() { return Promise.resolve() }
+  },
+}))
+vi.mock('../shared/dom', async (original) => ({
+  ...await original<typeof import('../shared/dom')>(),
+  button: (_look: string, onPress: () => void, label: string) => { page.buttons[label] = onPress; return { hidden: false, disabled: false, textContent: label } },
+  el: (_tag: string, look: string) => (look === 'keys' ? page.hint : {}),
+}))
+vi.mock('../screen/films', () => ({ fetchFilms: () => Promise.resolve() }))
+vi.mock('../shared/awake', () => ({ keepAwake: () => {} }))
+vi.mock('../shared/sound', () => ({ extraSound: () => {}, loadSounds: () => Promise.resolve(), muteButton: () => ({}) }))
+vi.mock('../shared/calm', () => ({ calmStyles: () => {} }))
+vi.mock('../shared/world', () => ({ dress: () => {}, WORLD: 'ink', WORLDS: { ink: { films: null } } }))
+
+const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+const now = (): ScreenView => page.views.at(-1)!
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: 1_000_000 })
+  vi.resetModules()
+  Object.assign(page, { views: [], marked: null, buttons: {}, hint: { hidden: false } })
+  vi.stubGlobal('document', {
+    body: { append: () => {} },
+    addEventListener: (_kind: string, heard: (event: object) => void) => { page.press = (key) => heard({ key, target: null }) },
+  })
+  vi.stubGlobal('HTMLButtonElement', class {})
+  vi.stubGlobal('Element', class {})
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  await import('./main')
+  await wait(1000)
+})
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+/** From the title to a face-off that has just come up. */
+async function toFaceoff(): Promise<void> {
+  if (now().kind === 'title') { page.buttons['Play']!(); await wait(0) }
+  for (let i = 0; i < 10_000 && now().kind !== 'faceoff'; i++) await wait(10)
+  expect(now().kind).toBe('faceoff')
+}
+
+it.each([['ArrowLeft', 'ArrowRight', 'right'], ['ArrowRight', 'ArrowLeft', 'left']] as const)('a quick change from %s to %s goes where the screen shows it', async (first, second, side) => {
+  await toFaceoff()
+  await wait(360)
+  page.press(first)
+  await wait(50)
+  page.press(second)
+  expect(page.marked).toBe(side)
+  await wait(1000)
+  const view = now()
+  if (view.kind !== 'reveal') throw new Error(view.kind)
+  expect(view.outcome.choice).toBe(side)
+})
+
+it('a choice that has been taken stays, however many keys follow', async () => {
+  await toFaceoff()
+  await wait(2000)
+  page.press('ArrowLeft')
+  page.press('ArrowRight')
+  await wait(1000)
+  expect(now()).toMatchObject({ kind: 'reveal', outcome: { choice: 'left' } })
+})
+
+it('explains the keys only where they do something: in the first face-off', async () => {
+  expect(page.hint.hidden).toBe(true)
+  await toFaceoff()
+  expect(page.views.some(({ kind }) => kind === 'rule')).toBe(true)
+  expect(page.hint.hidden).toBe(false)
+  await wait(1000)
+  page.press('ArrowLeft')
+  await wait(500)
+  expect(now().kind).toBe('reveal')
+  expect(page.hint.hidden).toBe(true)
+  await toFaceoff()
+  expect(page.hint.hidden).toBe(true)
+})

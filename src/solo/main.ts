@@ -4,7 +4,7 @@ import '../screen/stage.css'
 import '../shared/worlds.css'
 import './solo.css'
 import type { Side } from '../game/contract'
-import { newSolo, soloChoice, soloChoose, soloPlayAgain, soloSkip, soloTick, soloView, soloWake } from '../game/solo'
+import { newSolo, soloChoice, soloChoose, soloHearsIn, soloPlayAgain, soloSkip, soloTick, soloView, soloWake } from '../game/solo'
 import { SOLO_PACE, type State } from '../game/state'
 import { fetchFilms } from '../screen/films'
 import { Stage } from '../screen/stage'
@@ -24,6 +24,8 @@ calmStyles()
 const scores = browserScores(storage())
 let game: State | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
+/** A choice that was made too early to count, waiting until it does. */
+let early: ReturnType<typeof setTimeout> | undefined
 let changedAt = 0
 let kind = ''
 let loading = false
@@ -34,7 +36,8 @@ const stage = new Stage({ alone: true, pace: SOLO_PACE, onChoose: choose })
 const play = button('go big', begin, 'Play')
 const again = button('go again big', begin, 'Play again')
 const skip = button('skip', next, 'Skip')
-const keys = el('p', 'keys', matchMedia('(pointer: coarse)').matches ? 'Tap LEFT or RIGHT' : 'Press ← or →, or click')
+const keys = el('p', 'keys', 'Press ← or →, or click')
+const hasKeys = !matchMedia('(pointer: coarse)').matches
 stage.controls.append(play, again, skip, keys)
 document.body.append(stage.element, muteButton())
 const loaded = Promise.allSettled([loadSounds({ quietWhenHidden: true }), fetchFilms(WORLDS[WORLD].films)])
@@ -74,20 +77,12 @@ function begin(): void {
 
 function choose(side: Side): void {
   if (!game || kind !== 'faceoff' || soloChoice(game) || !settled()) return
-  const now = Date.now()
-  let chosen = soloChoose(game, side, now, Math.random)
-  // The rules ignore a tap in the first half second. The player meant it, so it counts as soon as it can.
-  if (!soloChoice(chosen)) {
-    const wait = setInterval(() => {
-      chosen = game && kind === 'faceoff' && !soloChoice(game) ? soloChoose(game, side, Date.now(), Math.random) : chosen
-      if (chosen !== game && soloChoice(chosen)) { extraSound('choice-locked'); update(chosen) }
-      if (kind !== 'faceoff' || soloChoice(chosen)) clearInterval(wait)
-    }, 50)
-    stage.choose(side)
-    return
-  }
+  clearTimeout(early)
+  const wait = soloHearsIn(game, Date.now())
+  // The player meant it, so it counts as soon as it can. Until then another key still changes it.
+  if (wait > 0) { stage.choose(side); early = setTimeout(() => choose(side), wait); return }
   extraSound('choice-locked')
-  update(chosen)
+  update(soloChoose(game, side, Date.now(), Math.random))
 }
 
 const settled = (): boolean => Date.now() - changedAt >= SETTLE_MS
@@ -110,7 +105,8 @@ function showControls(): void {
   play.hidden = game !== null
   again.hidden = kind !== 'ending'
   skip.hidden = kind !== 'opening' && kind !== 'rule'
-  keys.hidden = game !== null && kind !== 'rule'
+  // The towers are buttons that say LEFT and RIGHT, so only the keys need a word, and only once.
+  keys.hidden = !(hasKeys && game?.stage.kind === 'faceoff' && game.stage.run.played.length === 0)
 }
 
 /** Some browsers throw when storage is blocked. The game then forgets its scores and works. */
