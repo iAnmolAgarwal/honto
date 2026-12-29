@@ -74,9 +74,9 @@ export function menu(actions: { pause(): void; resume(): void; restart(): void; 
         break
       case 'How to play':
         sheet.append(el('p', 'rule big', 'One tower will fall. One stranger knows which. They want you to fall.'),
-          el('p', '', 'Choose LEFT or RIGHT to land on a safe tower. Survive 9 of 10 rounds to win.'),
-          el('p', '', 'Alone, watch the spirit’s eyes. They sometimes give away a lie.'),
-          el('p', '', 'With friends, scan the big screen with your phone. The crowd guesses truth or lie. The best guesser gets the next turn.'), done)
+          el('p', '', 'Choose LEFT or RIGHT. Survive 9 of 10 rounds to win.'),
+          el('p', '', 'Alone, a spirit speaks. Its eyes sometimes show the safe tower.'),
+          el('p', '', 'With friends, scan the big screen. Guess truth or lie on your phone. The best guesser plays next.'), done)
         break
       default: {
         const restart = which === 'Start again?'
@@ -94,6 +94,9 @@ export function menu(actions: { pause(): void; resume(): void; restart(): void; 
     home, end, pause, stop, back,
     get open() { return panel !== null },
     show(title: boolean, ending: boolean) {
+      // The stage clips its children. Keep the top row outside it, even in browsers
+      // where a size container also contains fixed-position children.
+      if (pause.parentElement !== document.body) document.body.append(pause, end)
       home.hidden = !title
       end.hidden = !ending
       pause.hidden = title || ending

@@ -11,7 +11,6 @@
   .controls { inset: auto 0 calc(6cqw + env(safe-area-inset-bottom)); height: 24cqw }
   .go.again { left: 5cqw; right: 5cqw; width: auto; bottom: 12cqw; padding: 5cqw 0; font-size: 9cqw }
   /* PLAY AGAIN takes the lowest part of every last screen, so the words stay above it. */
-  [data-scene='ended'] { --picture: min(88cqw, 100cqh - 107cqw) }
   :is([data-scene='win'], [data-scene='came-back'], [data-scene='ended']) .front { padding-bottom: calc(44cqw + env(safe-area-inset-bottom)); gap: 2cqw }
   .keys { display: none }
   .skip { right: 5cqw; bottom: 10cqw; padding: 3cqw 6cqw; font-size: 5cqw }
@@ -27,16 +26,16 @@
 .minor > *, .finish > *, .skip, .again { min-height: 44px }
 .minor button:hover, .finish > :hover, .pause:hover { background: #343436 }
 .home::before { content: ''; position: absolute; top: 0; left: 1cqw; width: 22%; height: .55cqw; background: var(--burn) }
-.finish { top: 1.5cqw; left: 1.5cqw }
-.finish > * { padding: .6em 1em }
-.pause { position: fixed; top: max(12px,env(safe-area-inset-top)); left: max(12px,env(safe-area-inset-left)); min-height: 44px; padding: 0 13px; background: #0d0d0ee6; font-size: 17px; font-weight: 800 }
+.finish { position: fixed; top: var(--edge); left: max(8px,env(safe-area-inset-left)) }
+.finish > * { padding: 0 .85em; height: 44px }
+.pause { position: fixed; top: var(--edge); left: max(12px,env(safe-area-inset-left)); min-height: 44px; padding: 0 13px; background: #0d0d0ee6; font-size: 17px; font-weight: 800 }
 .pause::before { content: ''; display: inline-block; width: 4px; height: .8em; border-inline: 4px solid; margin-right: .5em }
 .alone ~ .mute { background: var(--ink); opacity: .94; border-radius: 0 }
-.alone :focus-visible, .sheet :focus-visible, .finish :focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; box-shadow: 0 0 0 6px var(--paper); z-index: 3 }
+.pause:focus-visible, .alone :focus-visible, .sheet :focus-visible, .finish :focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; box-shadow: 0 0 0 6px var(--paper); z-index: 3 }
 
-.sheet { margin: auto; color: var(--paper); background: var(--ink); border: 0; padding: clamp(16px,4vmin,36px); font-size: clamp(18px,2.5vmin,24px); width: min(92vw,510px); max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 24px - 2 * max(env(safe-area-inset-top),env(safe-area-inset-bottom))); overscroll-behavior: contain }
+.sheet { margin: auto; color: var(--paper); background: var(--ink); border: 0; padding: clamp(16px,4vmin,36px); font-size: clamp(18px,3.2vmin,32px); width: min(92vw,740px); max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 24px - 2 * max(env(safe-area-inset-top),env(safe-area-inset-bottom))); overscroll-behavior: contain }
 .sheet[open] { display: grid; gap: clamp(9px,1.6vmin,16px); border-top: 6px solid var(--burn) }
-.sheet::backdrop { background: #0d0d0ee8 }
+.sheet::backdrop { background: var(--ink) }
 .sheet h2 { font-size: 1.65em; margin-bottom: .15em }
 .sheet button { min-height: 44px; border: 2px solid; padding: .55em .8em; font-weight: 800 }
 .sheet button:hover { background: #323234 }
@@ -55,18 +54,42 @@
   .alone[data-scene=waiting] .front { inset: 0 0 calc(var(--menu-height, 240px) + 10vw + env(safe-area-inset-bottom)); justify-content: flex-end; padding: 0 }
   .alone .title img { height: min(38vw,19dvh); margin: auto }
   .alone .title span { font-size: min(10vw,5dvh) }
-  .finish { position: fixed; top: max(12px,env(safe-area-inset-top)); left: 12px }
-  .finish > * { padding: .4em .7em }
+
+  .finish > * { padding: 0 .7em }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .home { right: max(5%,env(safe-area-inset-right)); width: 42cqw; bottom: max(2%,env(safe-area-inset-bottom)) }
   .sheet[open] { grid-template-columns: repeat(2,1fr); width: min(90vw,740px) }
   .sheet h2, .sheet .rule, .sheet h2 + p:not(.rule) { grid-column: 1/-1 }
   .sheet button { padding: .35em }
-  .finish { left: max(1.5cqw,env(safe-area-inset-left)) }
+
   .skip { right: max(1cqw,env(safe-area-inset-right)); bottom: max(1cqw,env(safe-area-inset-bottom)); font-size: 17px }
 }
 
-@media (min-aspect-ratio: 1001/1000) {
-  .alone:is([data-scene=win],[data-scene=came-back]) .finish { left: auto; right: 12cqw }
+
+/* Keep one steady frame through every round, even when the speaker changes sides.
+   A short landscape phone has no spare space inside the picture. */
+body:has(.alone .home[hidden]) {
+  --edge: max(4px,env(safe-area-inset-top));
+  --rail: calc(var(--edge) + 48px);
+  padding-top: var(--rail);
+}
+.alone:has(.home[hidden]) ~ .mute { top: var(--edge) }
+.alone:has(.home[hidden]) { width: min(100vw, (100dvh - var(--rail)) * 16 / 9) }
+.alone .tower { min-height: 44px }
+.finish { font-size: clamp(16px,1.7vw,26px) }
+@media (max-aspect-ratio: 1/1) {
+  .alone:has(.home[hidden]) { width: 100vw; height: calc(100dvh - var(--rail)) }
+  .alone[data-scene^=spirit] { --picture: max(0px,min(88cqw,100cqh - 111cqw - env(safe-area-inset-bottom))) }
+  .alone:is([data-scene=win],[data-scene=came-back],[data-scene=ended]) { --picture: max(0px,min(88cqw,100cqh - 112cqw - env(safe-area-inset-bottom))) }
+}
+@media (min-width: 960px) and (min-height: 700px) {
+  .sheet h2 { font-size: 1.85em }
+  .sheet .primary { min-height: 74px }
+}
+
+/* Replay starts at 61%. Let Stage.fit measure the win line in its own lane. */
+@media (aspect-ratio > 1/1) {
+  .alone[data-scene=win] .word.ink:last-child { width: 55cqw }
+  .alone[data-scene=ended] .table { font-size: 2.85cqw }
 }

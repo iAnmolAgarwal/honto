@@ -80,9 +80,9 @@ it('tells the picked person and the crowd which of the four endings happened', (
   expect(words('right', 'left', { kind: 'crowd', guess: 'lie', correct: false })).toEqual(['It was the truth', 'You guessed LIE. No point.'])
 })
 
-it('asks the picked person for what earns the point, and shows the same card for a lie and for the truth', () => {
+it('directs the speaker back to the big screen, and shows the same card for a lie and for the truth', () => {
   const [left, right] = sides.map((says) => cardOf({ kind: 'said', you, says }))
-  expect(left!.text).toBe('Go to the runner. Hold this phone up. Make them choose the wrong tower.')
+  expect(left!.text).toBe('Hold this up for the runner. When they choose, watch the big screen.')
   expect({ ...left, speech: null }).toEqual({ ...right, speech: null })
 })
 
@@ -110,4 +110,10 @@ it('never hides from the runner that they were chosen', () => {
   expect(cardOf({ kind: 'rule', you, role: 'runner' }).title).toBe('You’re the runner')
   expect(awakeCard({ kind: 'rule', you, role: 'runner' })).toBeNull()
   expect(awakeCard({ kind: 'rule', you, role: 'crowd' })).not.toBeNull()
+})
+
+it('keeps the next runner visible and sends even non-voters to the reveal', () => {
+  expect(awakeCard({kind: 'lobby', you, volunteered: false, runner: 'you'})).toBeNull()
+  for (const yours of ['truth','lie',null] as const)
+    expect(cardOf({kind:'guesses-closed', you, yours}).text).toBe('Look at the big screen.')
 })

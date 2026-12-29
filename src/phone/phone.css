@@ -48,9 +48,19 @@ h1 { font-size: calc(19 * var(--u) * var(--title) * var(--all)); font-weight: 40
 .has-pair .speech .bubble { font-size: calc(13 * var(--u) * var(--all) * var(--speech)) }
 .has-pair .speech .card-name { font-size: calc(6 * var(--u) * var(--all) * var(--speech)) }
 
-/* On its side a phone still works: the words on the left, the buttons on the right. */
+/* On a short phone both choices share a row in landscape. */
 @media (orientation: landscape) and (max-height: 500px) {
   .card { --u: min(.55vw, 1.1dvh, 5px) }
   .buttons { max-width: 60vw }
   .buttons.pair, .buttons.offer { flex-direction: row; max-height: none }
+}
+
+/* Fitting long names and the last seconds must never shrink a tap below a thumb. */
+.card .btn { min-height: max(44px,20 * var(--u) * var(--all)) }
+.card .one .btn { min-height: max(44px,26 * var(--u) * var(--all)) }
+.card .buttons:not(.one) { min-height: max(calc(88px + 4 * var(--u)),60 * var(--u) * var(--all)) }
+.card .buttons.across { min-height: max(44px,60 * var(--u) * var(--all)) }
+.card .btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 0; border: 3px solid var(--paper) }
+@media (orientation: landscape) and (max-height: 500px) {
+  .card .buttons:not(.one) { min-height: max(44px,40 * var(--u) * var(--all)) }
 }

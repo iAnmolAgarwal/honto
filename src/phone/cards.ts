@@ -84,13 +84,13 @@ export function cardOf(view: PhoneView): Card {
         ...(view.habit && { habit: `The runner believed ${view.habit.of - view.habit.ignored} of the last ${view.habit.of} people.` }),
       }
     // The same words for a lie and for the truth, because other people can see this phone.
-    case 'said': return { ...own, speech: { says: view.says, name, colour: view.you.colour }, text: 'Go to the runner. Hold this phone up. Make them choose the wrong tower.', glow: true }
+    case 'said': return { ...own, speech: { says: view.says, name, colour: view.you.colour }, text: 'Hold this up for the runner. When they choose, watch the big screen.', glow: true }
     case 'replaced': return { ...ink, title: 'Someone else was picked', text: 'You’re back in the crowd.' }
     case 'guess': {
       const guess = (label: Guess): Choice => ({ label, send: { kind: 'guess', guess: label }, picked: view.yours === label })
       return { ...ink, speech: speechOf(view.speaker, view.says), hint: view.yours ? 'You can still change it.' : `Is ${view.speaker.badge.name} lying?`, buttons: { kind: 'pair', choices: [guess('truth'), guess('lie')] } }
     }
-    case 'guesses-closed': return { ...ink, title: 'Guesses closed', text: view.yours ? 'Look at the big screen.' : 'You didn’t guess this time.' }
+    case 'guesses-closed': return { ...ink, title: 'Guesses closed', text: 'Look at the big screen.' }
     case 'choose':
       // The runner's choice is a secret until REVEAL, and other people can see this phone.
       if (view.yours) return { ...paper, title: 'Locked in', text: 'Tell nobody. Look at the big screen.' }
@@ -173,6 +173,6 @@ const CALM: readonly PhoneView['kind'][] = ['lobby', 'rule', 'wait-for-round', '
 
 export function awakeCard(view: PhoneView): Card | null {
   // The runner has just been chosen, and nothing may hide that. Their first choice of tower is a tap as well.
-  if (!CALM.includes(view.kind) || (view.kind === 'rule' && view.role === 'runner')) return null
+  if (!CALM.includes(view.kind) || (view.kind === 'lobby' && view.runner === 'you') || (view.kind === 'rule' && view.role === 'runner')) return null
   return { tone: 'own', colour: view.you.colour, title: `You are ${view.you.name}`, text: 'One tap keeps your phone awake.', buttons: { kind: 'one', choice: { label: 'OK', send: 'stay-awake' } } }
 }
